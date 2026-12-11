@@ -105,15 +105,24 @@ function arr(a) { return Array.isArray(a) ? a : []; }
 
 /* ===================== home ===================== */
 function renderHome() {
+  // "The Lash Spot — walkthrough" → name + kind of meeting
+  const [name, ...rest] = String(plan.title).split(/\s+[—–-]\s+/);
+  const kind = rest.join(' — ');
+  const n = arr(plan.checklist).length, o = arr(plan.objections).length;
   $('#planSummary').innerHTML = `
-    <div style="font-weight:600">${esc(plan.title)}</div>
-    <div class="small dim">${esc(plan.when || '')} · ${esc(plan.where || '')}</div>
-    <div class="small" style="margin-top:6px">${esc(plan.purpose || '')}</div>
-    <div class="small dim" style="margin-top:6px">${arr(plan.checklist).length} must-cover items · ${arr(plan.objections).length} objection cards</div>`;
+    <p class="hero-when">Next meeting</p>
+    <h1 class="hero-title">${esc(name)}</h1>
+    ${kind ? `<p class="hero-kind">${esc(kind[0].toUpperCase() + kind.slice(1))}</p>` : ''}
+    ${plan.purpose ? `<p class="hero-purpose">${esc(plan.purpose)}</p>` : ''}
+    <ul class="hero-meta">
+      ${plan.when ? `<li><svg class="ico"><use href="#i-cal"/></svg><span>${esc(plan.when)}</span></li>` : ''}
+      ${plan.where ? `<li><svg class="ico"><use href="#i-pin"/></svg><span>${esc(plan.where)}</span></li>` : ''}
+    </ul>
+    <p class="hero-count">${n} ${n === 1 ? 'thing' : 'things'} to cover and ${o} prepared ${o === 1 ? 'answer' : 'answers'}</p>`;
   const list = savedNotes();
   $('#savedList').innerHTML = list.length ? list.map((n, i) =>
-    `<li class="row" style="align-items:center"><span style="flex:3">${esc(n.title)}<br><span class="small dim">${esc(n.date)}</span></span>
-     <button class="ghost" data-open="${i}" style="flex:0">Open</button><button class="ghost" data-del="${i}" style="flex:0">Delete</button></li>`).join('')
+    `<li><div class="row-main"><p class="row-title">${esc(n.title)}</p><p class="row-sub">${esc(n.date)}</p></div>
+     <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`).join('')
     : '';
   $('#savedCard').style.display = list.length ? '' : 'none';
 }
@@ -182,6 +191,7 @@ function renderLive() {
   $('#lvPurpose').textContent = plan.purpose || plan.title;
   $('#lvNow').textContent = cur ? cur.label : 'All covered — wrap up';
   $('#lvDots').innerHTML = plan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
+  $('#lvStep').textContent = cur ? `${plan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
   $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
   $('#checklist').innerHTML = plan.checklist.map(c =>
     `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
@@ -199,25 +209,25 @@ $('#checklist').addEventListener('click', e => {      // tap to tick / untick by
   renderLive();
 });
 function renderFacts() {
-  const sec = (t, a) => arr(a).length ? `<h2 style="margin-top:8px">${t}</h2><ul class="plain">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts) + sec('Mismatches', plan.mismatches) + sec('To confirm', plan.toConfirm) + sec('Facts', plan.facts);
+  const sec = (t, a, cls = '') => arr(a).length ? `<h2 class="${cls}">${t}</h2><ul>${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts, 'watch') + sec('Mismatches', plan.mismatches) + sec('Still to confirm', plan.toConfirm) + sec('Facts', plan.facts);
 }
 
 /* ===================== prompting ===================== */
 function showObjection(o) {
   $('#objTitle').textContent = o.title; $('#objAnswer').textContent = o.answer;
-  $('#objCard').className = 'card on' + (o.watch ? ' watch' : '');
-  clearTimeout(objTimer); objTimer = setTimeout(() => $('#objCard').className = 'card', 30000);
+  $('#objCard').className = 'answer on' + (o.watch ? ' watch' : '');
+  clearTimeout(objTimer); objTimer = setTimeout(() => $('#objCard').className = 'answer', 30000);
 }
-$('#objCard').onclick = () => $('#objCard').className = 'card';
+$('#objCard').onclick = () => $('#objCard').className = 'answer';
 
 function checkObjections(text, final) {
   const now = Date.now();
   for (const o of arr(plan.objections)) {
     if (!hits(text, o.triggers)) continue;
-    if (now - (M.shown[o.title] || 0) > 45000) { M.shown[o.title] = now; showObjection(o); }
     if (final && now - (M.logged[o.title] || 0) > 45000) { M.logged[o.title] = now; M.objHits.push({ title: o.title, t: elapsed() }); }
-    return;
+    if (now - (M.shown[o.title] || 0) > 45000) { M.shown[o.title] = now; showObjection(o); return; }
+    // this one fired recently: keep looking, another card may still need to show
   }
 }
 // Auto-tick only the current item (or the one after). Hearing its words marks it "heard";
@@ -308,7 +318,7 @@ $('#btnConsentYes').onclick = () => {
   timerId = setInterval(() => $('#lvTimer').textContent = mmss(elapsed()), 1000);
   keepAwake(); startSpeech();
 };
-$('#btnType').onclick = () => $('#typeRow').classList.toggle('on');
+$('#btnType').onclick = () => { const on = $('#typeRow').classList.toggle('on'); $('#btnType').setAttribute('aria-pressed', on); if (on) $('#typeIn').focus(); };
 const typed = () => { const v = $('#typeIn').value.slice(0, 1000); $('#typeIn').value = ''; addChunk(v, 'typed'); };
 $('#typeGo').onclick = typed;
 $('#typeIn').addEventListener('keydown', e => { if (e.key === 'Enter') typed(); });
@@ -360,17 +370,19 @@ function openReview(title, notes, follow, transcript, idx, watch) {
   $('#rvMsg').textContent = ''; show('review');
 }
 const fullText = () => `${$('#rvNotes').value}\n\nFOLLOW-UP DRAFT\n${$('#rvFollow').value}\n\nTRANSCRIPT (auto, no speaker labels)\n${$('#rvTranscript').value}`;
-async function copy(t, msg) { try { await navigator.clipboard.writeText(t); $('#rvMsg').textContent = msg; } catch (e) { $('#rvMsg').textContent = 'Copy failed — select the text and copy by hand.'; } }
+let toastTimer = null;
+function toast(msg) { $('#rvMsg').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#rvMsg').textContent = '', 2600); }
+async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('Couldn\'t copy. Select the text and copy it by hand.'); } }
 
 $('#btnCopyClaude').onclick = () => copy(
   `Below are my auto-notes and a raw transcript from an in-person meeting (no speaker labels; speech-to-text, so expect errors). ` +
   `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (Luke or them), ` +
   `4) a short, friendly follow-up message from Luke. Don't invent anything that isn't in the notes or transcript.\n` +
   (reviewWatch.length ? `Watch-outs: ${reviewWatch.join(' ')}\n` : '') + `\n` + fullText(),
-  'Copied.');
+  'Copied. Paste it into Claude.');
 $('#btnSaveNotes').onclick = () => {
   const list = savedNotes();
-  const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU'), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
+  const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
   if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
   if (!store(LS_NOTES, list)) return; reviewSaved = true; M = null; renderHome(); show('home');
 };

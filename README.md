@@ -4,7 +4,7 @@ A phone web page that sits on the table during an in-person meeting. It listens,
 
 Live at **https://lukelangleyai.github.io/meeting-copilot/** — open it in Chrome on your phone, then Add to Home screen.
 
-Two files: `index.html` (the page) and `app.js` (the logic). No account, no install, no sync.
+The app is `index.html` (the page), `styles.css` (the look) and `app.js` (the logic), plus its icons. No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
 
 ---
 
