@@ -1,0 +1,383 @@
+/* ===================== Sample plan: The Lash Spot =====================
+   Prospect facts come only from Luke's brief (12 Dec 2026).
+   Objection answers are starter wording — Luke, rewrite them in your own words. */
+const SAMPLE = {
+  "title": "The Lash Spot — walkthrough",
+  "when": "Fri 18 Dec 2026, 2:30pm",
+  "where": "31a Crombie Ave, Bundall QLD 4217",
+  "who": "Owner (known personally)",
+  "purpose": "Free pilot, not a pitch — walk through the fixes",
+  "facts": [
+    "Google: 4.8★, 27 reviews",
+    "Hours (Google): Tue–Fri 9am–7pm, Sat 7:30–11:30am",
+    "Phone: 0424 252 743",
+    "Instagram: @thelashspot__ (two underscores), 3,386 followers"
+  ],
+  "mismatches": [
+    "Address: 31a on Google vs 31 on the website",
+    "Saturday: open 7:30–11:30 on Google, closed on the website",
+    "Website links @Thelashspot_ (one underscore) — wrong handle"
+  ],
+  "watchouts": [
+    "Don't suggest putting prices on the website — hidden prices are her funnel. Her call."
+  ],
+  "toConfirm": [
+    "The right address (31 or 31a)",
+    "Saturday hours",
+    "Screenshot of Google numbers (before/after baseline)"
+  ],
+  "checklist": [
+    { "id": "address", "label": "Confirm address (31 or 31a?)",
+      "keywords": ["31a", "31 a", "thirty one", "crombie", "address"],
+      "say": "Is it 31 or 31a Crombie? Google and your website differ." },
+    { "id": "saturday", "label": "Confirm Saturday hours",
+      "keywords": ["saturday", "7:30", "730", "seven thirty", "half seven", "11:30", "eleven thirty"],
+      "say": "Open Saturdays 7:30–11:30? Google says yes, the site says closed." },
+    { "id": "fixes", "label": "Show the two fixes (address + IG handle)",
+      "keywords": ["instagram", "handle", "underscore", "two fixes"],
+      "say": "Two fixes: one address everywhere, and the IG link — two underscores, not one." },
+    { "id": "numbers", "label": "Agree how we capture before/after numbers",
+      "keywords": ["screenshot", "google numbers", "baseline", "before and after", "insights", "profile views"],
+      "say": "Can we screenshot your Google numbers today, as our 'before'?" },
+    { "id": "next", "label": "Agree next step",
+      "keywords": ["next step", "next week", "follow up"],
+      "say": "Next step: I make the fixes, we recheck the numbers in a few weeks. When suits?" }
+  ],
+  "objections": [
+    { "title": "How much?", "triggers": ["how much is this", "how much will", "how much do", "what does it cost", "what's it cost", "cost me", "pay you"],
+      "answer": "Nothing — it's a free pilot. I just want a before-and-after I can show other businesses." },
+    { "title": "Send it in writing", "triggers": ["in writing", "email me", "email it", "send it through", "send me something"],
+      "answer": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?" },
+    { "title": "Not now", "triggers": ["not now", "not right now", "bad time", "another time"],
+      "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
+    { "title": "Let me think about it", "triggers": ["think about it", "have a think", "run it past", "check with him", "check with her", "talk to him about", "talk to her about"],
+      "answer": "Course. What would you want to see before you're comfortable?" },
+    { "title": "Are you recording?", "triggers": ["are you recording", "is that recording", "record this", "is that listening"],
+      "answer": "No audio's saved — Google's speech service turns it into text and I keep the notes. Happy to switch it off." },
+    { "title": "Watch-out: prices", "watch": true, "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list"],
+      "answer": "Leave it — hidden prices are her funnel strategy. Her call. Move on." }
+  ],
+  "disclosure": "I take AI notes — alright?",
+  "followUp": "Hi [her name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\nLuke"
+};
+
+const BLANK = {
+  "title": "[Business] — [meeting type]",
+  "when": "[Day, date, time]", "where": "[Address]", "who": "[Who you're meeting]",
+  "purpose": "[What this meeting is for, one line]",
+  "facts": ["[Google rating and review count]", "[Other facts you've checked]"],
+  "mismatches": ["[Something that doesn't match across Google / website / socials]"],
+  "watchouts": ["[Anything NOT to say or suggest]"],
+  "toConfirm": ["[What you need to confirm in the room]"],
+  "checklist": [
+    { "id": "step1", "label": "[Topic 1]", "keywords": ["[word they'd say]"], "say": "[What to say or ask]" },
+    { "id": "step2", "label": "[Topic 2]", "keywords": ["[word]"], "say": "[What to say or ask]" },
+    { "id": "next", "label": "Agree next step", "keywords": ["next step", "follow up"], "say": "[Close: what happens next and when]" }
+  ],
+  "objections": [
+    { "title": "How much?", "triggers": ["how much", "cost", "price"], "answer": "[Your answer]" },
+    { "title": "Send it in writing", "triggers": ["in writing", "email me"], "answer": "[Your answer]" },
+    { "title": "Not now", "triggers": ["not now", "bad time"], "answer": "[Your answer]" },
+    { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
+  ],
+  "disclosure": "I take AI notes — alright?",
+  "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\nLuke"
+};
+
+/* ===================== safety ===================== */
+// Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
+if (window.top !== window.self) { document.body.textContent = 'Open this app directly: https://lukelangleyai.github.io/meeting-copilot/'; throw new Error('framed'); }
+
+/* ===================== storage (this phone only) ===================== */
+const LS_PLAN = 'smc.plan.v1', LS_NOTES = 'smc.notes.v1';
+const $ = s => document.querySelector(s);
+function loadPlan() { try { return cleanPlan(JSON.parse(localStorage.getItem(LS_PLAN))) || SAMPLE; } catch { return SAMPLE; } }
+function savedNotes() { try { const v = JSON.parse(localStorage.getItem(LS_NOTES)); return Array.isArray(v) ? v : []; } catch { return []; } }
+function store(key, value) {   // false if the phone's browser storage is full or blocked
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false; }
+}
+let plan = loadPlan();
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function arr(a) { return Array.isArray(a) ? a : []; }
+
+/* ===================== home ===================== */
+function renderHome() {
+  $('#planSummary').innerHTML = `
+    <div style="font-weight:600">${esc(plan.title)}</div>
+    <div class="small dim">${esc(plan.when || '')} · ${esc(plan.where || '')}</div>
+    <div class="small" style="margin-top:6px">${esc(plan.purpose || '')}</div>
+    <div class="small dim" style="margin-top:6px">${arr(plan.checklist).length} must-cover items · ${arr(plan.objections).length} objection cards</div>`;
+  const list = savedNotes();
+  $('#savedList').innerHTML = list.length ? list.map((n, i) =>
+    `<li class="row" style="align-items:center"><span style="flex:3">${esc(n.title)}<br><span class="small dim">${esc(n.date)}</span></span>
+     <button class="ghost" data-open="${i}" style="flex:0">Open</button><button class="ghost" data-del="${i}" style="flex:0">Delete</button></li>`).join('')
+    : '';
+  $('#savedCard').style.display = list.length ? '' : 'none';
+}
+$('#savedList').addEventListener('click', e => {
+  const list = savedNotes();
+  if (e.target.dataset.open) { const n = list[+e.target.dataset.open]; if (!n) return; openReview(n.title, n.notes, n.follow, n.transcript, +e.target.dataset.open, n.watchouts); }
+  if (e.target.dataset.del && confirm('Delete these notes from this phone? This can\'t be undone.')) {
+    list.splice(+e.target.dataset.del, 1); store(LS_NOTES, list); renderHome();
+  }
+});
+
+/* ===================== plan editor ===================== */
+$('#btnEditPlan').onclick = () => { $('#planText').value = JSON.stringify(plan, null, 2); $('#planErr').textContent = ''; show('editor'); };
+$('#btnCancelPlan').onclick = () => show('home');
+$('#btnSample').onclick = () => { $('#planText').value = JSON.stringify(SAMPLE, null, 2); };
+$('#btnBlank').onclick = () => { $('#planText').value = JSON.stringify(BLANK, null, 2); };
+// Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
+function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
+function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, 50); }
+function cleanPlan(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
+    id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
+    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }));
+  if (!txt(p.title) || !checklist.length) return null;
+  return {
+    title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
+    facts: txts(p.facts), mismatches: txts(p.mismatches), watchouts: txts(p.watchouts), toConfirm: txts(p.toConfirm),
+    checklist,
+    objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
+      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), watch: o.watch === true })),
+    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
+}
+$('#btnSavePlan').onclick = () => {
+  try {
+    if ($('#planText').value.length > 200000) throw new Error('That plan is too big.');
+    const p = cleanPlan(JSON.parse($('#planText').value));
+    if (!p) throw new Error('Needs a "title" and at least one "checklist" item with a "label".');
+    if (!store(LS_PLAN, p)) return;
+    plan = p; renderHome(); show('home');
+  } catch (err) { $('#planErr').textContent = 'Can\'t save: ' + err.message; }
+};
+
+/* ===================== text matching ===================== */
+const norm = s => ' ' + String(s).toLowerCase().replace(/[’‘]/g, "'")
+  .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1').replace(/'s\b/g, '')
+  .replace(/[^a-z0-9:' ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+// a keyword matches at a word start, so "screenshot" also catches "screenshots"
+const hits = (text, words) => { const t = norm(text); return arr(words).some(w => w && norm(w).trim() && t.includes(norm(w).trimEnd())); };
+
+/* ===================== meeting state ===================== */
+let M = null;            // current meeting (in memory only)
+let timerId = null, objTimer = null, wakeLock = null;
+
+function newMeeting() {
+  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false };
+}
+const elapsed = () => Math.floor((Date.now() - M.start) / 1000);
+const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+/* ===================== live render ===================== */
+function curItem() { return plan.checklist.find(c => !M.done[c.id]); }
+function renderLive() {
+  const cur = curItem();
+  const n = plan.checklist.length, d = plan.checklist.filter(c => M.done[c.id]).length;
+  $('#lvPurpose').textContent = plan.purpose || plan.title;
+  $('#lvNow').textContent = cur ? cur.label : 'All covered — wrap up';
+  $('#lvDots').innerHTML = plan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
+  $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
+  $('#checklist').innerHTML = plan.checklist.map(c =>
+    `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
+  renderTail();
+}
+function renderTail() {   // cheap: runs on every partial result, leaves the checklist alone so taps aren't lost
+  const last = M.chunks.slice(-3).map(c => esc(c.text)).join(' · ');
+  $('#lvTail').innerHTML = last + (M.interim ? ` <span class="interim">${esc(M.interim)}</span>` : '');
+}
+$('#checklist').addEventListener('click', e => {      // tap to tick / untick by hand
+  const li = e.target.closest('li'); if (!li) return;
+  const id = li.dataset.id;
+  if (M.done[id]) delete M.done[id]; else M.done[id] = 'manual';
+  M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
+  renderLive();
+});
+function renderFacts() {
+  const sec = (t, a) => arr(a).length ? `<h2 style="margin-top:8px">${t}</h2><ul class="plain">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts) + sec('Mismatches', plan.mismatches) + sec('To confirm', plan.toConfirm) + sec('Facts', plan.facts);
+}
+
+/* ===================== prompting ===================== */
+function showObjection(o) {
+  $('#objTitle').textContent = o.title; $('#objAnswer').textContent = o.answer;
+  $('#objCard').className = 'card on' + (o.watch ? ' watch' : '');
+  clearTimeout(objTimer); objTimer = setTimeout(() => $('#objCard').className = 'card', 30000);
+}
+$('#objCard').onclick = () => $('#objCard').className = 'card';
+
+function checkObjections(text, final) {
+  const now = Date.now();
+  for (const o of arr(plan.objections)) {
+    if (!hits(text, o.triggers)) continue;
+    if (now - (M.shown[o.title] || 0) > 45000) { M.shown[o.title] = now; showObjection(o); }
+    if (final && now - (M.logged[o.title] || 0) > 45000) { M.logged[o.title] = now; M.objHits.push({ title: o.title, t: elapsed() }); }
+    return;
+  }
+}
+// Auto-tick only the current item (or the one after). Hearing its words marks it "heard";
+// it ticks once one more sentence comes after — so reading your own prompt doesn't tick it before they answer.
+function checkChecklist(text) {
+  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]).slice(0, 2);
+  let changed = false;
+  for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) { M.done[c.id] = 'auto'; delete M.heard[c.id]; changed = true; }
+  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords)) M.heard[c.id] = M.chunks.length;
+  return changed;
+}
+function addChunk(text, src) {
+  text = text.trim(); if (!text) return;
+  const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
+  M.chunks.push({ t: elapsed(), text, src: src || 'speech' });
+  const win = prev + ' ' + text;          // phrases can split across results
+  checkChecklist(win); checkObjections(win, true); renderLive();
+}
+
+/* ===================== speech (Web Speech API) ===================== */
+let rec = null, listening = false, lastFinal = '', handled = new Set(), fails = 0, watchdog = null;
+function setMic(state, msg) { const m = $('#lvMic'); m.className = 'mic ' + state; m.querySelector('span').textContent = msg; }
+
+async function startSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setMic('err', 'No speech recognition here — use ⌨'); $('#typeRow').classList.add('on'); return; }
+  const r = rec = new SR();
+  rec.lang = 'en-AU'; rec.continuous = true; rec.interimResults = true;
+  let where = 'via Google speech service';
+  try {   // newer Chrome can transcribe on the phone itself if the language pack is installed
+    if (SR.available && await SR.available({ langs: ['en-AU'], processLocally: true }) === 'available') { rec.processLocally = true; where = 'on this phone'; }
+  } catch (e) {}
+  if (rec !== r) return;   // meeting ended (or restarted) while we were checking — don't touch it
+  rec.onstart = () => { lastFinal = ''; handled = new Set(); fails = 0; clearTimeout(watchdog); setMic('on', 'Listening'); };
+  rec.onresult = e => {
+    let interim = '';
+    // Android Chrome can resend old results: walk them all, handle each final index once per session
+    for (let i = 0; i < e.results.length; i++) {
+      const r = e.results[i], txt = r[0].transcript.trim();
+      if (r.isFinal) {
+        if (handled.has(i)) continue;
+        handled.add(i);
+        const last = M.chunks[M.chunks.length - 1];
+        if (last && last.src === 'speech' && last.text.toLowerCase() === txt.toLowerCase()) continue;   // exact repeat
+        if (last && last.src === 'speech' && lastFinal && txt.toLowerCase().startsWith(lastFinal.toLowerCase())) {
+          last.text = txt; checkChecklist(txt); checkObjections(txt, true);   // phrase resent with more words: replace
+        } else addChunk(txt, 'speech');
+        lastFinal = txt;
+      } else interim += txt + ' ';
+    }
+    M.interim = interim.trim();
+    if (M.interim) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
+    renderTail();
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
+    else if (rec.processLocally && /language|device|unavailable/.test(e.error)) { rec.processLocally = false; where = 'Google servers'; }
+    else if (e.error === 'network') setMic('err', 'No internet — transcription paused, retrying');
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') setMic('err', 'Mic: ' + e.error);
+  };
+  // Chrome stops after silence: restart, backing off if it keeps failing, and check it actually came back
+  rec.onend = () => {
+    if (!listening) return;
+    const wait = [250, 1000, 3000][Math.min(fails, 2)];
+    setTimeout(restart, wait);
+  };
+  listening = true;
+  restart();
+}
+function restart() {
+  if (!listening || !rec) return;
+  try { rec.start(); } catch (e) { fails++; setMic('err', 'Mic paused — retrying'); }
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { if (listening) { fails++; setMic('err', 'Mic paused — retrying'); try { rec.abort(); } catch (e) {} } }, 6000);
+}
+function stopSpeech() { listening = false; clearTimeout(watchdog); try { rec && rec.stop(); } catch (e) {} rec = null; }
+
+async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (M && listening && document.visibilityState === 'visible') keepAwake(); });
+
+/* ===================== start / end ===================== */
+$('#btnStart').onclick = () => { $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; $('#consent').classList.add('on'); };
+$('#btnConsentNo').onclick = () => $('#consent').classList.remove('on');
+$('#btnConsentYes').onclick = () => {
+  $('#consent').classList.remove('on');
+  M = newMeeting(); M.consent = true;
+  renderFacts(); renderLive(); show('live'); $('#lvTimer').textContent = '0:00';
+  timerId = setInterval(() => $('#lvTimer').textContent = mmss(elapsed()), 1000);
+  keepAwake(); startSpeech();
+};
+$('#btnType').onclick = () => $('#typeRow').classList.toggle('on');
+const typed = () => { const v = $('#typeIn').value.slice(0, 1000); $('#typeIn').value = ''; addChunk(v, 'typed'); };
+$('#typeGo').onclick = typed;
+$('#typeIn').addEventListener('keydown', e => { if (e.key === 'Enter') typed(); });
+
+$('#btnEnd').onclick = () => {
+  if (!confirm('End the meeting and make notes?')) return;
+  if (M.interim) { addChunk(M.interim, 'speech'); M.interim = ''; }   // keep the last half-heard sentence
+  stopSpeech(); clearInterval(timerId); try { wakeLock && wakeLock.release(); } catch (e) {}
+  const { notes, follow, transcript } = buildNotes();
+  openReview(plan.title, notes, follow, transcript, null);
+};
+
+/* ===================== after-meeting notes (all on the phone, $0) ===================== */
+const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
+const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
+const YOU = /\b(can you|could you|you'll|you will|if you can)\b/i;
+
+function buildNotes() {
+  const when = new Date(M.start);
+  const dateStr = when.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
+                  when.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  const mins = Math.max(1, Math.round(elapsed() / 60));
+  const decisions = M.chunks.filter(c => DECIDE.test(c.text)).map(c => `- ${c.text} (${mmss(c.t)})`);
+  // no speaker labels, so owners are a best guess for Luke to check
+  const actions = M.chunks.filter(c => ME.test(c.text) || YOU.test(c.text))
+    .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Luke?'}] ${c.text} (${mmss(c.t)})`);
+  const covered = plan.checklist.map(c => `${M.done[c.id] ? '✓' : '✗'} ${c.label}${M.done[c.id] === 'auto' ? ' (heard)' : ''}`);
+  const objs = M.objHits.map(o => `- ${o.title} (${mmss(o.t)})`);
+  const notes = [
+    plan.title.toUpperCase(),
+    `${dateStr} · ${mins} min`,
+    `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
+    '', 'MUST-COVER', ...covered,
+    '', 'STILL TO CONFIRM (from plan — note the answers)', ...arr(plan.toConfirm).map(x => `- ${x}: `),
+    '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
+    '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
+    '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])
+  ].join('\n');
+  const strip = a => a.map(l => l.replace(/ \(\d+:\d\d\)$/, '').replace(/^- \[(Luke|Them)\?\] /, '- ')).join('\n') || '- [add]';
+  const follow = (plan.followUp || '').replaceAll('{decisions}', () => strip(decisions)).replaceAll('{actions}', () => strip(actions.filter(a => a.startsWith('- [Luke?]'))));
+  const transcript = M.chunks.map(c => `[${mmss(c.t)}] ${c.text}`).join('\n');
+  return { notes, follow, transcript };
+}
+
+let reviewIndex = null, reviewWatch = [], reviewSaved = false;
+function openReview(title, notes, follow, transcript, idx, watch) {
+  reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts); reviewSaved = idx !== null;
+  $('#rvTitle').textContent = title; $('#rvNotes').value = notes; $('#rvFollow').value = follow; $('#rvTranscript').value = transcript;
+  $('#rvMsg').textContent = ''; show('review');
+}
+const fullText = () => `${$('#rvNotes').value}\n\nFOLLOW-UP DRAFT\n${$('#rvFollow').value}\n\nTRANSCRIPT (auto, no speaker labels)\n${$('#rvTranscript').value}`;
+async function copy(t, msg) { try { await navigator.clipboard.writeText(t); $('#rvMsg').textContent = msg; } catch (e) { $('#rvMsg').textContent = 'Copy failed — select the text and copy by hand.'; } }
+
+$('#btnCopyClaude').onclick = () => copy(
+  `Below are my auto-notes and a raw transcript from an in-person meeting (no speaker labels; speech-to-text, so expect errors). ` +
+  `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (Luke or them), ` +
+  `4) a short, friendly follow-up message from Luke. Don't invent anything that isn't in the notes or transcript.\n` +
+  (reviewWatch.length ? `Watch-outs: ${reviewWatch.join(' ')}\n` : '') + `\n` + fullText(),
+  'Copied.');
+$('#btnSaveNotes').onclick = () => {
+  const list = savedNotes();
+  const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU'), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
+  if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
+  if (!store(LS_NOTES, list)) return; reviewSaved = true; M = null; renderHome(); show('home');
+};
+$('#btnDiscard').onclick = () => {
+  if (!confirm('Delete these notes? If you haven\'t saved them, they\'re gone for good.')) return;
+  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(LS_NOTES, l); }
+  M = null; renderHome(); show('home');
+};
+
+renderHome();

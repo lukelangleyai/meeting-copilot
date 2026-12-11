@@ -2,7 +2,9 @@
 
 A phone web page that sits on the table during an in-person meeting. It listens, shows you where you are and what to say next, and writes your notes at the end. It never speaks, and it never saves audio.
 
-One file: `index.html`. No account, no install, no sync.
+Live at **https://lukelangleyai.github.io/meeting-copilot/** — open it in Chrome on your phone, then Add to Home screen.
+
+Two files: `index.html` (the page) and `app.js` (the logic). No account, no install, no sync.
 
 ---
 
@@ -30,11 +32,11 @@ Once it's open on the phone: Chrome menu → **Add to Home screen**, so it opens
    - **Facts & watch-outs:** tap to open the mismatches, the things to confirm, and the don'ts.
    - **⌨:** type something in by hand if the mic missed it.
 4. **End** builds your notes: what was covered, what's still to confirm, decisions, promises/actions, objections that came up, a follow-up message draft, and the transcript as text.
-   - **Save to this phone**, **Copy notes**, **Download .txt**, or **Copy for Claude**. That last one copies a ready-made prompt plus everything, to paste into your Claude Pro chat for polished notes and a better follow-up. Costs nothing extra.
+   - **Save** keeps them on this phone. **Copy** copies a ready-made prompt plus the notes and transcript, to paste into your Claude Pro chat for polished notes and a better follow-up (costs nothing extra). **Discard** deletes them.
 
 ## Loading your own meeting plan
 
-Home → **Edit meeting plan**. It's plain JSON text. Edit it on the phone, or write it on the laptop and paste it in. **Load blank template** gives you a version with `[brackets]` where your own facts go. The parts:
+Home → **Edit plan**. It's plain JSON text. Edit it on the phone, or write it on the laptop and paste it in. **Blank** gives you a version with `[brackets]` where your own facts go. The parts:
 
 | Field | What it's for |
 |---|---|
@@ -66,7 +68,7 @@ Upgrade paths, only if v1 isn't good enough (none of these are built, and all ne
 | | Where | How long |
 |---|---|---|
 | Audio | **Never saved.** The app never records audio. | — |
-| Live transcript text | Phone memory only, while the meeting runs | Gone when you tap Done or Discard, unless you save |
+| Live transcript text | Phone memory only, while the meeting runs | Gone when you tap Discard or leave the page, unless you save |
 | Saved notes | This phone's browser storage (localStorage) | Until you delete them (Home → Delete), or clear Chrome's site data |
 | Meeting plan | This phone's browser storage | Until you change it |
 
@@ -85,3 +87,23 @@ Upgrade paths, only if v1 isn't good enough (none of these are built, and all ne
 - **Screen must stay on:** if the phone locks, Chrome stops listening. The app asks the phone to keep the screen awake. Don't switch apps mid-meeting.
 - **Won't run inside a claude.ai artifact preview:** the mic is blocked in embedded viewers. Host it on its own https page (see Run it on your phone).
 - **Untested on the S26 itself:** the flow was tested on a laptop with typed input, so do a 5-minute dry run with someone before Friday.
+
+## Security
+
+What's been done to keep it solid:
+
+- **No third-party code at all.** No libraries, no trackers, no fonts or images from anywhere else. Nothing to be infected through a dependency.
+- **Locked-down page (Content Security Policy).** The browser will only run this app's own `app.js`. Injected scripts are blocked, and the page is **blocked from sending data anywhere**: even if something went wrong, your notes can't be sent off the phone by the page.
+- **Everything shown is treated as text.** A booby-trapped meeting plan or a weird transcript can't run code. Tested with attack strings.
+- **Plan checking.** Pasted plans are cut down to the known fields, as plain text, with size limits.
+- **Won't run inside another website.** That stops a hostile site wrapping it and borrowing the mic permission.
+- **HTTPS forced** by GitHub Pages. No forms, no logins, no server, so there's nothing to break into on the app's side.
+- **Repo locked down:** force-pushes and branch deletion are blocked on `main`; the wiki and projects are turned off; GitHub's secret scanning is on.
+
+What only you can protect:
+
+1. **Your GitHub account is the key to the app.** Anyone who gets into it could change the code. Turn on **two-factor authentication** (github.com → Settings → Password and authentication) if it isn't already on.
+2. **Your phone.** Saved notes sit in Chrome's storage on the phone: anyone who can unlock the phone can read them. Keep a screen lock on.
+3. **Don't put other people's code on `lukelangleyai.github.io`.** Every GitHub Pages project under that address shares the same browser storage, so a dodgy project there could read your saved notes.
+4. **The repo is public.** Don't commit client notes, transcripts or passwords to it. Your plan edits on the phone stay on the phone; they are not sent to GitHub.
+
