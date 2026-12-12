@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -64,6 +64,7 @@
 <main id="editor" class="screen">
   <header class="appbar"><h1 class="title">Meeting plan</h1></header>
   <p class="lede">Edit the facts, checklist and answers for your next meeting. It's JSON, so keep the quotes and commas. Saved on this phone only.</p>
+  <p class="lede">Triggers match loosely: word order, plurals, "what's" vs "what is" and cost vs price don't matter. A card's title works as a trigger too. Add a few different ways someone might ask.</p>
   <textarea id="planText" class="code" rows="22" spellcheck="false" maxlength="200000" aria-label="Meeting plan JSON"></textarea>
   <p id="planErr" class="error" role="alert"></p>
   <div class="actions">
@@ -165,6 +166,6 @@
   </div>
 </main>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

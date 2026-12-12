@@ -44,20 +44,30 @@ const SAMPLE = {
       "say": "Next step: I make the fixes, we recheck the numbers in a few weeks. When suits?" }
   ],
   "objections": [
-    { "title": "How much?", "triggers": ["how much is this", "how much will", "how much do", "what does it cost", "what's it cost", "cost me", "pay you"],
+    { "title": "How much?",
+      "triggers": ["how much is it", "how much for it", "how much do i pay", "how much do you charge", "how much will it", "what does it cost",
+                   "cost me", "pay you", "what is the price", "what is the catch", "is there a fee", "what do i owe", "any cost"],
       "answer": "Nothing — it's a free pilot. I just want a before-and-after I can show other businesses." },
-    { "title": "Send it in writing", "triggers": ["in writing", "email me", "email it", "send it through", "send me something"],
-      "answer": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?" },
-    { "title": "Not now", "triggers": ["not now", "not right now", "bad time", "another time"],
-      "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
-    { "title": "Let me think about it", "triggers": ["think about it", "have a think", "run it past", "check with him", "check with her", "talk to him about", "talk to her about"],
-      "answer": "Course. What would you want to see before you're comfortable?" },
-    { "title": "What do I get?", "triggers": ["what do i get", "what's included", "whats included", "what's in it", "what does that include", "what would you do"],
+    { "title": "What do I get?",
+      "triggers": ["what do i get", "what is included", "what is in it", "what does it involve", "what would you do", "what are you going to do",
+                   "how does it work", "what is the process", "walk me through it"],
       "answer": "The free pilot covers:",
       "points": ["One address everywhere: Google, website, socials", "Saturday hours matching on Google and the site", "Instagram link fixed to @thelashspot__", "Before/after Google numbers so you see the change"] },
-    { "title": "Are you recording?", "triggers": ["are you recording", "is that recording", "record this", "is that listening"],
+    { "title": "Send it in writing",
+      "triggers": ["in writing", "email me", "email it", "send it through", "send me something", "send me the details", "text me"],
+      "answer": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?" },
+    { "title": "Not now",
+      "triggers": ["not now", "not right now", "bad time", "another time", "busy at the moment", "maybe later", "not a good time", "flat out", "come back later"],
+      "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
+    { "title": "Let me think about it",
+      "triggers": ["think about it", "have a think", "run it past", "check with him", "check with her", "talk to him about", "talk to her about",
+                   "sleep on it", "not sure about it", "need some time"],
+      "answer": "Course. What would you want to see before you're comfortable?" },
+    { "title": "Are you recording?",
+      "triggers": ["are you recording", "is it recording", "record this", "is it listening", "phone listening", "phone recording", "what is that app", "is that ai", "taking notes"],
       "answer": "No audio's saved — Google's speech service turns it into text and I keep the notes. Happy to switch it off." },
-    { "title": "Watch-out: prices", "watch": true, "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list"],
+    { "title": "Watch-out: prices", "watch": true,
+      "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list", "list my prices", "add prices", "pricing page"],
       "answer": "Leave it — hidden prices are her funnel strategy. Her call. Move on." }
   ],
   "disclosure": "I take AI notes — alright?",
@@ -79,7 +89,8 @@ const BLANK = {
   ],
   "objections": [
     { "title": "How much?", "triggers": ["how much", "cost", "price"], "answer": "[Your answer]" },
-    { "title": "What are the tiers?", "triggers": ["tiers", "packages", "what's included"], "answer": "[One line]", "points": ["[Tier 1 — price — what's in it]", "[Tier 2 — price — what's in it]"] },
+    { "title": "What are the tiers?", "triggers": ["tiers", "packages", "what are my options", "what is in them", "what do they include", "which one should i get", "difference between them"],
+      "answer": "[One line]", "points": ["[Tier 1 — price — what's in it]", "[Tier 2 — price — what's in it]"] },
     { "title": "Send it in writing", "triggers": ["in writing", "email me"], "answer": "[Your answer]" },
     { "title": "Not now", "triggers": ["not now", "bad time"], "answer": "[Your answer]" },
     { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
@@ -184,11 +195,52 @@ $('#btnSavePlan').onclick = () => {
 };
 
 /* ===================== text matching ===================== */
-const norm = s => ' ' + String(s).toLowerCase().replace(/[’‘]/g, "'")
-  .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1').replace(/'s\b/g, '')
-  .replace(/[^a-z0-9:' ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-// a keyword matches at a word start, so "screenshot" also catches "screenshots"
-const hits = (text, words) => { const t = norm(text); return arr(words).some(w => w && norm(w).trim() && t.includes(norm(w).trimEnd())); };
+// Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
+// meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
+// (what's/whats/what is), filler (is/the/would/um) and common swaps (cost/price, packages/tiers) don't matter.
+const SAY_AS = {   // whole words, before anything else
+  whats: 'what is', thats: 'that is', hows: 'how is', wheres: 'where is', whos: 'who is', theres: 'there is', lets: 'let us',
+  dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', arent: 'are not', cant: 'can not', cannot: 'can not',
+  wont: 'will not', wouldnt: 'would not', couldnt: 'could not', shouldnt: 'should not', youre: 'you are', theyre: 'they are',
+  im: 'i am', ive: 'i have', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
+  this: 'it', that: 'it', these: 'it', those: 'it', them: 'it', they: 'it', we: 'i', us: 'me', our: 'my', ours: 'mine',
+  site: 'website', web: 'website', insta: 'instagram', ig: 'instagram', gram: 'instagram', mail: 'email', ok: 'okay'
+};
+const FILLER = new Set(('is are was were be been being am the a an do does did would will shall should can could may might must ' +
+  'have has had um uh er erm ah oh so like just really actually well okay yeah yep hey then very kind sort basically literally going to').split(' '));
+const SAME = {   // word stems that mean the same thing here
+  cost: 'pric', fee: 'pric', invest: 'pric', investment: 'pric', afford: 'pric', dollar: 'pric', spend: 'pric', pricey: 'pric',
+  packag: 'tier', option: 'tier', level: 'tier', bundl: 'tier', inclusion: 'includ', involv: 'includ', entail: 'includ',
+  written: 'writ', listen: 'record', consider: 'think', mull: 'think'
+};
+function stem(w) {
+  if (/\d/.test(w)) return w;
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3); else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
+  if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
+  return SAME[w] || w;
+}
+function words(s) {   // text → list of comparable word stems, filler kept out
+  return String(s).toLowerCase().replace(/[’‘]/g, "'")
+    .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
+    .replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
+    .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
+    .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
+    .flatMap(w => (SAY_AS[w] || w).split(' ')).filter(w => !FILLER.has(w)).map(stem);
+}
+// How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
+function fit(textWords, trigger) {
+  const need = [...new Set(words(trigger))]; if (!need.length) return 0;
+  const span = need.length * 2 + 2;
+  for (let i = 0; i < textWords.length; i++) {
+    if (!need.includes(textWords[i])) continue;
+    const win = new Set(textWords.slice(i, i + span));
+    if (need.every(w => win.has(w))) return need.length + Math.min(String(trigger).length, 60) / 1000;
+  }
+  return 0;
+}
+const best = (text, triggers) => { const t = words(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w) : 0)); };
+const hits = (text, triggers) => best(text, triggers) > 0;
 
 /* ===================== meeting state ===================== */
 let M = null;            // current meeting (in memory only)
@@ -320,13 +372,18 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 })();
 
+// A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
+// Watch-out titles don't: they're notes to Luke, not things the client says.
+const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), o.title.replace(/^watch-?out:?/i, '')];
 function checkObjections(text, final) {
   const now = Date.now();
-  for (const o of arr(plan.objections)) {
-    if (!hits(text, o.triggers)) continue;
-    if (final && now - (M.logged[o.title] || 0) > 45000) { M.logged[o.title] = now; M.objHits.push({ title: o.title, t: elapsed() }); }
+  // the best-fitting card wins (a watch-out wins a tie): "put prices on the website" beats a loose "price" match
+  const found = arr(plan.objections).map(o => { const f = best(text, cardTriggers(o)); return { o, score: f && f + (o.watch ? .3 : 0) }; }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  if (!found.length) return;
+  const top = found[0].o;
+  if (final && now - (M.logged[top.title] || 0) > 45000) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed() }); }
+  for (const { o } of found) {   // show the best one that hasn't just been shown
     if (now - (M.shown[o.title] || 0) > 45000) { M.shown[o.title] = now; showObjection(o); return; }
-    // this one fired recently: keep looking, another card may still need to show
   }
 }
 // Auto-tick only the current item (or the one after). Hearing its words marks it "heard";
