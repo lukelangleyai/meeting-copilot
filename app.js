@@ -345,10 +345,9 @@ window.addEventListener('pagehide', () => { if (M && listening) saveDraft(); });
 /* ===================== start / end ===================== */
 $('#btnStart').onclick = () => {
   if (loadDraft() && !confirm('Start a new meeting? The unfinished one will be deleted.')) return;
-  $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; $('#consent').classList.add('on'); };
-$('#btnConsentNo').onclick = () => $('#consent').classList.remove('on');
+  $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; show('consent'); };
+$('#btnConsentNo').onclick = () => show('home');
 $('#btnConsentYes').onclick = () => {
-  $('#consent').classList.remove('on');
   clearDraft(); M = newMeeting(); M.consent = true;
   goLive();
 };

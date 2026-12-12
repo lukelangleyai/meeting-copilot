@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -123,9 +123,8 @@
 </main>
 
 <!-- ================= CONSENT ================= -->
-<div class="sheet-backdrop" id="consent" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+<main class="screen consent-screen" id="consent" aria-labelledby="consentTitle">
   <div class="bottom-sheet">
-    <span class="grabber" aria-hidden="true"></span>
     <h2 class="sheet-title" id="consentTitle">Say this out loud first</h2>
     <p class="quote" id="consentLine"></p>
     <ul class="checks">
@@ -137,8 +136,8 @@
       <button class="btn btn-quiet" id="btnConsentNo">Cancel</button>
     </div>
   </div>
-</div>
+</main>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -197,7 +197,9 @@ textarea:focus, input[type=text]:focus { border-color: rgba(138, 180, 248, .5); 
   white-space: nowrap; pointer-events: none; }
 .toast:empty { display: none; }
 
-/* ---------- consent bottom sheet ---------- */
+/* ---------- consent: a plain page, not an overlay (some browsers block taps on fixed overlays) ---------- */
+.consent-screen { justify-content: flex-start; padding-top: 24px; }
+.consent-screen .bottom-sheet { border-radius: var(--r-hero); margin-top: 8vh; padding: 24px var(--pad) 20px; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 9; display: none; align-items: flex-end; justify-content: center;
   background: rgba(0, 0, 0, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sheet-backdrop.on { display: flex; }
