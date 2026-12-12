@@ -23,9 +23,12 @@ Newest first. Each entry: what was done, blockers, next step. Plan: [`docs/plan.
 - Reproduced the self-talk bug with the real matcher ("I'll send it through tonight" and "I will email it to you" both fire "Send it in writing").
 - Found a second bug while mapping: the live-meeting backup keeps only the plan title, so resuming after a plan edit mismatches the checklist (issue #4).
 
-**Blockers / waiting on Luke**
-- Confirm the guesses in plan §1: $0 serverless, Android Chrome only, plan library.
-- Go-ahead to create the 11 GitHub issues and push this branch.
+- Luke confirmed the plan §1 guesses ($0 serverless, Android Chrome only, plan library).
+- Created GitHub issues #1–#11 with labels and milestones M1–M3 via `scripts/create-issues.mjs` (re-runnable, skips existing).
+
+**In flight elsewhere**
+- #1 + #2 (tooling, module split): "Add tests and PR checks" thread.
+- #3 (self-talk trigger fix): "Fix false trigger cards" thread.
 
 **Next**
-- Create issues → start #1 (tooling) on `feat/1-tooling`.
+- #4 and #5 once #2's module split lands; #6 dry-run screen ready for Wed 16 Dec.

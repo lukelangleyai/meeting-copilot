@@ -1,4 +1,4 @@
-# Issue backlog (draft — not yet created on GitHub)
+# Issue backlog (created on GitHub as #1–#11, 13 Dec 2026)
 
 Dependency-ordered. Each block is ready to paste into `gh api repos/lukelangleyai/meeting-copilot/issues`. Branch per issue: `feat/<n>-<slug>` (or `fix/`). Every issue also inherits the Definition of Done in [`plan.md` §9](plan.md#9-definition-of-done-every-issue).
 
