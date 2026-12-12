@@ -35,8 +35,8 @@ test('the blank template loads, and cancel keeps the old plan', async ({ page })
 
 test('a new plan saves, survives reload, and drives the meeting', async ({ page }) => {
   const plan = {
-    title: 'Canvas Palm Beach — audit',
-    purpose: 'Show the $199 audit',
+    title: 'Harbour Cafe — audit',
+    purpose: 'Show the audit',
     checklist: [{ id: 'menu', label: 'Check the menu link', keywords: ['menu'], say: 'Is the menu link on Google right?' }],
     objections: [{ title: 'Too dear', triggers: ['too expensive'], answer: 'It pays for itself.' }],
     junk: '<script>alert(1)</script>'
@@ -44,9 +44,9 @@ test('a new plan saves, survives reload, and drives the meeting', async ({ page 
   await page.locator('#planText').fill(JSON.stringify(plan));
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('#home')).toHaveClass(/\bon\b/);
-  await expect(page.locator('.hero-title')).toHaveText('Canvas Palm Beach');
+  await expect(page.locator('.hero-title')).toHaveText('Harbour Cafe');
   await page.reload();
-  await expect(page.locator('.hero-title')).toHaveText('Canvas Palm Beach');
+  await expect(page.locator('.hero-title')).toHaveText('Harbour Cafe');
   await expect(page.locator('#planStats')).toContainText('1to cover');
 
   await startMeeting(page); await listening(page);

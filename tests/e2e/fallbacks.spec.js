@@ -1,5 +1,5 @@
 // When speech isn't available or is blocked, the type box takes over.
-const { test, expect, startMeeting, say, listening } = require('./helpers');
+const { test, expect, startMeeting, listening } = require('./helpers');
 
 test('no speech recognition: says so and opens the type box', { annotation: { type: 'no-speech' } }, async ({ page }) => {
   // the real API would crash headless Chromium: remove it so the app takes its no-speech path

@@ -1,0 +1,110 @@
+// Plan checks: what a pasted plan is cleaned into, and what's refused.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const MC = require('../../logic.js');
+const { SAMPLE, BLANK } = require('../../plans.js');
+
+test('the sample and blank plans are already clean (cleaning changes nothing that matters)', () => {
+  for (const p of [SAMPLE, BLANK]) {
+    const c = MC.cleanPlan(p);
+    assert.ok(c, p.title);
+    assert.equal(c.title, p.title);
+    assert.equal(c.checklist.length, p.checklist.length);
+    assert.equal(c.objections.length, p.objections.length);
+    assert.deepEqual(c.checklist.map(x => x.keywords), p.checklist.map(x => x.keywords));
+    assert.deepEqual(c.objections.map(o => o.triggers), p.objections.map(o => o.triggers));
+    assert.deepEqual(c.objections.map(o => o.points), p.objections.map(o => o.points || []));
+    assert.equal(c.followUp, p.followUp);
+  }
+});
+
+test('the sample plan stays within every limit, so nothing in it gets cut off', () => {
+  const c = MC.cleanPlan(SAMPLE);
+  assert.deepEqual(c.objections.map(o => o.answer), SAMPLE.objections.map(o => o.answer));
+  assert.deepEqual(c.checklist.map(x => x.say), SAMPLE.checklist.map(x => x.say));
+  assert.deepEqual(c.facts, SAMPLE.facts);
+  assert.ok(SAMPLE.followUp.includes('{decisions}') && SAMPLE.followUp.includes('{actions}'));
+  assert.equal(new Set(c.checklist.map(x => x.id)).size, c.checklist.length, 'checklist ids are unique');
+  assert.equal(new Set(c.objections.map(o => o.title)).size, c.objections.length, 'card titles are unique (cooldowns key on them)');
+});
+
+test('refuses anything without a title and a checklist item', () => {
+  for (const bad of [null, undefined, 'plan', 42, [], [{ title: 'x' }], {}, { title: 'X' }, { title: 'X', checklist: [] },
+    { title: 'X', checklist: ['not an object', null] }, { title: '', checklist: [{ label: 'a' }] }, { title: {}, checklist: [{ label: 'a' }] }]) {
+    assert.equal(MC.cleanPlan(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('fills in missing checklist ids, labels and say lines', () => {
+  const c = MC.cleanPlan({ title: 'T', checklist: [{}, { label: 'Second' }, { id: 'x', label: 'Third', say: 'Ask it' }] });
+  assert.deepEqual(c.checklist, [
+    { id: 'item0', label: 'Item 1', keywords: [], say: '' },
+    { id: 'item1', label: 'Second', keywords: [], say: 'Second' },
+    { id: 'x', label: 'Third', keywords: [], say: 'Ask it' }
+  ]);
+});
+
+test('drops unknown fields and non-text values, keeps numbers as text', () => {
+  const c = MC.cleanPlan({ title: 'T', evil: '<script>', when: 18, facts: ['ok', 3, null, {}, ['x'], ''], checklist: [{ label: 'a', keywords: ['k', 5, false] }] });
+  assert.equal('evil' in c, false);
+  assert.equal(c.when, '18');
+  assert.deepEqual(c.facts, ['ok', '3']);
+  assert.deepEqual(c.checklist[0].keywords, ['k', '5']);
+});
+
+test('caps sizes so a bad paste cannot bloat the phone storage', () => {
+  const long = 'x'.repeat(5000);
+  const c = MC.cleanPlan({
+    title: long, purpose: long, followUp: long + long,
+    facts: Array(80).fill('f'),
+    checklist: Array(30).fill({ label: long, keywords: Array(70).fill(long) }),
+    objections: Array(40).fill({ title: long, answer: long, triggers: [long], points: Array(20).fill(long) })
+  });
+  assert.equal(c.title.length, 120);
+  assert.equal(c.purpose.length, 200);
+  assert.equal(c.followUp.length, 3000);
+  assert.equal(c.facts.length, 50);
+  assert.equal(c.checklist.length, 20);
+  assert.equal(c.checklist[0].label.length, 120);
+  assert.equal(c.checklist[0].keywords.length, 50);
+  assert.equal(c.checklist[0].keywords[0].length, 60);
+  assert.equal(c.objections.length, 30);
+  assert.equal(c.objections[0].title.length, 80);
+  assert.equal(c.objections[0].answer.length, 300);
+  assert.equal(c.objections[0].points.length, 8);
+});
+
+test('objection cards: defaults, and watch must be exactly true', () => {
+  const c = MC.cleanPlan({ title: 'T', checklist: [{ label: 'a' }], objections: [{}, { title: 'W', watch: 'yes' }, { title: 'W2', watch: true }, 'junk'] });
+  assert.deepEqual(c.objections, [
+    { title: 'Objection', triggers: [], answer: '', points: [], watch: false },
+    { title: 'W', triggers: [], answer: '', points: [], watch: false },
+    { title: 'W2', triggers: [], answer: '', points: [], watch: true }
+  ]);
+});
+
+test('parsePlanText: good text gives a plan, bad text gives a message Luke can act on', () => {
+  assert.equal(MC.parsePlanText(JSON.stringify(SAMPLE)).plan.title, SAMPLE.title);
+  assert.match(MC.parsePlanText('{ "title": ').error, /JSON|Unexpected|end/i);
+  assert.equal(MC.parsePlanText('{"title":"x"}').error, 'Needs a "title" and at least one "checklist" item with a "label".');
+  assert.equal(MC.parsePlanText(' '.repeat(MC.MAX_PLAN_CHARS + 1)).error, 'That plan is too big.');
+});
+
+test('splitTitle: business name and the kind of meeting', () => {
+  assert.deepEqual(MC.splitTitle('The Lash Spot — walkthrough'), { name: 'The Lash Spot', kind: 'Walkthrough' });
+  assert.deepEqual(MC.splitTitle('Example Electrical - site audit'), { name: 'Example Electrical', kind: 'Site audit' });
+  assert.deepEqual(MC.splitTitle('Harbour Cafe – audit – round two'), { name: 'Harbour Cafe', kind: 'Audit — round two' });
+  assert.deepEqual(MC.splitTitle('Just a name'), { name: 'Just a name', kind: '' });
+  assert.deepEqual(MC.splitTitle('Smith-Jones Plumbing'), { name: 'Smith-Jones Plumbing', kind: '' }, 'a hyphen inside a name is not a split');
+});
+
+test('esc makes plan text safe to put in the page', () => {
+  assert.equal(MC.esc('<img src=x onerror="a()"> & co'), '&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; co');
+  assert.equal(MC.esc(5), '5');
+});
+
+test('mmss timer format', () => {
+  assert.equal(MC.mmss(0), '0:00');
+  assert.equal(MC.mmss(65), '1:05');
+  assert.equal(MC.mmss(3600), '60:00');
+});
