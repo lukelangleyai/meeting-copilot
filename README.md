@@ -68,7 +68,7 @@ Upgrade paths, only if v1 isn't good enough (none of these are built, and all ne
 | | Where | How long |
 |---|---|---|
 | Audio | **Never saved.** The app never records audio. | — |
-| Live transcript text | Phone memory only, while the meeting runs | Gone when you tap Discard or leave the page, unless you save |
+| Live transcript text | This phone's browser storage, as a backup while the meeting runs | If the tab closes mid-meeting, Home shows **Unfinished meeting → Resume**. Deleted when you save the notes, tap Discard, delete it on Home, or start a new meeting |
 | Saved notes | This phone's browser storage (localStorage) | Until you delete them (Home → Delete), or clear Chrome's site data |
 | Meeting plan | This phone's browser storage | Until you change it |
 

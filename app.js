@@ -89,7 +89,7 @@ const BLANK = {
 if (window.top !== window.self) { document.body.textContent = 'Open this app directly: https://lukelangleyai.github.io/meeting-copilot/'; throw new Error('framed'); }
 
 /* ===================== storage (this phone only) ===================== */
-const LS_PLAN = 'smc.plan.v1', LS_NOTES = 'smc.notes.v1';
+const LS_PLAN = 'smc.plan.v1', LS_NOTES = 'smc.notes.v1', LS_LIVE = 'smc.live.v1';
 const $ = s => document.querySelector(s);
 function loadPlan() { try { return cleanPlan(JSON.parse(localStorage.getItem(LS_PLAN))) || SAMPLE; } catch { return SAMPLE; } }
 function savedNotes() { try { const v = JSON.parse(localStorage.getItem(LS_NOTES)); return Array.isArray(v) ? v : []; } catch { return []; } }
@@ -125,6 +125,15 @@ function renderHome() {
      <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`).join('')
     : '';
   $('#savedCard').style.display = list.length ? '' : 'none';
+  const d = loadDraft();
+  $('#resumeCard').hidden = !d;
+  if (d) {
+    $('#resumeTitle').textContent = d.title;
+    const t = new Date(d.m.start).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+    const n = d.m.chunks.length;
+    $('#resumeSub').textContent = (d.ended ? 'Ended, notes not saved' : 'Started ' + t) + ' · ' + n + (n === 1 ? ' line' : ' lines');
+    $('#btnResume').textContent = d.ended ? 'Open notes' : 'Resume';
+  }
 }
 $('#savedList').addEventListener('click', e => {
   const list = savedNotes();
@@ -180,7 +189,28 @@ let timerId = null, objTimer = null, wakeLock = null;
 function newMeeting() {
   return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false };
 }
-const elapsed = () => Math.floor((Date.now() - M.start) / 1000);
+const elapsed = () => Math.floor(((M.end || Date.now()) - M.start) / 1000);
+
+/* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
+function saveDraft(ended) {
+  if (!M || !M.consent) return;
+  if (!M.chunks.length && !Object.keys(M.done).length && !M.interim) return;
+  try { localStorage.setItem(LS_LIVE, JSON.stringify({ title: plan.title, ended: !!ended, m: M })); } catch (e) {}   // quiet: a failed backup mustn't interrupt the meeting
+}
+function clearDraft() { try { localStorage.removeItem(LS_LIVE); } catch (e) {} }
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LS_LIVE));
+    if (!d || !d.m || typeof d.m.start !== 'number' || !Array.isArray(d.m.chunks)) return null;
+    const m = Object.assign(newMeeting(), {
+      start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
+      chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
+    });
+    for (const k of ['done', 'manual', 'heard', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+    m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
+    return { title: txt(d.title) || 'Meeting', ended: !!d.ended, m };
+  } catch (e) { return null; }
+}
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
 /* ===================== live render ===================== */
@@ -206,7 +236,7 @@ $('#checklist').addEventListener('click', e => {      // tap to tick / untick by
   const id = li.dataset.id;
   if (M.done[id]) delete M.done[id]; else M.done[id] = 'manual';
   M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
-  renderLive();
+  renderLive(); saveDraft();
 });
 function renderFacts() {
   const sec = (t, a, cls = '') => arr(a).length ? `<h2 class="${cls}">${t}</h2><ul>${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
@@ -244,7 +274,7 @@ function addChunk(text, src) {
   const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
   M.chunks.push({ t: elapsed(), text, src: src || 'speech' });
   const win = prev + ' ' + text;          // phrases can split across results
-  checkChecklist(win); checkObjections(win, true); renderLive();
+  checkChecklist(win); checkObjections(win, true); renderLive(); saveDraft();
 }
 
 /* ===================== speech (Web Speech API) ===================== */
@@ -306,17 +336,37 @@ function restart() {
 function stopSpeech() { listening = false; clearTimeout(watchdog); try { rec && rec.stop(); } catch (e) {} rec = null; }
 
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (M && listening && document.visibilityState === 'visible') keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (M && listening && document.visibilityState === 'visible') keepAwake();
+  if (M && listening && document.visibilityState === 'hidden') saveDraft();   // phone call, app switch, screen off
+});
+window.addEventListener('pagehide', () => { if (M && listening) saveDraft(); });
 
 /* ===================== start / end ===================== */
-$('#btnStart').onclick = () => { $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; $('#consent').classList.add('on'); };
+$('#btnStart').onclick = () => {
+  if (loadDraft() && !confirm('Start a new meeting? The unfinished one will be deleted.')) return;
+  $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; $('#consent').classList.add('on'); };
 $('#btnConsentNo').onclick = () => $('#consent').classList.remove('on');
 $('#btnConsentYes').onclick = () => {
   $('#consent').classList.remove('on');
-  M = newMeeting(); M.consent = true;
-  renderFacts(); renderLive(); show('live'); $('#lvTimer').textContent = '0:00';
-  timerId = setInterval(() => $('#lvTimer').textContent = mmss(elapsed()), 1000);
+  clearDraft(); M = newMeeting(); M.consent = true;
+  goLive();
+};
+function goLive() {
+  renderFacts(); renderLive(); show('live'); $('#lvTimer').textContent = mmss(elapsed());
+  clearInterval(timerId);
+  timerId = setInterval(() => { const s = elapsed(); $('#lvTimer').textContent = mmss(s); if (s % 15 === 0) saveDraft(); }, 1000);
   keepAwake(); startSpeech();
+}
+$('#btnResume').onclick = () => {
+  const d = loadDraft(); if (!d) return renderHome();
+  M = d.m;
+  if (d.ended) { const { notes, follow, transcript } = buildNotes(); openReview(d.title, notes, follow, transcript, null); }
+  else goLive();
+};
+$('#btnDropDraft').onclick = () => {
+  if (!confirm('Delete the unfinished meeting? Its transcript is gone for good.')) return;
+  clearDraft(); renderHome();
 };
 $('#btnType').onclick = () => { const on = $('#typeRow').classList.toggle('on'); $('#btnType').setAttribute('aria-pressed', on); if (on) $('#typeIn').focus(); };
 const typed = () => { const v = $('#typeIn').value.slice(0, 1000); $('#typeIn').value = ''; addChunk(v, 'typed'); };
@@ -327,6 +377,7 @@ $('#btnEnd').onclick = () => {
   if (!confirm('End the meeting and make notes?')) return;
   if (M.interim) { addChunk(M.interim, 'speech'); M.interim = ''; }   // keep the last half-heard sentence
   stopSpeech(); clearInterval(timerId); try { wakeLock && wakeLock.release(); } catch (e) {}
+  M.end = Date.now(); saveDraft(true);   // kept until the notes are saved or deleted
   const { notes, follow, transcript } = buildNotes();
   openReview(plan.title, notes, follow, transcript, null);
 };
@@ -371,7 +422,7 @@ function openReview(title, notes, follow, transcript, idx, watch) {
 }
 const fullText = () => `${$('#rvNotes').value}\n\nFOLLOW-UP DRAFT\n${$('#rvFollow').value}\n\nTRANSCRIPT (auto, no speaker labels)\n${$('#rvTranscript').value}`;
 let toastTimer = null;
-function toast(msg) { $('#rvMsg').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#rvMsg').textContent = '', 2600); }
+function toast(msg, where = '#rvMsg') { const el = $(where); el.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = '', 2600); }
 async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('Couldn\'t copy. Select the text and copy it by hand.'); } }
 
 $('#btnCopyClaude').onclick = () => copy(
@@ -383,12 +434,14 @@ $('#btnCopyClaude').onclick = () => copy(
 $('#btnSaveNotes').onclick = () => {
   const list = savedNotes();
   const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
+  const fromDraft = reviewIndex === null;
   if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
-  if (!store(LS_NOTES, list)) return; reviewSaved = true; M = null; renderHome(); show('home');
+  if (!store(LS_NOTES, list)) return; if (fromDraft) clearDraft();
+  reviewSaved = true; M = null; renderHome(); show('home'); toast('Notes saved on this phone', '#homeMsg');
 };
 $('#btnDiscard').onclick = () => {
   if (!confirm('Delete these notes? If you haven\'t saved them, they\'re gone for good.')) return;
-  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(LS_NOTES, l); }
+  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(LS_NOTES, l); } else clearDraft();
   M = null; renderHome(); show('home');
 };
 

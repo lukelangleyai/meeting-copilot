@@ -30,6 +30,10 @@
 <main id="home" class="screen on">
   <header class="appbar"><span class="brand"><svg class="ico"><use href="#i-mic"/></svg>Meeting Copilot</span></header>
   <section class="hero" id="planSummary" aria-label="Next meeting"></section>
+  <section class="group" id="resumeCard" hidden>
+    <h2 class="group-title">Unfinished meeting</h2>
+    <ul class="list"><li><div class="row-main"><p class="row-title" id="resumeTitle"></p><p class="row-sub" id="resumeSub"></p></div><button class="btn btn-quiet" id="btnResume">Resume</button><button class="btn btn-quiet btn-danger" id="btnDropDraft">Delete</button></li></ul>
+  </section>
   <button class="btn btn-primary btn-lg" id="btnStart"><svg class="ico"><use href="#i-mic"/></svg>Start meeting</button>
   <button class="btn btn-quiet" id="btnEditPlan">Edit meeting plan</button>
   <section class="group" id="savedCard">
@@ -37,6 +41,7 @@
     <ul class="list" id="savedList"></ul>
   </section>
   <p class="footnote"><svg class="ico"><use href="#i-lock"/></svg>No audio is saved. Notes stay on this phone.</p>
+  <p class="toast" id="homeMsg" role="status" aria-live="polite"></p>
 </main>
 
 <!-- ================= PLAN EDITOR ================= -->

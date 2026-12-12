@@ -87,6 +87,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .hero-meta .ico { color: var(--text-3); margin-top: 1px; }
 .hero-count { margin-top: 18px; color: var(--text-3); font-size: var(--t-sm); }
 
+[hidden] { display: none !important; }
 .group { display: flex; flex-direction: column; gap: 8px; }
 .group-title { padding: 0 4px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2); }
 .list { list-style: none; background: var(--surface-1); border-radius: var(--r-group); overflow: hidden; }
