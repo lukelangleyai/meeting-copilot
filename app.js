@@ -52,6 +52,9 @@ const SAMPLE = {
       "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
     { "title": "Let me think about it", "triggers": ["think about it", "have a think", "run it past", "check with him", "check with her", "talk to him about", "talk to her about"],
       "answer": "Course. What would you want to see before you're comfortable?" },
+    { "title": "What do I get?", "triggers": ["what do i get", "what's included", "whats included", "what's in it", "what does that include", "what would you do"],
+      "answer": "The free pilot covers:",
+      "points": ["One address everywhere: Google, website, socials", "Saturday hours matching on Google and the site", "Instagram link fixed to @thelashspot__", "Before/after Google numbers so you see the change"] },
     { "title": "Are you recording?", "triggers": ["are you recording", "is that recording", "record this", "is that listening"],
       "answer": "No audio's saved — Google's speech service turns it into text and I keep the notes. Happy to switch it off." },
     { "title": "Watch-out: prices", "watch": true, "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list"],
@@ -76,6 +79,7 @@ const BLANK = {
   ],
   "objections": [
     { "title": "How much?", "triggers": ["how much", "cost", "price"], "answer": "[Your answer]" },
+    { "title": "What are the tiers?", "triggers": ["tiers", "packages", "what's included"], "answer": "[One line]", "points": ["[Tier 1 — price — what's in it]", "[Tier 2 — price — what's in it]"] },
     { "title": "Send it in writing", "triggers": ["in writing", "email me"], "answer": "[Your answer]" },
     { "title": "Not now", "triggers": ["not now", "bad time"], "answer": "[Your answer]" },
     { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
@@ -166,7 +170,7 @@ function cleanPlan(p) {
     facts: txts(p.facts), mismatches: txts(p.mismatches), watchouts: txts(p.watchouts), toConfirm: txts(p.toConfirm),
     checklist,
     objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
-      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), watch: o.watch === true })),
+      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), points: txts(o.points, 200).slice(0, 8), watch: o.watch === true })),
     disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
 }
 $('#btnSavePlan').onclick = () => {
@@ -249,7 +253,24 @@ function renderConfirm() {   // drawn once per meeting so typing isn't interrupt
   $('#confirmCard').hidden = !q.length;
   $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
     return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
+  confirmState();
 }
+// One question at a time: the first unanswered one is open, answered ones fold to a line, the rest wait dimmed.
+// Moves on when you finish typing (Enter / tap away) or when the reply is heard. Tap a dimmed one to answer it out of order.
+function confirmState() {
+  const lis = [...document.querySelectorAll('#lvConfirm li')]; if (!lis.length) return;
+  const val = i => (lis[i].querySelector('input').value || '').trim();
+  const focused = lis.findIndex(li => li.contains(document.activeElement));
+  const cur = focused >= 0 ? focused : lis.findIndex((li, i) => !val(i));
+  lis.forEach((li, i) => { li.classList.toggle('cur', i === cur); li.classList.toggle('upcoming', i !== cur && !val(i)); });
+  $('#confirmCount').textContent = `${lis.filter((li, i) => val(i)).length} of ${lis.length}`;
+}
+$('#lvConfirm').addEventListener('focusin', confirmState);
+$('#lvConfirm').addEventListener('focusout', () => setTimeout(confirmState, 0));
+$('#lvConfirm').addEventListener('click', e => {
+  const li = e.target.closest('li.upcoming'); if (!li) return;
+  li.classList.remove('upcoming'); li.querySelector('input').focus();
+});
 $('#lvConfirm').addEventListener('input', e => {
   const i = e.target.dataset.i; if (i === undefined || !M) return;
   M.answers[i] = e.target.value.slice(0, 200); delete M.prefill[i];   // typed by hand: it's yours now
@@ -273,11 +294,31 @@ function renderFacts() {
 /* ===================== prompting ===================== */
 function showObjection(o) {
   $('#objTitle').textContent = o.title; $('#objAnswer').textContent = o.answer;
+  $('#objPoints').innerHTML = arr(o.points).map(p => `<li>${esc(p)}</li>`).join('');
   $('#objIco').setAttribute('href', o.watch ? '#i-alert' : '#i-chat');
-  $('#objCard').className = 'answer on' + (o.watch ? ' watch' : '');
-  clearTimeout(objTimer); objTimer = setTimeout(() => $('#objCard').className = 'answer', 30000);
+  const c = $('#objCard'); c.style.transform = ''; c.style.opacity = '';
+  c.className = 'answer on' + (o.watch ? ' watch' : '');
+  clearTimeout(objTimer); objTimer = setTimeout(hideObjection, arr(o.points).length ? 60000 : 30000);
 }
-$('#objCard').onclick = () => $('#objCard').className = 'answer';
+function hideObjection() { clearTimeout(objTimer); const c = $('#objCard'); c.className = 'answer'; c.style.transform = ''; c.style.opacity = ''; }
+// Tap to hide, or flick it down / sideways. A small wobble counts as a tap.
+$('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjection(); });
+(() => {
+  const c = $('#objCard'); let x0 = 0, y0 = 0, dx = 0, dy = 0, down = false;
+  c.addEventListener('pointerdown', e => { if (e.target.closest('.qa-x')) return; try { c.setPointerCapture(e.pointerId); } catch (_) {} down = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; c.classList.add('drag'); c.classList.remove('snap'); });
+  c.addEventListener('pointermove', e => {
+    if (!down) return; dx = e.clientX - x0; dy = Math.max(0, e.clientY - y0);
+    if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
+    c.style.transform = `translate(${dx}px, ${dy}px)`; c.style.opacity = String(1 - Math.min(.7, (Math.abs(dx) + dy) / 300));
+  });
+  const up = () => {
+    if (!down) return; down = false; c.classList.remove('drag');
+    if (Math.abs(dx) < 8 && dy < 8) return hideObjection();                       // tap
+    if (dy > 60 || Math.abs(dx) > 90) return hideObjection();                    // flicked away
+    c.classList.add('snap'); c.style.transform = ''; c.style.opacity = '';        // not far enough: spring back
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+})();
 
 function checkObjections(text, final) {
   const now = Date.now();
@@ -307,7 +348,7 @@ function prefill(c, reply) {
     const el = document.querySelector(`#lvConfirm input[data-i="${i}"]`);
     if (el && (el.value || document.activeElement === el)) return;   // Luke is typing in it
     M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true;
-    if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); }
+    if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
   });
 }
 function addChunk(text, src) {

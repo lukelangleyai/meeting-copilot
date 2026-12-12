@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -37,6 +37,7 @@
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9.5 7h10M9.5 12h10M9.5 17h10M4.5 7h.01M4.5 12h.01M4.5 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5M12 7.8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -89,15 +90,10 @@
     <p class="now-say"><span class="say-label">Say</span><span class="say-line" id="lvSay"></span></p>
   </article>
 
-  <div class="answer" id="objCard" role="status" aria-live="assertive">
-    <p class="answer-title"><svg class="ico"><use id="objIco" href="#i-chat"/></svg><span id="objTitle"></span></p>
-    <p class="answer-line" id="objAnswer"></p>
-  </div>
-
   <ul class="steps" id="checklist" aria-label="Must cover"></ul>
 
   <section class="group" id="confirmCard">
-    <h2 class="group-title">Still to confirm — type the answer</h2>
+    <h2 class="group-title">Still to confirm<span class="group-count" id="confirmCount"></span></h2>
     <ul class="answers" id="lvConfirm"></ul>
   </section>
 
@@ -111,6 +107,15 @@
     <input type="text" id="typeIn" maxlength="1000" placeholder="Type what was said" aria-label="Type what was said">
     <button class="btn btn-tonal" id="typeGo">Add</button>
   </div>
+
+  <!-- Prepared answer: floats over the bottom of the screen, never moves the flow. Tap, swipe or × to hide. -->
+  <aside class="answer" id="objCard" role="status" aria-live="assertive">
+    <span class="qa-grab" aria-hidden="true"></span>
+    <p class="answer-title"><svg class="ico"><use id="objIco" href="#i-chat"/></svg><span id="objTitle"></span>
+      <button class="qa-x" id="objClose" aria-label="Hide answer"><svg class="ico"><use href="#i-x"/></svg></button></p>
+    <p class="answer-line" id="objAnswer"></p>
+    <ul class="qa-points" id="objPoints"></ul>
+  </aside>
 
   <footer class="live-bar">
     <button class="btn-icon" id="btnType" aria-label="Type instead of speaking"><svg class="ico"><use href="#i-keys"/></svg></button>
@@ -160,6 +165,6 @@
   </div>
 </main>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
