@@ -191,7 +191,7 @@ let M = null;            // current meeting (in memory only)
 let timerId = null, objTimer = null, wakeLock = null;
 
 function newMeeting() {
-  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {} };
+  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {} };
 }
 const elapsed = () => Math.floor(((M.end || Date.now()) - M.start) / 1000);
 
@@ -212,6 +212,7 @@ function loadDraft() {
     });
     for (const k of ['done', 'manual', 'heard', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
     if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
+    if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
     m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
     return { title: txt(d.title) || 'Meeting', ended: !!d.ended, m };
   } catch (e) { return null; }
@@ -247,12 +248,12 @@ function renderConfirm() {   // drawn once per meeting so typing isn't interrupt
   const q = arr(plan.toConfirm);
   $('#confirmCard').hidden = !q.length;
   $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
-    return `<li class="${a ? 'answered' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
+    return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
 }
 $('#lvConfirm').addEventListener('input', e => {
   const i = e.target.dataset.i; if (i === undefined || !M) return;
-  M.answers[i] = e.target.value.slice(0, 200);
-  e.target.closest('li').classList.toggle('answered', !!M.answers[i].trim());
+  M.answers[i] = e.target.value.slice(0, 200); delete M.prefill[i];   // typed by hand: it's yours now
+  e.target.closest('li').classList.toggle('answered', !!M.answers[i].trim()); e.target.closest('li').classList.remove('heard');
   saveDraft();
 });
 $('#lvConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -292,9 +293,22 @@ function checkObjections(text, final) {
 function checkChecklist(text) {
   const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]).slice(0, 2);
   let changed = false;
-  for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) { M.done[c.id] = 'auto'; delete M.heard[c.id]; changed = true; }
+  for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
+    M.done[c.id] = 'auto'; prefill(c, M.chunks[M.heard[c.id]]); delete M.heard[c.id]; changed = true; }
   for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords)) M.heard[c.id] = M.chunks.length;
   return changed;
+}
+// The sentence after a question is usually the reply: drop it into the matching "still to confirm" box,
+// marked "heard" so Luke checks it. Never overwrites anything typed. A question matches the checklist item whose keywords it contains.
+function prefill(c, reply) {
+  if (!reply) return;
+  arr(plan.toConfirm).forEach((q, i) => {
+    if (M.answers[i] || plan.checklist.find(x => hits(q, x.keywords)) !== c) return;
+    const el = document.querySelector(`#lvConfirm input[data-i="${i}"]`);
+    if (el && (el.value || document.activeElement === el)) return;   // Luke is typing in it
+    M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true;
+    if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); }
+  });
 }
 function addChunk(text, src) {
   text = text.trim(); if (!text) return;
@@ -429,7 +443,7 @@ function buildNotes() {
     `${dateStr} · ${mins} min`,
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${x}: ${(M.answers[i] || '').trim() || '(not captured — check)'}`),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${x}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ' (heard — check)' : '') : '(not captured — check)'}`),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
     '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])
@@ -457,6 +471,7 @@ function renderNoteCards() {
     let h = esc(t)
       .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
       .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
+      .replace(/ \(heard — check\)$/, ' <span class="soft">· heard, check</span>')
       .replace(/^\[(Luke|Them)\?\] /, '<span class="tag">$1?</span> ')
       .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
     return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span></li>`;
