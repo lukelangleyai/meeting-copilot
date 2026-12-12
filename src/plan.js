@@ -1,12 +1,10 @@
-/* ===================== Meeting plans: the sample and the blank template =====================
-   Plain data, loaded before logic.js and app.js. In Node (tests) it's a CommonJS module. */
-(function (root) {
-'use strict';
+/* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
+import { arr } from './util.js?v=11';
 
 /* ===================== Sample plan: The Lash Spot =====================
    Prospect facts come only from Luke's brief (12 Dec 2026).
    Objection answers are starter wording — Luke, rewrite them in your own words. */
-const SAMPLE = {
+export const SAMPLE = {
   "title": "The Lash Spot — walkthrough",
   "when": "Fri 18 Dec 2026, 2:30pm",
   "where": "31a Crombie Ave, Bundall QLD 4217",
@@ -87,7 +85,7 @@ const SAMPLE = {
   "followUp": "Hi [her name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\nLuke"
 };
 
-const BLANK = {
+export const BLANK = {
   "title": "[Business] — [meeting type]",
   "when": "[Day, date, time]", "where": "[Address]", "who": "[Who you're meeting]",
   "purpose": "[What this meeting is for, one line]",
@@ -112,6 +110,31 @@ const BLANK = {
   "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\nLuke"
 };
 
-const plans = { SAMPLE, BLANK };
-if (typeof module === 'object' && module.exports) module.exports = plans; else root.MC_PLANS = plans;
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+/* ===================== plan checks ===================== */
+// Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
+export function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
+export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, 50); }
+// A usable plan, or null. Needs a title and at least one checklist item.
+export function cleanPlan(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
+    id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
+    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }));
+  if (!txt(p.title) || !checklist.length) return null;
+  return {
+    title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
+    facts: txts(p.facts), mismatches: txts(p.mismatches), watchouts: txts(p.watchouts), toConfirm: txts(p.toConfirm),
+    checklist,
+    objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
+      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), points: txts(o.points, 200).slice(0, 8), watch: o.watch === true })),
+    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
+}
+export const MAX_PLAN_CHARS = 200000;
+// Pasted text → { plan } or { error } with a message Luke can act on.
+export function parsePlanText(text) {
+  if (String(text).length > MAX_PLAN_CHARS) return { error: 'That plan is too big.' };
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { return { error: e.message }; }
+  const plan = cleanPlan(raw);
+  return plan ? { plan } : { error: 'Needs a "title" and at least one "checklist" item with a "label".' };
+}

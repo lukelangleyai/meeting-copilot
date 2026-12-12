@@ -1,8 +1,8 @@
 // Plan checks: what a pasted plan is cleaned into, and what's refused.
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const MC = require('../../logic.js');
-const { SAMPLE, BLANK } = require('../../plans.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as MC from './mc.js';
+import { SAMPLE, BLANK } from '../../src/plan.js';
 
 test('the sample and blank plans are already clean (cleaning changes nothing that matters)', () => {
   for (const p of [SAMPLE, BLANK]) {

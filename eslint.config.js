@@ -1,15 +1,14 @@
-// Lint catches what the browser would swallow: app.js wraps storage in try/catch, so a missing name
-// (say, a function moved to logic.js but not exported) would silently fall back instead of failing.
-const js = require('@eslint/js');
-const globals = require('globals');
+// Lint catches what the browser would swallow: storage and speech calls sit in try/catch, so a missing name
+// (say, a function moved between modules but not imported) would silently fall back instead of failing.
+import js from '@eslint/js';
+import globals from 'globals';
 
-module.exports = [
+export default [
   { ignores: ['node_modules/', 'test-results/', 'playwright-report/', 'design-review/'] },
   js.configs.recommended,
   {
-    // the page: classic scripts loaded in order plans.js → logic.js → app.js
-    files: ['plans.js', 'logic.js', 'app.js'],
-    languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.browser, module: 'readonly' } },
+    files: ['src/**/*.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.browser } },
     rules: {
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
@@ -17,20 +16,16 @@ module.exports = [
     }
   },
   {
-    files: ['tests/**/*.js', '*.config.js'],
-    languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } }
+    files: ['tests/**/*.{js,mjs}', '*.config.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } }
   },
   {
     // page.evaluate() callbacks run in the browser
-    files: ['tests/e2e/**/*.js'],
+    files: ['tests/e2e/**/*.js', 'tests/**/*.mjs'],
     languageOptions: { globals: { ...globals.browser } }
   },
   {
     files: ['tests/e2e/fake-speech.js'],
-    languageOptions: { sourceType: 'script', globals: { ...globals.browser } }
-  },
-  {
-    files: ['tests/**/*.mjs'],
-    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
+    languageOptions: { sourceType: 'script' }
   }
 ];

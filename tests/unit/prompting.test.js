@@ -1,8 +1,8 @@
 // What pops up and what ticks itself during the meeting.
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const MC = require('../../logic.js');
-const { SAMPLE } = require('../../plans.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as MC from './mc.js';
+import { SAMPLE } from '../../src/plan.js';
 
 const PLAN = MC.cleanPlan(SAMPLE);
 const T0 = 1_800_000_000_000;
@@ -12,41 +12,41 @@ function hear(plan, M, text, now) {
   const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
   M.chunks.push({ t: MC.elapsed(M, now), text, src: 'speech' });
   const win = prev + ' ' + text;
-  return { ticked: MC.checkChecklist(plan, M, win), card: MC.checkObjections(plan, M, win, true, now) };
+  return { ticked: MC.checkChecklist(M, plan, win), card: MC.checkObjections(M, plan, win, true, now) };
 }
 
 /* ---------- answer cards ---------- */
 test('a card pops, is logged for the notes with its time, then rests for 45 seconds', () => {
   const M = meeting();
-  const card = MC.checkObjections(PLAN, M, 'how much is it', true, T0 + 65000);
+  const card = MC.checkObjections(M, PLAN, 'how much is it', true, T0 + 65000);
   assert.equal(card.title, 'How much?');
   assert.deepEqual(M.objHits, [{ title: 'How much?', t: 65 }]);
-  assert.equal(MC.checkObjections(PLAN, M, 'how much is it', true, T0 + 100000), null, 'still resting');
+  assert.equal(MC.checkObjections(M, PLAN, 'how much is it', true, T0 + 100000), null, 'still resting');
   assert.equal(M.objHits.length, 1, 'not logged twice');
-  assert.equal(MC.checkObjections(PLAN, M, 'how much is it', true, T0 + 65000 + MC.CARD_COOLDOWN + 1).title, 'How much?');
+  assert.equal(MC.checkObjections(M, PLAN, 'how much is it', true, T0 + 65000 + MC.CARD_COOLDOWN + 1).title, 'How much?');
   assert.equal(M.objHits.length, 2);
 });
 
 test('partial speech pops a card but is not logged (the final text will be)', () => {
   const M = meeting();
-  assert.equal(MC.checkObjections(PLAN, M, 'how much', false, T0).title, 'How much?');
+  assert.equal(MC.checkObjections(M, PLAN, 'how much', false, T0).title, 'How much?');
   assert.deepEqual(M.objHits, []);
-  assert.equal(MC.checkObjections(PLAN, M, 'how much is it', true, T0 + 2000), null, 'card already showing');
+  assert.equal(MC.checkObjections(M, PLAN, 'how much is it', true, T0 + 2000), null, 'card already showing');
   assert.deepEqual(M.objHits.map(o => o.title), ['How much?'], 'but the final text logs it');
 });
 
 test('if the best card was just shown, the next best one shows instead', () => {
   const M = meeting();
   M.shown['What are the tiers?'] = T0;
-  assert.equal(MC.checkObjections(PLAN, M, 'what packages have you got', true, T0 + 1000).title, 'What do I get?');
+  assert.equal(MC.checkObjections(M, PLAN, 'what packages have you got', true, T0 + 1000).title, 'What do I get?');
   assert.deepEqual(M.objHits.map(o => o.title), ['What are the tiers?'], 'the notes log the best fit, not the one shown');
 });
 
 test('nothing said that matches: no card, nothing logged', () => {
   const M = meeting();
-  assert.equal(MC.checkObjections(PLAN, M, 'lovely weather today', true, T0), null);
+  assert.equal(MC.checkObjections(M, PLAN, 'lovely weather today', true, T0), null);
   assert.deepEqual(M.objHits, []);
-  assert.equal(MC.checkObjections({ checklist: [] }, M, 'how much', true, T0), null, 'a plan with no cards');
+  assert.equal(MC.checkObjections(M, { checklist: [] }, 'how much', true, T0), null, 'a plan with no cards');
 });
 
 test('cards with bullet points stay up longer', () => {
@@ -66,7 +66,7 @@ test('asking the question marks the item heard; the reply after it ticks it', ()
   assert.deepEqual(r.ticked.map(x => [x.item.id, x.reply.text]), [['address', "It's 31a, the website is wrong"]]);
   assert.equal(M.done.address, 'auto');
   assert.equal(M.heard.address, undefined);
-  assert.equal(MC.curItem(PLAN, M).id, 'saturday');
+  assert.equal(MC.curItem(M, PLAN).id, 'saturday');
 });
 
 test('only the current item and the one after can tick themselves', () => {
@@ -90,9 +90,9 @@ test('an item Luke tapped is his: auto-ticking leaves it alone', () => {
 
 test('curItem: first item not done, or nothing once all are done', () => {
   const M = meeting();
-  assert.equal(MC.curItem(PLAN, M).id, 'address');
+  assert.equal(MC.curItem(M, PLAN).id, 'address');
   for (const c of PLAN.checklist) M.done[c.id] = 'manual';
-  assert.equal(MC.curItem(PLAN, M), undefined);
+  assert.equal(MC.curItem(M, PLAN), undefined);
 });
 
 /* ---------- answer boxes ---------- */
@@ -107,7 +107,7 @@ test('each "still to confirm" question belongs to the checklist item it talks ab
 test('the reply fills the empty box, marked heard', () => {
   const M = meeting();
   const item = PLAN.checklist[0];
-  assert.deepEqual(MC.prefillAnswers(PLAN, M, item, { text: "It's 31a" }), [0]);
+  assert.deepEqual(MC.prefillAnswers(M, PLAN, item, { text: "It's 31a" }), [0]);
   assert.equal(M.answers[0], "It's 31a");
   assert.equal(M.prefill[0], true);
 });
@@ -115,16 +115,16 @@ test('the reply fills the empty box, marked heard', () => {
 test('never overwrites a typed answer, or a box Luke is typing in', () => {
   const M = meeting();
   M.answers[0] = '31a (typed)';
-  assert.deepEqual(MC.prefillAnswers(PLAN, M, PLAN.checklist[0], { text: 'something else' }), []);
+  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[0], { text: 'something else' }), []);
   assert.equal(M.answers[0], '31a (typed)');
-  assert.deepEqual(MC.prefillAnswers(PLAN, M, PLAN.checklist[1], { text: 'yes' }, i => i === 1), []);
+  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], { text: 'yes' }, i => i === 1), []);
   assert.equal(M.answers[1], undefined);
-  assert.deepEqual(MC.prefillAnswers(PLAN, M, PLAN.checklist[1], null), [], 'no reply heard');
+  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], null), [], 'no reply heard');
 });
 
 test('long replies are cut to the box size', () => {
   const M = meeting();
-  MC.prefillAnswers(PLAN, M, PLAN.checklist[0], { text: 'x'.repeat(500) });
+  MC.prefillAnswers(M, PLAN, PLAN.checklist[0], { text: 'x'.repeat(500) });
   assert.equal(M.answers[0].length, 200);
 });
 

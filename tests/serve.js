@@ -1,10 +1,11 @@
 // Tiny static server for local runs and the browser tests. No dependencies, serves the repo root.
-// Usage: node tests/serve.js [port]   (default 8765). Sends the same CSP the page declares, so tests catch violations.
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
+// Usage: node tests/serve.js [port]   (default 8765)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.argv[2] || process.env.PORT || 8765);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

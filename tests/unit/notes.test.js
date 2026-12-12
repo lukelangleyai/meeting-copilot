@@ -1,9 +1,9 @@
 // After the meeting: the notes text, the follow-up draft, the transcript, and how the notes show as cards.
 process.env.TZ = 'Australia/Brisbane';   // before any Date is made: notes use the phone's own time zone
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const MC = require('../../logic.js');
-const { SAMPLE } = require('../../plans.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as MC from './mc.js';
+import { SAMPLE } from '../../src/plan.js';
 
 const PLAN = MC.cleanPlan(SAMPLE);
 const START = Date.UTC(2026, 11, 18, 4, 30);   // Fri 18 Dec 2026, 2:30pm in Brisbane
@@ -26,7 +26,7 @@ function lashSpotMeeting() {
 }
 
 test('notes: the whole text, section by section', () => {
-  const { notes } = MC.buildNotes(PLAN, lashSpotMeeting());
+  const { notes } = MC.buildNotes(lashSpotMeeting(), PLAN);
   assert.equal(spaces(notes), [
     'THE LASH SPOT — WALKTHROUGH',
     'Fri, 18 Dec 2026 · 2:30 pm · 31 min',
@@ -57,7 +57,7 @@ test('notes: the whole text, section by section', () => {
 });
 
 test('follow-up draft: decisions and Luke\'s own actions, without times or owner tags', () => {
-  const { follow } = MC.buildNotes(PLAN, lashSpotMeeting());
+  const { follow } = MC.buildNotes(lashSpotMeeting(), PLAN);
   assert.equal(follow, SAMPLE.followUp
     .replace('{decisions}', "- Sounds good, let's do that")
     .replace('{actions}', "- I'll fix the Instagram link tonight"));
@@ -65,14 +65,14 @@ test('follow-up draft: decisions and Luke\'s own actions, without times or owner
 });
 
 test('transcript: one timed line per thing heard', () => {
-  assert.equal(MC.buildNotes(PLAN, lashSpotMeeting()).transcript, [
+  assert.equal(MC.buildNotes(lashSpotMeeting(), PLAN).transcript, [
     '[0:05] Is it 31 or 31a Crombie?', "[0:12] It's 31a", "[1:10] Sounds good, let's do that",
     "[1:35] I'll fix the Instagram link tonight", '[2:10] Can you send me the screenshot?'].join('\n'));
 });
 
 test('an empty meeting still makes sensible notes', () => {
   const M = MC.newMeeting(START);
-  const { notes, follow, transcript } = MC.buildNotes(PLAN, M, START + 10000);
+  const { notes, follow, transcript } = MC.buildNotes(M, PLAN, START + 10000);
   assert.match(notes, /· 1 min\n/, 'never 0 min');
   assert.match(notes, /Disclosure given: no/);
   assert.match(notes, /DECISIONS \(auto-picked — check\)\n- \(none picked up\)/);
@@ -83,7 +83,7 @@ test('an empty meeting still makes sensible notes', () => {
 });
 
 test('decision and promise phrases that get picked up', () => {
-  const said = t => MC.buildNotes(PLAN, Object.assign(MC.newMeeting(START), { chunks: [{ t: 0, text: t }] }), START).notes;
+  const said = t => MC.buildNotes(Object.assign(MC.newMeeting(START), { chunks: [{ t: 0, text: t }] }), PLAN, START).notes;
   for (const t of ['Yep, agreed', 'that works for me', 'go ahead with it', "that's right"]) assert.match(said(t), new RegExp(`DECISIONS[^\\n]*\\n- ${t}`), t);
   assert.match(said("I'm going to call Google"), /\[Luke\?\] I'm going to call Google/);
   assert.match(said('We will update the site'), /\[Luke\?\] We will update the site/);
@@ -94,15 +94,15 @@ test('decision and promise phrases that get picked up', () => {
 test('follow-up: "$" in what was said is kept as typed (no replace() surprises)', () => {
   const M = Object.assign(MC.newMeeting(START), { chunks: [{ t: 0, text: "Agreed, $& and $1 it's $299" }] });
   const plan = { ...PLAN, followUp: 'Recap:\n{decisions}\n{decisions}' };
-  assert.equal(MC.buildNotes(plan, M, START).follow, "Recap:\n- Agreed, $& and $1 it's $299\n- Agreed, $& and $1 it's $299");
+  assert.equal(MC.buildNotes(M, plan, START).follow, "Recap:\n- Agreed, $& and $1 it's $299\n- Agreed, $& and $1 it's $299");
 });
 
 test('a plan without a follow-up template gives an empty draft', () => {
-  assert.equal(MC.buildNotes({ ...PLAN, followUp: '' }, lashSpotMeeting()).follow, '');
+  assert.equal(MC.buildNotes(lashSpotMeeting(), { ...PLAN, followUp: '' }).follow, '');
 });
 
 test('coverage: counts ✓ and ✗ lines in saved notes', () => {
-  const { notes } = MC.buildNotes(PLAN, lashSpotMeeting());
+  const { notes } = MC.buildNotes(lashSpotMeeting(), PLAN);
   assert.deepEqual(MC.coverage(notes), { ok: 2, all: 5 });
   assert.deepEqual(MC.coverage(''), { ok: 0, all: 0 });
   assert.deepEqual(MC.coverage(undefined), { ok: 0, all: 0 });
@@ -122,7 +122,7 @@ test('copy for Claude: the prompt, watch-outs, then notes, follow-up and transcr
 
 /* ---------- the notes as cards ---------- */
 test('parseNotes: header line becomes meta, each section a card with a count', () => {
-  const { notes } = MC.buildNotes(PLAN, lashSpotMeeting());
+  const { notes } = MC.buildNotes(lashSpotMeeting(), PLAN);
   const { meta, cards } = MC.parseNotes(notes);
   assert.equal(spaces(meta), 'Fri, 18 Dec 2026 · 2:30 pm · 31 min · Disclosure given');
   assert.deepEqual(cards.map(c => [c.name, c.hint, c.icon, c.count, c.lines.length]), [

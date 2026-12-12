@@ -1,8 +1,8 @@
 // Trigger phrase matching: loose on purpose, because speech-to-text is rough and people word things differently.
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const MC = require('../../logic.js');
-const { SAMPLE } = require('../../plans.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as MC from './mc.js';
+import { SAMPLE } from '../../src/plan.js';
 
 const PLAN = MC.cleanPlan(SAMPLE);
 const topCard = text => { const r = MC.rankObjections(PLAN, text); return r.length ? r[0].o.title : null; };

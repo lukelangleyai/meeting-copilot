@@ -1,9 +1,9 @@
 // Browser tests. Chromium only: the app targets Chrome on Android (Samsung S26).
 // Real speech recognition crashes headless Chromium, so every test swaps in a fake (tests/e2e/fake-speech.js).
-const { defineConfig, devices } = require('@playwright/test');
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 8765;
-module.exports = defineConfig({
+export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

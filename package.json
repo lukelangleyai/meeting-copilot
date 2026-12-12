@@ -2,14 +2,13 @@
   "name": "meeting-copilot",
   "version": "1.0.0",
   "private": true,
-  "description": "Phone PWA for in-person meetings. No build step: the browser loads index.html, plans.js, logic.js and app.js as-is. This file only installs the dev test tools.",
+  "description": "Phone PWA for in-person meetings. No build step: the browser loads index.html and the ES modules in src/ as they are. This file only installs the dev test tools.",
   "license": "UNLICENSED",
   "scripts": {
-    "check": "node --check plans.js && node --check logic.js && node --check app.js",
     "lint": "eslint .",
-    "test": "npm run lint && npm run test:unit && npm run test:e2e",
-    "test:unit": "node --test \"tests/**/*.test.js\" \"tests/**/*.test.mjs\"",
-    "test:e2e": "playwright test --trace off",
+    "test": "node --test \"tests/unit/**/*.test.js\" \"tests/**/*.test.mjs\"",
+    "e2e": "playwright test --trace off",
+    "verify": "npm run lint && npm test && npm run e2e",
     "serve": "node tests/serve.js"
   },
   "engines": {
@@ -20,5 +19,6 @@
     "@playwright/test": "1.63.0",
     "eslint": "9.39.5",
     "globals": "16.5.0"
-  }
+  },
+  "type": "module"
 }

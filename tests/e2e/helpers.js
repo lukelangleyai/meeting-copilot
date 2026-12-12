@@ -1,10 +1,11 @@
 // Shared setup for the browser tests.
-const path = require('path');
-const { test: base, expect } = require('@playwright/test');
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test as base, expect } from '@playwright/test';
 
-const FAKE_SPEECH = path.join(__dirname, 'fake-speech.js');
+const FAKE_SPEECH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-speech.js');
 
-const test = base.extend({
+export const test = base.extend({
   // Every page: fake speech, confirm() dialogs accepted, and any console error, page error or CSP violation fails the test.
   page: async ({ page }, use, testInfo) => {
     const problems = [];
@@ -18,16 +19,16 @@ const test = base.extend({
 });
 
 // Home → consent → live screen, listening.
-async function startMeeting(page) {
+export async function startMeeting(page) {
   await page.getByRole('button', { name: 'Start meeting' }).click();
   await page.locator('#btnConsentYes').click();
   await expect(page.locator('#live')).toHaveClass(/\bon\b/);
 }
-const say = (page, text, final = true) => page.evaluate(([t, f]) => window.__speech.say(t, { final: f }), [text, final]);
-const listening = page => expect.poll(() => page.evaluate(() => window.__speech.listening())).toBe(true);
-async function endMeeting(page) {
+export const say = (page, text, final = true) => page.evaluate(([t, f]) => window.__speech.say(t, { final: f }), [text, final]);
+export const listening = page => expect.poll(() => page.evaluate(() => window.__speech.listening())).toBe(true);
+export async function endMeeting(page) {
   await page.locator('#btnEnd').click();
   await expect(page.locator('#review')).toHaveClass(/\bon\b/);
 }
 
-module.exports = { test, expect, startMeeting, say, listening, endMeeting };
+export { expect };

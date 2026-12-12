@@ -1,24 +1,26 @@
 /* ===================== Meeting Copilot: the page =====================
-   Screens, storage, speech and timers. The logic itself (plan checks, trigger matching, checklist, notes)
-   lives in logic.js as plain functions, and the sample plan in plans.js, so both can be tested without a browser. */
-const { SAMPLE, BLANK } = window.MC_PLANS;
-const { arr, esc, mmss, splitTitle, cleanPlan, parsePlanText, newMeeting, hasContent, parseDraft, mergeFinal, restartDelay,
-  cardTimeout, buildNotes: notesFor, coverage, fullText: joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } = window.MC;
+   Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
+   modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
+   loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
+import { arr, esc, mmss, splitTitle } from './util.js?v=11';
+import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=11';
+import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
+  prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=11';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=11';
+import * as storage from './storage.js?v=11';
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
 if (window.top !== window.self) { document.body.textContent = 'Open this app directly: https://lukelangleyai.github.io/meeting-copilot/'; throw new Error('framed'); }
 
 /* ===================== storage (this phone only) ===================== */
-const LS_PLAN = 'smc.plan.v1', LS_NOTES = 'smc.notes.v1', LS_LIVE = 'smc.live.v1';
 const $ = s => document.querySelector(s);
-function loadPlan() { try { return cleanPlan(JSON.parse(localStorage.getItem(LS_PLAN))) || SAMPLE; } catch { return SAMPLE; } }
-function savedNotes() { try { const v = JSON.parse(localStorage.getItem(LS_NOTES)); return Array.isArray(v) ? v : []; } catch { return []; } }
+const savedNotes = () => storage.loadNotes();
 function store(key, value) {   // false if the phone's browser storage is full or blocked
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
-  catch (e) { alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false; }
+  if (storage.writeJSON(key, value)) return true;
+  alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false;
 }
-let plan = loadPlan();
+let plan = storage.loadPlan();
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
 const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
@@ -61,7 +63,7 @@ $('#savedList').addEventListener('click', e => {
   const list = savedNotes();
   if (e.target.dataset.open) { const n = list[+e.target.dataset.open]; if (!n) return; openReview(n.title, n.notes, n.follow, n.transcript, +e.target.dataset.open, n.watchouts); }
   if (e.target.dataset.del && confirm('Delete these notes from this phone? This can\'t be undone.')) {
-    list.splice(+e.target.dataset.del, 1); store(LS_NOTES, list); renderHome();
+    list.splice(+e.target.dataset.del, 1); store(storage.KEYS.notes, list); renderHome();
   }
 });
 
@@ -73,7 +75,7 @@ $('#btnBlank').onclick = () => { $('#planText').value = JSON.stringify(BLANK, nu
 $('#btnSavePlan').onclick = () => {
   const { plan: p, error } = parsePlanText($('#planText').value);
   if (error) { $('#planErr').textContent = 'Can\'t save: ' + error; return; }
-  if (!store(LS_PLAN, p)) return;
+  if (!store(storage.KEYS.plan, p)) return;
   plan = p; renderHome(); show('home');
 };
 
@@ -81,19 +83,15 @@ $('#btnSavePlan').onclick = () => {
 let M = null;            // current meeting (in memory only)
 let timerId = null, objTimer = null, wakeLock = null;
 
-const elapsed = () => window.MC.elapsed(M);
+const elapsed = () => elapsedOf(M);
 
 /* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
-function saveDraft(ended) {
-  if (!M || !M.consent) return;
-  if (!hasContent(M)) return;
-  try { localStorage.setItem(LS_LIVE, JSON.stringify({ title: plan.title, ended: !!ended, m: M })); } catch (e) {}   // quiet: a failed backup mustn't interrupt the meeting
-}
-function clearDraft() { try { localStorage.removeItem(LS_LIVE); } catch (e) {} }
-function loadDraft() { try { return parseDraft(JSON.parse(localStorage.getItem(LS_LIVE))); } catch (e) { return null; } }
+const saveDraft = ended => { storage.saveDraft(M, plan.title, ended); };   // quiet: a failed backup mustn't interrupt the meeting
+const clearDraft = () => storage.clearDraft();
+const loadDraft = () => storage.loadDraft();
 
 /* ===================== live render ===================== */
-const curItem = () => window.MC.curItem(plan, M);
+const curItem = () => curItemOf(M, plan);
 function renderLive() {
   const cur = curItem();
   const n = plan.checklist.length, d = plan.checklist.filter(c => M.done[c.id]).length;
@@ -187,9 +185,9 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
 })();
 
 // The decisions live in logic.js; these apply them to the page.
-function checkObjections(text, final) { const o = window.MC.checkObjections(plan, M, text, final); if (o) showObjection(o); }
+function checkObjections(text, final) { const o = decideCard(M, plan, text, final); if (o) showObjection(o); }
 function checkChecklist(text) {
-  const ticked = window.MC.checkChecklist(plan, M, text);
+  const ticked = tickChecklist(M, plan, text);
   for (const { item, reply } of ticked) prefill(item, reply);
   return ticked.length > 0;
 }
@@ -197,7 +195,7 @@ function checkChecklist(text) {
 function prefill(item, reply) {
   const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
   const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
-  for (const i of window.MC.prefillAnswers(plan, M, item, reply, busy)) {
+  for (const i of prefillAnswers(M, plan, item, reply, busy)) {
     const el = box(i);
     if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
   }
@@ -312,7 +310,7 @@ $('#btnEnd').onclick = () => {
 };
 
 /* ===================== after-meeting notes (all on the phone, $0) ===================== */
-const buildNotes = () => notesFor(plan, M);
+const buildNotes = () => notesFor(M, plan);
 
 /* Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it. */
 function renderNoteCards() {
@@ -341,12 +339,12 @@ $('#btnSaveNotes').onclick = () => {
   const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
   const fromDraft = reviewIndex === null;
   if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
-  if (!store(LS_NOTES, list)) return; if (fromDraft) clearDraft();
+  if (!store(storage.KEYS.notes, list)) return; if (fromDraft) clearDraft();
   M = null; renderHome(); show('home'); toast('Notes saved on this phone', '#homeMsg');
 };
 $('#btnDiscard').onclick = () => {
   if (!confirm('Delete these notes? If you haven\'t saved them, they\'re gone for good.')) return;
-  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(LS_NOTES, l); } else clearDraft();
+  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(storage.KEYS.notes, l); } else clearDraft();
   M = null; renderHome(); show('home');
 };
 

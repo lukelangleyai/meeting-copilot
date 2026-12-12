@@ -1,5 +1,5 @@
 // Editing the meeting plan: bad pastes are refused, good ones are cleaned and used.
-const { test, expect, startMeeting, say, listening } = require('./helpers');
+import { test, expect, startMeeting, say, listening } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');

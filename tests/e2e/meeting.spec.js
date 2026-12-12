@@ -1,5 +1,5 @@
 // The whole meeting, end to end, with fake speech: home → consent → live prompts → notes → saved.
-const { test, expect, startMeeting, say, listening, endMeeting } = require('./helpers');
+import { test, expect, startMeeting, say, listening, endMeeting } from './helpers.js';
 
 test.beforeEach(async ({ page }) => { await page.goto('./'); });
 
