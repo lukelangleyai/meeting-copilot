@@ -102,27 +102,31 @@ let plan = loadPlan();
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function arr(a) { return Array.isArray(a) ? a : []; }
+const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
+const splitTitle = t => { const [name, ...rest] = String(t).split(/\s+[—–-]\s+/); const kind = rest.join(' — '); return { name, kind: kind ? kind[0].toUpperCase() + kind.slice(1) : '' }; };
 
 /* ===================== home ===================== */
 function renderHome() {
   // "The Lash Spot — walkthrough" → name + kind of meeting
-  const [name, ...rest] = String(plan.title).split(/\s+[—–-]\s+/);
-  const kind = rest.join(' — ');
-  const n = arr(plan.checklist).length, o = arr(plan.objections).length;
+  const { name, kind } = splitTitle(plan.title);
+  const n = arr(plan.checklist).length, o = arr(plan.objections).length, q = arr(plan.toConfirm).length;
   $('#planSummary').innerHTML = `
     <p class="hero-when">Next meeting</p>
     <h1 class="hero-title">${esc(name)}</h1>
-    ${kind ? `<p class="hero-kind">${esc(kind[0].toUpperCase() + kind.slice(1))}</p>` : ''}
+    ${kind ? `<p class="hero-kind">${esc(kind)}</p>` : ''}
     ${plan.purpose ? `<p class="hero-purpose">${esc(plan.purpose)}</p>` : ''}
     <ul class="hero-meta">
       ${plan.when ? `<li><svg class="ico"><use href="#i-cal"/></svg><span>${esc(plan.when)}</span></li>` : ''}
       ${plan.where ? `<li><svg class="ico"><use href="#i-pin"/></svg><span>${esc(plan.where)}</span></li>` : ''}
-    </ul>
-    <p class="hero-count">${n} ${n === 1 ? 'thing' : 'things'} to cover and ${o} prepared ${o === 1 ? 'answer' : 'answers'}</p>`;
+    </ul>`;
+  const stat = (ic, num, label) => `<li class="tile">${icon(ic)}<span><span class="stat-n">${num}</span><span class="stat-l">${label}</span></span></li>`;
+  $('#planStats').innerHTML = stat('i-check', n, 'to cover') + stat('i-chat', o, o === 1 ? 'answer ready' : 'answers ready') + (q ? stat('i-help', q, 'to confirm') : '');
   const list = savedNotes();
-  $('#savedList').innerHTML = list.length ? list.map((n, i) =>
-    `<li><div class="row-main"><p class="row-title">${esc(n.title)}</p><p class="row-sub">${esc(n.date)}</p></div>
-     <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`).join('')
+  $('#savedList').innerHTML = list.length ? list.map((n, i) => {
+    const { name, kind } = splitTitle(n.title);
+    const lines = String(n.notes || '').split('\n'), all = lines.filter(l => /^[✓✗] /.test(l)).length, ok = lines.filter(l => /^✓ /.test(l)).length;
+    return `<li><div class="row-main"><p class="row-title">${esc(name)}</p><p class="row-sub">${kind ? `<span class="tag">${esc(kind)}</span>` : ''}<span class="meta">${esc(n.date)}${all ? ` · ${ok}/${all} covered` : ''}</span></p></div>
+     <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`; }).join('')
     : '';
   $('#savedCard').style.display = list.length ? '' : 'none';
   const d = loadDraft();
@@ -252,14 +256,23 @@ $('#lvConfirm').addEventListener('input', e => {
   saveDraft();
 });
 $('#lvConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+const FACT_ICONS = [[/^[^:]*(hour|open|closed)/i, 'i-clock'], [/^[^:]*(phone|mobile|call)/i, 'i-phone'], [/^[^:]*(insta|facebook|tiktok|social)/i, 'i-camera'],
+  [/^[^:]*(address|street|location)/i, 'i-pin'], [/^[^:]*(email|website)/i, 'i-mail'], [/google|rating|review|★/i, 'i-star'], [/hour|phone|insta|@/i, 'i-info']];
 function renderFacts() {
-  const sec = (t, a, cls = '') => arr(a).length ? `<h2 class="${cls}">${t}</h2><ul>${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts, 'watch') + sec('Mismatches', plan.mismatches) + sec('Facts', plan.facts);
+  const wide = (ic, cls, title, a) => arr(a).length ? `<section class="tile"><h2 class="tile-head">${icon(ic, cls)}${title}</h2><ul class="tile-list">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+  const fact = f => {
+    const m = f.match(/^([^:]{1,32}):\s*(.+)$/), label = m ? m[1] : '', value = m ? m[2] : f;
+    const ic = (FACT_ICONS.find(([re]) => re.test(f)) || [, 'i-info'])[1];
+    return `<li class="tile fact">${icon(ic)}${label ? `<span class="fact-label">${esc(label)}</span>` : ''}<span class="fact-value">${esc(value)}</span></li>`;
+  };
+  $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', plan.watchouts) + wide('i-diff', '', 'Mismatches', plan.mismatches) +
+    (arr(plan.facts).length ? `<ul class="fact-grid">${arr(plan.facts).map(fact).join('')}</ul>` : '');
 }
 
 /* ===================== prompting ===================== */
 function showObjection(o) {
   $('#objTitle').textContent = o.title; $('#objAnswer').textContent = o.answer;
+  $('#objIco').setAttribute('href', o.watch ? '#i-alert' : '#i-chat');
   $('#objCard').className = 'answer on' + (o.watch ? ' watch' : '');
   clearTimeout(objTimer); objTimer = setTimeout(() => $('#objCard').className = 'answer', 30000);
 }
@@ -427,11 +440,45 @@ function buildNotes() {
   return { notes, follow, transcript };
 }
 
+/* Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it. */
+const NOTE_ICONS = [[/^MUST/, 'i-check'], [/^CONFIRMED/, 'i-help'], [/^DECISION/, 'i-flag'], [/^ACTION/, 'i-list'], [/^OBJECTION/, 'i-shield']];
+function renderNoteCards() {
+  const blocks = $('#rvNotes').value.split(/\n\s*\n/).map(b => b.split('\n').filter(l => l.trim())).filter(b => b.length);
+  const isHead = l => /[A-Z]{3}/.test(l) && !/[a-z]/.test(l.replace(/\(.*\)/, ''));
+  let meta = '';
+  if (blocks.length && !blocks[0].slice(1).some(isHead) && blocks[0].length <= 4 && isHead(blocks[0][0])) {
+    meta = blocks.shift().slice(1).map(l => l.replace(/^Disclosure given: yes.*$/, 'Disclosure given').replace(/^Disclosure given: no.*$/, 'No disclosure')).join(' · ');
+  }
+  $('#rvMeta').textContent = meta;
+  const line = l => {
+    let cls = '', mk = 'dot', t = l;
+    if (/^✓ /.test(t)) { mk = 'ok'; t = t.slice(2); } else if (/^✗ /.test(t)) { mk = 'no'; cls = 'miss'; t = t.slice(2); } else t = t.replace(/^[-•]\s*/, '');
+    if (/^\(none picked up\)$|^none$/.test(t)) cls = 'none';
+    let h = esc(t)
+      .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
+      .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
+      .replace(/^\[(Luke|Them)\?\] /, '<span class="tag">$1?</span> ')
+      .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
+    return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span></li>`;
+  };
+  $('#rvCards').innerHTML = blocks.map(b => {
+    const head = isHead(b[0]) ? b.shift() : '';
+    const m = head.match(/^(.*?)\s*(?:\((.*)\))?$/), name = m ? m[1] : '', hint = m && m[2] ? m[2] : '';
+    const ic = (NOTE_ICONS.find(([re]) => re.test(head)) || [, 'i-info'])[1];
+    const all = b.filter(l => /^[✓✗] /.test(l)).length, ok = b.filter(l => /^✓ /.test(l)).length;
+    const got = /^CONFIRMED/.test(head) ? b.filter(l => !/\(not captured — check\)/.test(l)).length : -1;
+    const count = all ? `${ok} of ${all}` : got >= 0 ? `${got} of ${b.length}` : '';
+    return `<section class="tile">${head ? `<h2 class="tile-head">${icon(ic)}<span>${esc(name[0] + name.slice(1).toLowerCase())}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>${count ? `<span class="count">${count}</span>` : ''}</h2>` : ''}
+      <ul class="note-items">${b.map(line).join('')}</ul></section>`;
+  }).join('');
+}
+$('#rvNotes').addEventListener('input', renderNoteCards);
+
 let reviewIndex = null, reviewWatch = [], reviewSaved = false;
 function openReview(title, notes, follow, transcript, idx, watch) {
   reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts); reviewSaved = idx !== null;
   $('#rvTitle').textContent = title; $('#rvNotes').value = notes; $('#rvFollow').value = follow; $('#rvTranscript').value = transcript;
-  $('#rvMsg').textContent = ''; show('review');
+  renderNoteCards(); $('#rvMsg').textContent = ''; show('review');
 }
 const fullText = () => `${$('#rvNotes').value}\n\nFOLLOW-UP DRAFT\n${$('#rvFollow').value}\n\nTRANSCRIPT (auto, no speaker labels)\n${$('#rvTranscript').value}`;
 let toastTimer = null;
