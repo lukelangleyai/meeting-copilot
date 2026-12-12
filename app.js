@@ -1,111 +1,9 @@
-/* ===================== Sample plan: The Lash Spot =====================
-   Prospect facts come only from Luke's brief (12 Dec 2026).
-   Objection answers are starter wording — Luke, rewrite them in your own words. */
-const SAMPLE = {
-  "title": "The Lash Spot — walkthrough",
-  "when": "Fri 18 Dec 2026, 2:30pm",
-  "where": "31a Crombie Ave, Bundall QLD 4217",
-  "who": "Owner (known personally)",
-  "purpose": "Free pilot, not a pitch — walk through the fixes",
-  "facts": [
-    "Google: 4.8★, 27 reviews",
-    "Hours (Google): Tue–Fri 9am–7pm, Sat 7:30–11:30am",
-    "Phone: 0424 252 743",
-    "Instagram: @thelashspot__ (two underscores), 3,386 followers"
-  ],
-  "mismatches": [
-    "Address: 31a on Google vs 31 on the website",
-    "Saturday: open 7:30–11:30 on Google, closed on the website",
-    "Website links @Thelashspot_ (one underscore) — wrong handle"
-  ],
-  "watchouts": [
-    "Don't suggest putting prices on the website — hidden prices are her funnel. Her call."
-  ],
-  "toConfirm": [
-    "The right address (31 or 31a)",
-    "Saturday hours",
-    "Screenshot of Google numbers (before/after baseline)"
-  ],
-  "checklist": [
-    { "id": "address", "label": "Confirm address (31 or 31a?)",
-      "keywords": ["31a", "31 a", "thirty one", "crombie", "address"],
-      "say": "Is it 31 or 31a Crombie? Google and your website differ." },
-    { "id": "saturday", "label": "Confirm Saturday hours",
-      "keywords": ["saturday", "7:30", "730", "seven thirty", "half seven", "11:30", "eleven thirty"],
-      "say": "Open Saturdays 7:30–11:30? Google says yes, the site says closed." },
-    { "id": "fixes", "label": "Show the two fixes (address + IG handle)",
-      "keywords": ["instagram", "handle", "underscore", "two fixes"],
-      "say": "Two fixes: one address everywhere, and the IG link — two underscores, not one." },
-    { "id": "numbers", "label": "Agree how we capture before/after numbers",
-      "keywords": ["screenshot", "google numbers", "baseline", "before and after", "insights", "profile views"],
-      "say": "Can we screenshot your Google numbers today, as our 'before'?" },
-    { "id": "next", "label": "Agree next step",
-      "keywords": ["next step", "next week", "follow up"],
-      "say": "Next step: I make the fixes, we recheck the numbers in a few weeks. When suits?" }
-  ],
-  "objections": [
-    { "title": "How much?",
-      "triggers": ["how much is it", "how much for it", "how much do i pay", "how much do you charge", "how much will it", "what does it cost",
-                   "cost me", "pay you", "what is the price", "what is the catch", "is there a fee", "what do i owe", "any cost"],
-      "answer": "Nothing — it's a free pilot. I just want a before-and-after I can show other businesses." },
-    { "title": "What do I get?",
-      "triggers": ["what do i get", "what is included", "what is in it", "what does it involve", "what would you do", "what are you going to do",
-                   "how does it work", "what is the process", "walk me through it"],
-      "answer": "The free pilot covers:",
-      "points": ["One address everywhere: Google, website, socials", "Saturday hours matching on Google and the site", "Instagram link fixed to @thelashspot__", "Before/after Google numbers so you see the change"] },
-    { "title": "What are the tiers?",
-      "triggers": ["what are the tiers", "what tiers", "what packages", "what are my options", "after the pilot", "after the free", "once the pilot",
-                   "monthly cost", "what is the monthly cost", "ongoing cost", "per month", "how much per month", "how much after", "what packages do you have", "difference between them", "which one should i get", "what does it cost after"],
-      "answer": "Pilot's free. After the proof, if you want ongoing help — no lock-in:",
-      "points": ["Starter $299/mo — Google profile kept up to date, review flow, up to 10 review replies drafted a month, 30-min monthly check-in",
-                 "Pro $599/mo — Starter plus AI phone answering, missed-call text-back, booking follow-ups. Coming soon",
-                 "Growth $1,199/mo — Pro plus 4 short video clips a month, weekly check-in. Coming soon",
-                 "Only Starter is available now. Cancel with 7 days' notice"] },
-    { "title": "Send it in writing",
-      "triggers": ["in writing", "email me", "email it", "send it through", "send me something", "send me the details", "text me"],
-      "answer": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?" },
-    { "title": "Not now",
-      "triggers": ["not now", "not right now", "bad time", "another time", "busy at the moment", "maybe later", "not a good time", "flat out", "come back later"],
-      "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
-    { "title": "Let me think about it",
-      "triggers": ["think about it", "have a think", "run it past", "check with him", "check with her", "talk to him about", "talk to her about",
-                   "sleep on it", "not sure about it", "need some time"],
-      "answer": "Course. What would you want to see before you're comfortable?" },
-    { "title": "Are you recording?",
-      "triggers": ["are you recording", "is it recording", "record this", "is it listening", "phone listening", "phone recording", "what is that app", "is that ai", "taking notes"],
-      "answer": "No audio's saved — Google's speech service turns it into text and I keep the notes. Happy to switch it off." },
-    { "title": "Watch-out: prices", "watch": true,
-      "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list", "list my prices", "add prices", "pricing page"],
-      "answer": "Leave it — hidden prices are her funnel strategy. Her call. Move on." }
-  ],
-  "disclosure": "I take AI notes — alright?",
-  "followUp": "Hi [her name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\nLuke"
-};
-
-const BLANK = {
-  "title": "[Business] — [meeting type]",
-  "when": "[Day, date, time]", "where": "[Address]", "who": "[Who you're meeting]",
-  "purpose": "[What this meeting is for, one line]",
-  "facts": ["[Google rating and review count]", "[Other facts you've checked]"],
-  "mismatches": ["[Something that doesn't match across Google / website / socials]"],
-  "watchouts": ["[Anything NOT to say or suggest]"],
-  "toConfirm": ["[What you need to confirm in the room]"],
-  "checklist": [
-    { "id": "step1", "label": "[Topic 1]", "keywords": ["[word they'd say]"], "say": "[What to say or ask]" },
-    { "id": "step2", "label": "[Topic 2]", "keywords": ["[word]"], "say": "[What to say or ask]" },
-    { "id": "next", "label": "Agree next step", "keywords": ["next step", "follow up"], "say": "[Close: what happens next and when]" }
-  ],
-  "objections": [
-    { "title": "How much?", "triggers": ["how much", "cost", "price"], "answer": "[Your answer]" },
-    { "title": "What are the tiers?", "triggers": ["tiers", "packages", "what are my options", "what is in them", "what do they include", "which one should i get", "difference between them"],
-      "answer": "[One line]", "points": ["[Tier 1 — price — what's in it]", "[Tier 2 — price — what's in it]"] },
-    { "title": "Send it in writing", "triggers": ["in writing", "email me"], "answer": "[Your answer]" },
-    { "title": "Not now", "triggers": ["not now", "bad time"], "answer": "[Your answer]" },
-    { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
-  ],
-  "disclosure": "I take AI notes — alright?",
-  "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\nLuke"
-};
+/* ===================== Meeting Copilot: the page =====================
+   Screens, storage, speech and timers. The logic itself (plan checks, trigger matching, checklist, notes)
+   lives in logic.js as plain functions, and the sample plan in plans.js, so both can be tested without a browser. */
+const { SAMPLE, BLANK } = window.MC_PLANS;
+const { arr, esc, mmss, splitTitle, cleanPlan, parsePlanText, newMeeting, hasContent, parseDraft, mergeFinal, restartDelay,
+  cardTimeout, buildNotes: notesFor, coverage, fullText: joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } = window.MC;
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -123,10 +21,7 @@ function store(key, value) {   // false if the phone's browser storage is full o
 let plan = loadPlan();
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function arr(a) { return Array.isArray(a) ? a : []; }
 const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
-const splitTitle = t => { const [name, ...rest] = String(t).split(/\s+[—–-]\s+/); const kind = rest.join(' — '); return { name, kind: kind ? kind[0].toUpperCase() + kind.slice(1) : '' }; };
 
 /* ===================== home ===================== */
 function renderHome() {
@@ -147,7 +42,7 @@ function renderHome() {
   const list = savedNotes();
   $('#savedList').innerHTML = list.length ? list.map((n, i) => {
     const { name, kind } = splitTitle(n.title);
-    const lines = String(n.notes || '').split('\n'), all = lines.filter(l => /^[✓✗] /.test(l)).length, ok = lines.filter(l => /^✓ /.test(l)).length;
+    const { ok, all } = coverage(n.notes);
     return `<li><div class="row-main"><p class="row-title">${esc(name)}</p><p class="row-sub">${kind ? `<span class="tag">${esc(kind)}</span>` : ''}<span class="meta">${esc(n.date)}${all ? ` · ${ok}/${all} covered` : ''}</span></p></div>
      <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`; }).join('')
     : '';
@@ -175,116 +70,30 @@ $('#btnEditPlan').onclick = () => { $('#planText').value = JSON.stringify(plan, 
 $('#btnCancelPlan').onclick = () => show('home');
 $('#btnSample').onclick = () => { $('#planText').value = JSON.stringify(SAMPLE, null, 2); };
 $('#btnBlank').onclick = () => { $('#planText').value = JSON.stringify(BLANK, null, 2); };
-// Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
-function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
-function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, 50); }
-function cleanPlan(p) {
-  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
-  const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
-    id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
-    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }));
-  if (!txt(p.title) || !checklist.length) return null;
-  return {
-    title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
-    facts: txts(p.facts), mismatches: txts(p.mismatches), watchouts: txts(p.watchouts), toConfirm: txts(p.toConfirm),
-    checklist,
-    objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
-      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), points: txts(o.points, 200).slice(0, 8), watch: o.watch === true })),
-    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
-}
 $('#btnSavePlan').onclick = () => {
-  try {
-    if ($('#planText').value.length > 200000) throw new Error('That plan is too big.');
-    const p = cleanPlan(JSON.parse($('#planText').value));
-    if (!p) throw new Error('Needs a "title" and at least one "checklist" item with a "label".');
-    if (!store(LS_PLAN, p)) return;
-    plan = p; renderHome(); show('home');
-  } catch (err) { $('#planErr').textContent = 'Can\'t save: ' + err.message; }
+  const { plan: p, error } = parsePlanText($('#planText').value);
+  if (error) { $('#planErr').textContent = 'Can\'t save: ' + error; return; }
+  if (!store(LS_PLAN, p)) return;
+  plan = p; renderHome(); show('home');
 };
-
-/* ===================== text matching ===================== */
-// Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
-// meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
-// (what's/whats/what is), filler (is/the/would/um) and common swaps (cost/price, packages/tiers) don't matter.
-const SAY_AS = {   // whole words, before anything else
-  whats: 'what is', thats: 'that is', hows: 'how is', wheres: 'where is', whos: 'who is', theres: 'there is', lets: 'let us',
-  dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', arent: 'are not', cant: 'can not', cannot: 'can not',
-  wont: 'will not', wouldnt: 'would not', couldnt: 'could not', shouldnt: 'should not', youre: 'you are', theyre: 'they are',
-  im: 'i am', ive: 'i have', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
-  this: 'it', that: 'it', these: 'it', those: 'it', them: 'it', they: 'it', we: 'i', us: 'me', our: 'my', ours: 'mine',
-  site: 'website', web: 'website', insta: 'instagram', ig: 'instagram', gram: 'instagram', mail: 'email', ok: 'okay'
-};
-const FILLER = new Set(('is are was were be been being am the a an do does did would will shall should can could may might must ' +
-  'have has had um uh er erm ah oh so like just really actually well okay yeah yep hey then very kind sort basically literally going to').split(' '));
-const SAME = {   // word stems that mean the same thing here
-  cost: 'pric', fee: 'pric', invest: 'pric', investment: 'pric', afford: 'pric', dollar: 'pric', spend: 'pric', pricey: 'pric',
-  packag: 'tier', option: 'tier', level: 'tier', bundl: 'tier', inclusion: 'includ', involv: 'includ', entail: 'includ',
-  written: 'writ', listen: 'record', consider: 'think', mull: 'think'
-};
-function stem(w) {
-  if (/\d/.test(w)) return w;
-  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
-  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3); else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
-  if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
-  return SAME[w] || w;
-}
-function words(s) {   // text → list of comparable word stems, filler kept out
-  return String(s).toLowerCase().replace(/[’‘]/g, "'")
-    .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
-    .replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
-    .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
-    .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
-    .flatMap(w => (SAY_AS[w] || w).split(' ')).filter(w => !FILLER.has(w)).map(stem);
-}
-// How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
-function fit(textWords, trigger) {
-  const need = [...new Set(words(trigger))]; if (!need.length) return 0;
-  const span = need.length * 2 + 2;
-  for (let i = 0; i < textWords.length; i++) {
-    if (!need.includes(textWords[i])) continue;
-    const win = new Set(textWords.slice(i, i + span));
-    if (need.every(w => win.has(w))) return need.length + Math.min(String(trigger).length, 60) / 1000;
-  }
-  return 0;
-}
-const best = (text, triggers) => { const t = words(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w) : 0)); };
-const hits = (text, triggers) => best(text, triggers) > 0;
 
 /* ===================== meeting state ===================== */
 let M = null;            // current meeting (in memory only)
 let timerId = null, objTimer = null, wakeLock = null;
 
-function newMeeting() {
-  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {} };
-}
-const elapsed = () => Math.floor(((M.end || Date.now()) - M.start) / 1000);
+const elapsed = () => window.MC.elapsed(M);
 
 /* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
 function saveDraft(ended) {
   if (!M || !M.consent) return;
-  if (!M.chunks.length && !Object.keys(M.done).length && !M.interim && !Object.values(M.answers).some(Boolean)) return;
+  if (!hasContent(M)) return;
   try { localStorage.setItem(LS_LIVE, JSON.stringify({ title: plan.title, ended: !!ended, m: M })); } catch (e) {}   // quiet: a failed backup mustn't interrupt the meeting
 }
 function clearDraft() { try { localStorage.removeItem(LS_LIVE); } catch (e) {} }
-function loadDraft() {
-  try {
-    const d = JSON.parse(localStorage.getItem(LS_LIVE));
-    if (!d || !d.m || typeof d.m.start !== 'number' || !Array.isArray(d.m.chunks)) return null;
-    const m = Object.assign(newMeeting(), {
-      start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
-      chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
-    });
-    for (const k of ['done', 'manual', 'heard', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
-    if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
-    if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
-    m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
-    return { title: txt(d.title) || 'Meeting', ended: !!d.ended, m };
-  } catch (e) { return null; }
-}
-const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function loadDraft() { try { return parseDraft(JSON.parse(localStorage.getItem(LS_LIVE))); } catch (e) { return null; } }
 
 /* ===================== live render ===================== */
-function curItem() { return plan.checklist.find(c => !M.done[c.id]); }
+const curItem = () => window.MC.curItem(plan, M);
 function renderLive() {
   const cur = curItem();
   const n = plan.checklist.length, d = plan.checklist.filter(c => M.done[c.id]).length;
@@ -338,13 +147,10 @@ $('#lvConfirm').addEventListener('input', e => {
   saveDraft();
 });
 $('#lvConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-const FACT_ICONS = [[/^[^:]*(hour|open|closed)/i, 'i-clock'], [/^[^:]*(phone|mobile|call)/i, 'i-phone'], [/^[^:]*(insta|facebook|tiktok|social)/i, 'i-camera'],
-  [/^[^:]*(address|street|location)/i, 'i-pin'], [/^[^:]*(email|website)/i, 'i-mail'], [/google|rating|review|★/i, 'i-star'], [/hour|phone|insta|@/i, 'i-info']];
 function renderFacts() {
   const wide = (ic, cls, title, a) => arr(a).length ? `<section class="tile"><h2 class="tile-head">${icon(ic, cls)}${title}</h2><ul class="tile-list">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
   const fact = f => {
-    const m = f.match(/^([^:]{1,32}):\s*(.+)$/), label = m ? m[1] : '', value = m ? m[2] : f;
-    const ic = (FACT_ICONS.find(([re]) => re.test(f)) || [, 'i-info'])[1];
+    const { label, value, icon: ic } = factParts(f);
     return `<li class="tile fact">${icon(ic)}${label ? `<span class="fact-label">${esc(label)}</span>` : ''}<span class="fact-value">${esc(value)}</span></li>`;
   };
   $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', plan.watchouts) + wide('i-diff', '', 'Mismatches', plan.mismatches) +
@@ -358,7 +164,7 @@ function showObjection(o) {
   $('#objIco').setAttribute('href', o.watch ? '#i-alert' : '#i-chat');
   const c = $('#objCard'); c.style.transform = ''; c.style.opacity = '';
   c.className = 'answer on' + (o.watch ? ' watch' : '');
-  clearTimeout(objTimer); objTimer = setTimeout(hideObjection, arr(o.points).length ? 60000 : 30000);
+  clearTimeout(objTimer); objTimer = setTimeout(hideObjection, cardTimeout(o));
 }
 function hideObjection() { clearTimeout(objTimer); const c = $('#objCard'); c.className = 'answer'; c.style.transform = ''; c.style.opacity = ''; }
 // Tap to hide, or flick it down / sideways. A small wobble counts as a tap.
@@ -380,41 +186,21 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 })();
 
-// A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
-// Watch-out titles don't: they're notes to Luke, not things the client says.
-const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), o.title.replace(/^watch-?out:?/i, '')];
-function checkObjections(text, final) {
-  const now = Date.now();
-  // the best-fitting card wins (a watch-out wins a tie): "put prices on the website" beats a loose "price" match
-  const found = arr(plan.objections).map(o => { const f = best(text, cardTriggers(o)); return { o, score: f && f + (o.watch ? .3 : 0) }; }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
-  if (!found.length) return;
-  const top = found[0].o;
-  if (final && now - (M.logged[top.title] || 0) > 45000) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed() }); }
-  for (const { o } of found) {   // show the best one that hasn't just been shown
-    if (now - (M.shown[o.title] || 0) > 45000) { M.shown[o.title] = now; showObjection(o); return; }
-  }
-}
-// Auto-tick only the current item (or the one after). Hearing its words marks it "heard";
-// it ticks once one more sentence comes after — so reading your own prompt doesn't tick it before they answer.
+// The decisions live in logic.js; these apply them to the page.
+function checkObjections(text, final) { const o = window.MC.checkObjections(plan, M, text, final); if (o) showObjection(o); }
 function checkChecklist(text) {
-  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]).slice(0, 2);
-  let changed = false;
-  for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
-    M.done[c.id] = 'auto'; prefill(c, M.chunks[M.heard[c.id]]); delete M.heard[c.id]; changed = true; }
-  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords)) M.heard[c.id] = M.chunks.length;
-  return changed;
+  const ticked = window.MC.checkChecklist(plan, M, text);
+  for (const { item, reply } of ticked) prefill(item, reply);
+  return ticked.length > 0;
 }
-// The sentence after a question is usually the reply: drop it into the matching "still to confirm" box,
-// marked "heard" so Luke checks it. Never overwrites anything typed. A question matches the checklist item whose keywords it contains.
-function prefill(c, reply) {
-  if (!reply) return;
-  arr(plan.toConfirm).forEach((q, i) => {
-    if (M.answers[i] || plan.checklist.find(x => hits(q, x.keywords)) !== c) return;
-    const el = document.querySelector(`#lvConfirm input[data-i="${i}"]`);
-    if (el && (el.value || document.activeElement === el)) return;   // Luke is typing in it
-    M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true;
+// The sentence after a question is usually the reply: drop it into the matching "still to confirm" box, marked "heard".
+function prefill(item, reply) {
+  const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
+  const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
+  for (const i of window.MC.prefillAnswers(plan, M, item, reply, busy)) {
+    const el = box(i);
     if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
-  });
+  }
 }
 function addChunk(text, src) {
   text = text.trim(); if (!text) return;
@@ -433,9 +219,8 @@ async function startSpeech() {
   if (!SR) { setMic('err', 'No speech recognition here — use ⌨'); $('#typeRow').classList.add('on'); return; }
   const r = rec = new SR();
   rec.lang = 'en-AU'; rec.continuous = true; rec.interimResults = true;
-  let where = 'via Google speech service';
   try {   // newer Chrome can transcribe on the phone itself if the language pack is installed
-    if (SR.available && await SR.available({ langs: ['en-AU'], processLocally: true }) === 'available') { rec.processLocally = true; where = 'on this phone'; }
+    if (SR.available && await SR.available({ langs: ['en-AU'], processLocally: true }) === 'available') rec.processLocally = true;
   } catch (e) {}
   if (rec !== r) return;   // meeting ended (or restarted) while we were checking — don't touch it
   rec.onstart = () => { lastFinal = ''; handled = new Set(); fails = 0; clearTimeout(watchdog); setMic('on', 'Listening'); };
@@ -447,11 +232,10 @@ async function startSpeech() {
       if (r.isFinal) {
         if (handled.has(i)) continue;
         handled.add(i);
-        const last = M.chunks[M.chunks.length - 1];
-        if (last && last.src === 'speech' && last.text.toLowerCase() === txt.toLowerCase()) continue;   // exact repeat
-        if (last && last.src === 'speech' && lastFinal && txt.toLowerCase().startsWith(lastFinal.toLowerCase())) {
-          last.text = txt; checkChecklist(txt); checkObjections(txt, true);   // phrase resent with more words: replace
-        } else addChunk(txt, 'speech');
+        const last = M.chunks[M.chunks.length - 1], how = mergeFinal(last, lastFinal, txt);
+        if (how === 'skip') continue;   // exact repeat
+        if (how === 'replace') { last.text = txt; checkChecklist(txt); checkObjections(txt, true); }   // phrase resent with more words
+        else addChunk(txt, 'speech');
         lastFinal = txt;
       } else interim += txt + ' ';
     }
@@ -461,15 +245,14 @@ async function startSpeech() {
   };
   rec.onerror = e => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
-    else if (rec.processLocally && /language|device|unavailable/.test(e.error)) { rec.processLocally = false; where = 'Google servers'; }
+    else if (rec.processLocally && /language|device|unavailable/.test(e.error)) rec.processLocally = false;
     else if (e.error === 'network') setMic('err', 'No internet — transcription paused, retrying');
     else if (e.error !== 'no-speech' && e.error !== 'aborted') setMic('err', 'Mic: ' + e.error);
   };
   // Chrome stops after silence: restart, backing off if it keeps failing, and check it actually came back
   rec.onend = () => {
     if (!listening) return;
-    const wait = [250, 1000, 3000][Math.min(fails, 2)];
-    setTimeout(restart, wait);
+    setTimeout(restart, restartDelay(fails));
   };
   listening = true;
   restart();
@@ -529,96 +312,37 @@ $('#btnEnd').onclick = () => {
 };
 
 /* ===================== after-meeting notes (all on the phone, $0) ===================== */
-const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
-const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
-const YOU = /\b(can you|could you|you'll|you will|if you can)\b/i;
-
-function buildNotes() {
-  const when = new Date(M.start);
-  const dateStr = when.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
-                  when.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-  const mins = Math.max(1, Math.round(elapsed() / 60));
-  const decisions = M.chunks.filter(c => DECIDE.test(c.text)).map(c => `- ${c.text} (${mmss(c.t)})`);
-  // no speaker labels, so owners are a best guess for Luke to check
-  const actions = M.chunks.filter(c => ME.test(c.text) || YOU.test(c.text))
-    .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Luke?'}] ${c.text} (${mmss(c.t)})`);
-  const covered = plan.checklist.map(c => `${M.done[c.id] ? '✓' : '✗'} ${c.label}${M.done[c.id] === 'auto' ? ' (heard)' : ''}`);
-  const objs = M.objHits.map(o => `- ${o.title} (${mmss(o.t)})`);
-  const notes = [
-    plan.title.toUpperCase(),
-    `${dateStr} · ${mins} min`,
-    `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
-    '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${x}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ' (heard — check)' : '') : '(not captured — check)'}`),
-    '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
-    '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
-    '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])
-  ].join('\n');
-  const strip = a => a.map(l => l.replace(/ \(\d+:\d\d\)$/, '').replace(/^- \[(Luke|Them)\?\] /, '- ')).join('\n') || '- [add]';
-  const follow = (plan.followUp || '').replaceAll('{decisions}', () => strip(decisions)).replaceAll('{actions}', () => strip(actions.filter(a => a.startsWith('- [Luke?]'))));
-  const transcript = M.chunks.map(c => `[${mmss(c.t)}] ${c.text}`).join('\n');
-  return { notes, follow, transcript };
-}
+const buildNotes = () => notesFor(plan, M);
 
 /* Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it. */
-const NOTE_ICONS = [[/^MUST/, 'i-check'], [/^CONFIRMED/, 'i-help'], [/^DECISION/, 'i-flag'], [/^ACTION/, 'i-list'], [/^OBJECTION/, 'i-shield']];
 function renderNoteCards() {
-  const blocks = $('#rvNotes').value.split(/\n\s*\n/).map(b => b.split('\n').filter(l => l.trim())).filter(b => b.length);
-  const isHead = l => /[A-Z]{3}/.test(l) && !/[a-z]/.test(l.replace(/\(.*\)/, ''));
-  let meta = '';
-  if (blocks.length && !blocks[0].slice(1).some(isHead) && blocks[0].length <= 4 && isHead(blocks[0][0])) {
-    meta = blocks.shift().slice(1).map(l => l.replace(/^Disclosure given: yes.*$/, 'Disclosure given').replace(/^Disclosure given: no.*$/, 'No disclosure')).join(' · ');
-  }
+  const { meta, cards } = parseNotes($('#rvNotes').value);
   $('#rvMeta').textContent = meta;
-  const line = l => {
-    let cls = '', mk = 'dot', t = l;
-    if (/^✓ /.test(t)) { mk = 'ok'; t = t.slice(2); } else if (/^✗ /.test(t)) { mk = 'no'; cls = 'miss'; t = t.slice(2); } else t = t.replace(/^[-•]\s*/, '');
-    if (/^\(none picked up\)$|^none$/.test(t)) cls = 'none';
-    let h = esc(t)
-      .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
-      .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
-      .replace(/ \(heard — check\)$/, ' <span class="soft">· heard, check</span>')
-      .replace(/^\[(Luke|Them)\?\] /, '<span class="tag">$1?</span> ')
-      .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
-    return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span></li>`;
-  };
-  $('#rvCards').innerHTML = blocks.map(b => {
-    const head = isHead(b[0]) ? b.shift() : '';
-    const m = head.match(/^(.*?)\s*(?:\((.*)\))?$/), name = m ? m[1] : '', hint = m && m[2] ? m[2] : '';
-    const ic = (NOTE_ICONS.find(([re]) => re.test(head)) || [, 'i-info'])[1];
-    const all = b.filter(l => /^[✓✗] /.test(l)).length, ok = b.filter(l => /^✓ /.test(l)).length;
-    const got = /^CONFIRMED/.test(head) ? b.filter(l => !/\(not captured — check\)/.test(l)).length : -1;
-    const count = all ? `${ok} of ${all}` : got >= 0 ? `${got} of ${b.length}` : '';
-    return `<section class="tile">${head ? `<h2 class="tile-head">${icon(ic)}<span>${esc(name[0] + name.slice(1).toLowerCase())}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>${count ? `<span class="count">${count}</span>` : ''}</h2>` : ''}
-      <ul class="note-items">${b.map(line).join('')}</ul></section>`;
-  }).join('');
+  $('#rvCards').innerHTML = cards.map(({ head, name, hint, icon: ic, count, lines }) =>
+    `<section class="tile">${head ? `<h2 class="tile-head">${icon(ic)}<span>${esc(name[0] + name.slice(1).toLowerCase())}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>${count ? `<span class="count">${count}</span>` : ''}</h2>` : ''}
+      <ul class="note-items">${lines.map(noteLineHtml).join('')}</ul></section>`).join('');
 }
 $('#rvNotes').addEventListener('input', renderNoteCards);
 
-let reviewIndex = null, reviewWatch = [], reviewSaved = false;
+let reviewIndex = null, reviewWatch = [];
 function openReview(title, notes, follow, transcript, idx, watch) {
-  reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts); reviewSaved = idx !== null;
+  reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts);
   $('#rvTitle').textContent = title; $('#rvNotes').value = notes; $('#rvFollow').value = follow; $('#rvTranscript').value = transcript;
   renderNoteCards(); $('#rvMsg').textContent = ''; show('review');
 }
-const fullText = () => `${$('#rvNotes').value}\n\nFOLLOW-UP DRAFT\n${$('#rvFollow').value}\n\nTRANSCRIPT (auto, no speaker labels)\n${$('#rvTranscript').value}`;
+const fullText = () => joinNotes($('#rvNotes').value, $('#rvFollow').value, $('#rvTranscript').value);
 let toastTimer = null;
 function toast(msg, where = '#rvMsg') { const el = $(where); el.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = '', 2600); }
 async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('Couldn\'t copy. Select the text and copy it by hand.'); } }
 
-$('#btnCopyClaude').onclick = () => copy(
-  `Below are my auto-notes and a raw transcript from an in-person meeting (no speaker labels; speech-to-text, so expect errors). ` +
-  `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (Luke or them), ` +
-  `4) a short, friendly follow-up message from Luke. Don't invent anything that isn't in the notes or transcript.\n` +
-  (reviewWatch.length ? `Watch-outs: ${reviewWatch.join(' ')}\n` : '') + `\n` + fullText(),
-  'Copied. Paste it into Claude.');
+$('#btnCopyClaude').onclick = () => copy(claudePrompt(reviewWatch, fullText()), 'Copied. Paste it into Claude.');
 $('#btnSaveNotes').onclick = () => {
   const list = savedNotes();
   const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
   const fromDraft = reviewIndex === null;
   if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
   if (!store(LS_NOTES, list)) return; if (fromDraft) clearDraft();
-  reviewSaved = true; M = null; renderHome(); show('home'); toast('Notes saved on this phone', '#homeMsg');
+  M = null; renderHome(); show('home'); toast('Notes saved on this phone', '#homeMsg');
 };
 $('#btnDiscard').onclick = () => {
   if (!confirm('Delete these notes? If you haven\'t saved them, they\'re gone for good.')) return;
