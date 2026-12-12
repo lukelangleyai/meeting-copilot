@@ -210,7 +210,7 @@ const SAY_AS = {   // whole words, before anything else
   whats: 'what is', thats: 'that is', hows: 'how is', wheres: 'where is', whos: 'who is', theres: 'there is', lets: 'let us',
   dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', arent: 'are not', cant: 'can not', cannot: 'can not',
   wont: 'will not', wouldnt: 'would not', couldnt: 'could not', shouldnt: 'should not', youre: 'you are', theyre: 'they are',
-  im: 'i am', ive: 'i have', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
+  im: 'i am', ive: 'i have', ill: 'i will', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
   this: 'it', that: 'it', these: 'it', those: 'it', them: 'it', they: 'it', we: 'i', us: 'me', our: 'my', ours: 'mine',
   site: 'website', web: 'website', insta: 'instagram', ig: 'instagram', gram: 'instagram', mail: 'email', ok: 'okay'
 };
@@ -228,34 +228,98 @@ function stem(w) {
   if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
   return SAME[w] || w;
 }
-function words(s) {   // text → list of comparable word stems, filler kept out
+function tokens(s) {   // text → every word in order; filler is kept but flagged, so the guards below can read "I will …"
   return String(s).toLowerCase().replace(/[’‘]/g, "'")
     .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
     .replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
     .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
     .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
-    .flatMap(w => (SAY_AS[w] || w).split(' ')).filter(w => !FILLER.has(w)).map(stem);
+    .flatMap(w => (SAY_AS[w] || w).split(' ')).map(w => FILLER.has(w) ? { w, f: true } : { w: stem(w) });
+}
+const words = s => tokens(s).filter(t => !t.f).map(t => t.w);   // comparable word stems, filler kept out
+
+// There are no speaker labels, so two guards keep Luke's own words from popping the client's cards (objections only):
+//  • negated: "I don't need it in writing", "no need to email me", "it's not a bad time"
+//  • Luke offering to do it: "I'll send it through", "I can email it", "happy to put it in writing", "I'm taking notes".
+//    Only for triggers with a doing-it-for-you word (send, email, text, writing, notes…), so the client's own
+//    "I'll have a think" or "I'll run it past him" still fire.
+const NEG = new Set(['not', 'no', 'never', 'without']);
+const NEG_NEED = new Set(['need', 'want', 'mind', 'bother', 'worry', 'point']);
+const SERVICE = new Set(['send', 'email', 'text', 'writ', 'record', 'tak', 'take', 'note', 'call', 'show', 'giv', 'give', 'forward']);
+const OFFER_SKIP = new Set(['it', 'you', 'put', 'get', 'pop', 'shoot', 'flick', 'drop', 'quickly', 'also']);   // "I'll just put it …"
+const WANT = new Set(['like', 'love', 'want', 'need', 'prefer', 'rather']);
+const MODAL = new Set(['will', 'can', 'could', 'would', 'shall', 'am', 'going', 'to']);
+function negated(toks, content, k) {   // the matched words start at content[k]
+  const back = j => k - j >= 0 ? toks[content[k - j]].w : '';
+  if (NEG.has(back(1))) return true;                                            // "not busy", "don't email me"
+  for (let j = 1; j <= 3; j++) if (NEG_NEED.has(back(j)) && NEG.has(back(j + 1))) return true;   // "don't need it in writing"
+  return false;
+}
+function offered(toks, i) {   // the matched words start at toks[i]
+  let modal = false;
+  for (let j = i - 1; j >= 0 && j >= i - 6; j--) {
+    const w = toks[j].w;
+    if (WANT.has(w)) return false;                                              // "I'd like it in writing" is asking
+    if (MODAL.has(w)) { modal = true; continue; }
+    if (OFFER_SKIP.has(w) || SERVICE.has(w) || toks[j].f) continue;           // "I'll send it in writing"
+    if (w === 'i') return modal;                                                // "I will send" yes, "can I get" no
+    if (w === 'me') return j > 0 && toks[j - 1].w === 'let';                    // "let me email it"
+    return w === 'happy' || w === 'glad';                                       // "happy to send it through"
+  }
+  return false;
 }
 // How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
-function fit(textWords, trigger) {
+// guard = true for objection cards: skip a match that's negated or is Luke offering to do it.
+function fit(toks, trigger, guard) {
   const need = [...new Set(words(trigger))]; if (!need.length) return 0;
+  const content = toks.map((t, i) => t.f ? -1 : i).filter(i => i >= 0);
   const span = need.length * 2 + 2;
-  for (let i = 0; i < textWords.length; i++) {
-    if (!need.includes(textWords[i])) continue;
-    const win = new Set(textWords.slice(i, i + span));
-    if (need.every(w => win.has(w))) return need.length + Math.min(String(trigger).length, 60) / 1000;
+  const checkNeg = guard && !need.some(w => NEG.has(w)), checkOffer = guard && need.some(w => SERVICE.has(w));
+  for (let k = 0; k < content.length; k++) {
+    if (!need.includes(toks[content[k]].w)) continue;
+    const win = new Set(content.slice(k, k + span).map(i => toks[i].w));
+    if (!need.every(w => win.has(w))) continue;
+    const doing = content.slice(k, k + span).find(i => SERVICE.has(toks[i].w) && need.includes(toks[i].w));   // "let me email it" matches from "me"
+    if ((checkNeg && negated(toks, content, k)) || (checkOffer && (offered(toks, content[k]) || offered(toks, doing)))) continue;
+    return need.length + Math.min(String(trigger).length, 60) / 1000;
   }
   return 0;
 }
-const best = (text, triggers) => { const t = words(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w) : 0)); };
+const best = (text, triggers, guard) => { const t = tokens(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w, guard) : 0)); };
 const hits = (text, triggers) => best(text, triggers) > 0;
+
+// Is this Luke reading one of his own lines from the plan (the disclosure, a "say next" prompt, a card's answer)?
+// Most of the line's words and most of what was heard have to overlap, so a client line sharing a word or two isn't caught.
+function scripted(text) {
+  const heard = new Set(words(text)); if (heard.size < 3) return false;
+  return [plan.disclosure, ...arr(plan.checklist).map(c => c.say), ...arr(plan.objections).filter(o => !o.watch).map(o => o.answer)].some(line => {
+    const need = new Set(words(line || '')); if (need.size < 3) return false;
+    const both = [...need].filter(w => heard.has(w)).length;
+    return both / need.size >= .6 && both / heard.size >= .6;
+  });
+}
+// Does a line look like the reply to a "still to confirm" question? Speech has no speaker labels, so be strict:
+// not a question, not Luke offering something, not an objection, and it carries the topic's words or an answer word.
+const QUESTION_START = new Set('is are am do does did can could would will what which where when how who whose why should shall'.split(' '));
+const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exactly sure definitely closed open shut both neither either ' +
+  'two three four five six seven eight nine ten eleven twelve thirty half quarter noon midday ' +
+  'monday tuesday wednesday thursday friday saturday sunday morning afternoon evening').split(' '));
+function looksLikeAnswer(text, c) {
+  const raw = String(text).trim().toLowerCase();
+  if (!raw || raw.endsWith('?') || QUESTION_START.has(raw.split(/[^a-z0-9']+/)[0])) return false;
+  const toks = tokens(text);
+  if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
+  if (scripted(text)) return false;                                              // Luke reading his next prompt
+  if (matchObjections(text).length) return false;                                // "I'm flat out at the moment"
+  return hits(text, c.keywords) || toks.some(t => /\d/.test(t.w) || ANSWER_WORD.has(t.w) || ANSWER_WORD.has(t.w + 's'));
+}
 
 /* ===================== meeting state ===================== */
 let M = null;            // current meeting (in memory only)
 let timerId = null, objTimer = null, wakeLock = null;
 
 function newMeeting() {
-  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {} };
+  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {} };
 }
 const elapsed = () => Math.floor(((M.end || Date.now()) - M.start) / 1000);
 
@@ -274,7 +338,7 @@ function loadDraft() {
       start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
       chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
     });
-    for (const k of ['done', 'manual', 'heard', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+    for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
     if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
     if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
     m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
@@ -383,10 +447,12 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
 // A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
 // Watch-out titles don't: they're notes to Luke, not things the client says.
 const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), o.title.replace(/^watch-?out:?/i, '')];
+// The best-fitting card comes first (a watch-out wins a tie): "put prices on the website" beats a loose "price" match.
+const matchObjections = text => arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), true); return { o, score: f && f + (o.watch ? .3 : 0) }; })
+  .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
 function checkObjections(text, final) {
   const now = Date.now();
-  // the best-fitting card wins (a watch-out wins a tie): "put prices on the website" beats a loose "price" match
-  const found = arr(plan.objections).map(o => { const f = best(text, cardTriggers(o)); return { o, score: f && f + (o.watch ? .3 : 0) }; }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  const found = matchObjections(text);
   if (!found.length) return;
   const top = found[0].o;
   if (final && now - (M.logged[top.title] || 0) > 45000) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed() }); }
@@ -400,12 +466,23 @@ function checkChecklist(text) {
   const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]).slice(0, 2);
   let changed = false;
   for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
-    M.done[c.id] = 'auto'; prefill(c, M.chunks[M.heard[c.id]]); delete M.heard[c.id]; changed = true; }
+    M.done[c.id] = 'auto'; M.awaiting[c.id] = M.heard[c.id]; delete M.heard[c.id]; changed = true; }
   for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords)) M.heard[c.id] = M.chunks.length;
   return changed;
 }
-// The sentence after a question is usually the reply: drop it into the matching "still to confirm" box,
-// marked "heard" so Luke checks it. Never overwrites anything typed. A question matches the checklist item whose keywords it contains.
+// The reply comes in the next few lines after a question: the first of the next three that looks like an answer
+// goes into the matching "still to confirm" box. Lines that don't (Luke's "I'll send it through", a question back,
+// an objection) are skipped; if none of the three fits, the box is left for Luke to type.
+function captureAnswers() {
+  for (const id in M.awaiting) {
+    const from = M.awaiting[id], c = plan.checklist.find(x => x.id === id);
+    const reply = c && M.chunks.slice(from, from + 3).find(ch => looksLikeAnswer(ch.text, c));
+    if (reply) prefill(c, reply);
+    if (reply || !c || M.chunks.length >= from + 3) delete M.awaiting[id];
+  }
+}
+// Drop the reply into the matching "still to confirm" box, marked "heard" so Luke checks it.
+// Never overwrites anything typed. A question matches the checklist item whose keywords it contains.
 function prefill(c, reply) {
   if (!reply) return;
   arr(plan.toConfirm).forEach((q, i) => {
@@ -421,7 +498,9 @@ function addChunk(text, src) {
   const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
   M.chunks.push({ t: elapsed(), text, src: src || 'speech' });
   const win = prev + ' ' + text;          // phrases can split across results
-  checkChecklist(win); checkObjections(win, true); renderLive(); saveDraft();
+  checkChecklist(win); captureAnswers();
+  if (!scripted(text)) checkObjections(scripted(prev) ? text : win, true);   // Luke reading his own lines pops no cards
+  renderLive(); saveDraft();
 }
 
 /* ===================== speech (Web Speech API) ===================== */

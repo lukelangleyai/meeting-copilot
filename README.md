@@ -28,7 +28,8 @@ Once it's open on the phone: Chrome menu → **Add to Home screen**, so it opens
    - **Top (the anchor):** what this meeting is for, **Now:** the current item, and progress bars. One glance tells you where you are.
    - **SAY NEXT:** one line to say or ask.
    - **Objection card:** pops up when they say a trigger phrase ("how much", "send it in writing", "not now", "let me think about it"). Tap to dismiss; it also clears itself after 30 seconds.
-   - **Checklist:** ticks itself (dim green) once the topic has come up **and** someone has replied, so asking the question doesn't tick it. A tap ticks it bright green. Tapping an item hands it to you: it won't auto-tick again.
+     The phone can't tell who's talking, so it ignores the usual ways *you* say the same words: offers like "I'll send it through", "I can email it", "happy to put it in writing", "I'm taking notes"; negatives like "I don't need it in writing" or "it's not a bad time"; and you reading your own lines from the plan (the disclosure, a SAY NEXT prompt, a card's answer). Their "I'll have a think" or "can you send it through?" still pops the card.
+   - **Checklist:** ticks itself (dim green) once the topic has come up **and** someone has replied, so asking the question doesn't tick it. A tap ticks it bright green. Tapping an item hands it to you: it won't auto-tick again. Its reply goes into the matching "still to confirm" box (marked *heard — check*), but only a line from the next three that looks like an answer: a question back, an objection, or your own "I'll send it through" is skipped, and if none fits the box stays empty for you to type.
    - **Facts & watch-outs:** tap to open the mismatches, the things to confirm, and the don'ts.
    - **⌨:** type something in by hand if the mic missed it.
 4. **End** builds your notes: what was covered, what's still to confirm, decisions, promises/actions, objections that came up, a follow-up message draft, and the transcript as text.
@@ -48,6 +49,10 @@ Home → **Edit plan**. It's plain JSON text. Edit it on the phone, or write it 
 | `followUp` | Message template. `{decisions}` and `{actions}` are filled in from the meeting. |
 
 The Lash Spot facts are exactly the ones from your brief. The objection answers and `say` lines are **my starter wording**. Rewrite them in your own voice before Friday.
+
+## Tests
+
+`node --test tests/*.test.mjs` runs the app in headless Chromium (needs Playwright) and checks a set of real-sounding phrases in `tests/fixtures/trigger-phrases.json`: which card each one should (or shouldn't) pop, and which reply should land in each "still to confirm" box. Add a line there whenever the app gets one wrong in a meeting.
 
 ## What it costs to run
 
