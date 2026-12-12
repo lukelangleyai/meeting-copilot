@@ -187,14 +187,14 @@ let M = null;            // current meeting (in memory only)
 let timerId = null, objTimer = null, wakeLock = null;
 
 function newMeeting() {
-  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false };
+  return { start: Date.now(), chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {} };
 }
 const elapsed = () => Math.floor(((M.end || Date.now()) - M.start) / 1000);
 
 /* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
 function saveDraft(ended) {
   if (!M || !M.consent) return;
-  if (!M.chunks.length && !Object.keys(M.done).length && !M.interim) return;
+  if (!M.chunks.length && !Object.keys(M.done).length && !M.interim && !Object.values(M.answers).some(Boolean)) return;
   try { localStorage.setItem(LS_LIVE, JSON.stringify({ title: plan.title, ended: !!ended, m: M })); } catch (e) {}   // quiet: a failed backup mustn't interrupt the meeting
 }
 function clearDraft() { try { localStorage.removeItem(LS_LIVE); } catch (e) {} }
@@ -207,6 +207,7 @@ function loadDraft() {
       chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
     });
     for (const k of ['done', 'manual', 'heard', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+    if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
     m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
     return { title: txt(d.title) || 'Meeting', ended: !!d.ended, m };
   } catch (e) { return null; }
@@ -238,9 +239,22 @@ $('#checklist').addEventListener('click', e => {      // tap to tick / untick by
   M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
   renderLive(); saveDraft();
 });
+function renderConfirm() {   // drawn once per meeting so typing isn't interrupted
+  const q = arr(plan.toConfirm);
+  $('#confirmCard').hidden = !q.length;
+  $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
+    return `<li class="${a ? 'answered' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
+}
+$('#lvConfirm').addEventListener('input', e => {
+  const i = e.target.dataset.i; if (i === undefined || !M) return;
+  M.answers[i] = e.target.value.slice(0, 200);
+  e.target.closest('li').classList.toggle('answered', !!M.answers[i].trim());
+  saveDraft();
+});
+$('#lvConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 function renderFacts() {
   const sec = (t, a, cls = '') => arr(a).length ? `<h2 class="${cls}">${t}</h2><ul>${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts, 'watch') + sec('Mismatches', plan.mismatches) + sec('Still to confirm', plan.toConfirm) + sec('Facts', plan.facts);
+  $('#lvFacts').innerHTML = sec('Watch-outs', plan.watchouts, 'watch') + sec('Mismatches', plan.mismatches) + sec('Facts', plan.facts);
 }
 
 /* ===================== prompting ===================== */
@@ -352,7 +366,7 @@ $('#btnConsentYes').onclick = () => {
   goLive();
 };
 function goLive() {
-  renderFacts(); renderLive(); show('live'); $('#lvTimer').textContent = mmss(elapsed());
+  renderFacts(); renderConfirm(); renderLive(); show('live'); $('#lvTimer').textContent = mmss(elapsed());
   clearInterval(timerId);
   timerId = setInterval(() => { const s = elapsed(); $('#lvTimer').textContent = mmss(s); if (s % 15 === 0) saveDraft(); }, 1000);
   keepAwake(); startSpeech();
@@ -402,7 +416,7 @@ function buildNotes() {
     `${dateStr} · ${mins} min`,
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     '', 'MUST-COVER', ...covered,
-    '', 'STILL TO CONFIRM (from plan — note the answers)', ...arr(plan.toConfirm).map(x => `- ${x}: `),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${x}: ${(M.answers[i] || '').trim() || '(not captured — check)'}`),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
     '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])

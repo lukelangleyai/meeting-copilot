@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -81,6 +81,11 @@
 
   <ul class="steps" id="checklist" aria-label="Must cover"></ul>
 
+  <section class="group" id="confirmCard">
+    <h2 class="group-title">Still to confirm — type the answer</h2>
+    <ul class="answers" id="lvConfirm"></ul>
+  </section>
+
   <details class="facts">
     <summary>Facts and watch-outs<svg class="ico chev"><use href="#i-chev"/></svg></summary>
     <div id="lvFacts"></div>
@@ -138,6 +143,6 @@
   </div>
 </main>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
