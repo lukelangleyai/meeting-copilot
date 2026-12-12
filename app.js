@@ -269,7 +269,7 @@ function offered(toks, i) {   // the matched words start at toks[i]
   return false;
 }
 // How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
-// guard = true for objection cards: skip a match that's negated or is Luke offering to do it.
+// guard = true for objection cards (not watch-outs, which should fire whoever says it): skip a match that's negated or is Luke offering to do it.
 function fit(toks, trigger, guard) {
   const need = [...new Set(words(trigger))]; if (!need.length) return 0;
   const content = toks.map((t, i) => t.f ? -1 : i).filter(i => i >= 0);
@@ -448,7 +448,7 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
 // Watch-out titles don't: they're notes to Luke, not things the client says.
 const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), o.title.replace(/^watch-?out:?/i, '')];
 // The best-fitting card comes first (a watch-out wins a tie): "put prices on the website" beats a loose "price" match.
-const matchObjections = text => arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), true); return { o, score: f && f + (o.watch ? .3 : 0) }; })
+const matchObjections = text => arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), !o.watch); return { o, score: f && f + (o.watch ? .3 : 0) }; })
   .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
 function checkObjections(text, final) {
   const now = Date.now();

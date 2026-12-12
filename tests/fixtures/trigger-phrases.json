@@ -107,6 +107,31 @@
       "why": "we = I, but 'need' isn't an offer"
     },
     {
+      "text": "just email me",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "send me the details",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "I want it in writing",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "I'll have to think about it",
+      "card": "Let me think about it",
+      "why": "issue #3: her deferring"
+    },
+    {
+      "text": "I'll show prices on the website",
+      "card": "Watch-out: prices",
+      "why": "watch-outs fire even when Luke says them"
+    },
+    {
       "text": "I will send it through",
       "card": null,
       "why": "Luke's own promise (the reported bug)"
@@ -225,6 +250,16 @@
       "text": "Course. What would you want to see before you're comfortable?",
       "card": null,
       "why": "Luke reading a card answer"
+    },
+    {
+      "text": "I will email it to you",
+      "card": null,
+      "why": "issue #3"
+    },
+    {
+      "text": "we'll text you",
+      "card": null,
+      "why": "issue #3"
     }
   ],
   "answers": [
