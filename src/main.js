@@ -1,0 +1,350 @@
+/* ===================== Meeting Copilot: the page =====================
+   Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
+   modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
+   loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
+import { arr, esc, mmss, splitTitle } from './util.js?v=12';
+import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=12';
+import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=12';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=12';
+import * as storage from './storage.js?v=12';
+
+/* ===================== safety ===================== */
+// Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
+if (window.top !== window.self) { document.body.textContent = 'Open this app directly: https://lukelangleyai.github.io/meeting-copilot/'; throw new Error('framed'); }
+
+/* ===================== storage (this phone only) ===================== */
+const $ = s => document.querySelector(s);
+const savedNotes = () => storage.loadNotes();
+function store(key, value) {   // false if the phone's browser storage is full or blocked
+  if (storage.writeJSON(key, value)) return true;
+  alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false;
+}
+let plan = storage.loadPlan();
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
+
+/* ===================== home ===================== */
+function renderHome() {
+  // "The Lash Spot — walkthrough" → name + kind of meeting
+  const { name, kind } = splitTitle(plan.title);
+  const n = arr(plan.checklist).length, o = arr(plan.objections).length, q = arr(plan.toConfirm).length;
+  $('#planSummary').innerHTML = `
+    <p class="hero-when">Next meeting</p>
+    <h1 class="hero-title">${esc(name)}</h1>
+    ${kind ? `<p class="hero-kind">${esc(kind)}</p>` : ''}
+    ${plan.purpose ? `<p class="hero-purpose">${esc(plan.purpose)}</p>` : ''}
+    <ul class="hero-meta">
+      ${plan.when ? `<li><svg class="ico"><use href="#i-cal"/></svg><span>${esc(plan.when)}</span></li>` : ''}
+      ${plan.where ? `<li><svg class="ico"><use href="#i-pin"/></svg><span>${esc(plan.where)}</span></li>` : ''}
+    </ul>`;
+  const stat = (ic, num, label) => `<li class="tile">${icon(ic)}<span><span class="stat-n">${num}</span><span class="stat-l">${label}</span></span></li>`;
+  $('#planStats').innerHTML = stat('i-check', n, 'to cover') + stat('i-chat', o, o === 1 ? 'answer ready' : 'answers ready') + (q ? stat('i-help', q, 'to confirm') : '');
+  const list = savedNotes();
+  $('#savedList').innerHTML = list.length ? list.map((n, i) => {
+    const { name, kind } = splitTitle(n.title);
+    const { ok, all } = coverage(n.notes);
+    return `<li><div class="row-main"><p class="row-title">${esc(name)}</p><p class="row-sub">${kind ? `<span class="tag">${esc(kind)}</span>` : ''}<span class="meta">${esc(n.date)}${all ? ` · ${ok}/${all} covered` : ''}</span></p></div>
+     <button class="btn btn-quiet" data-open="${i}">Open</button><button class="btn btn-quiet btn-danger" data-del="${i}">Delete</button></li>`; }).join('')
+    : '';
+  $('#savedCard').style.display = list.length ? '' : 'none';
+  const d = loadDraft();
+  $('#resumeCard').hidden = !d;
+  if (d) {
+    $('#resumeTitle').textContent = d.title;
+    const t = new Date(d.m.start).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+    const n = d.m.chunks.length;
+    $('#resumeSub').textContent = (d.ended ? 'Ended, notes not saved' : 'Started ' + t) + ' · ' + n + (n === 1 ? ' line' : ' lines');
+    $('#btnResume').textContent = d.ended ? 'Open notes' : 'Resume';
+  }
+}
+$('#savedList').addEventListener('click', e => {
+  const list = savedNotes();
+  if (e.target.dataset.open) { const n = list[+e.target.dataset.open]; if (!n) return; openReview(n.title, n.notes, n.follow, n.transcript, +e.target.dataset.open, n.watchouts); }
+  if (e.target.dataset.del && confirm('Delete these notes from this phone? This can\'t be undone.')) {
+    list.splice(+e.target.dataset.del, 1); store(storage.KEYS.notes, list); renderHome();
+  }
+});
+
+/* ===================== plan editor ===================== */
+$('#btnEditPlan').onclick = () => { $('#planText').value = JSON.stringify(plan, null, 2); $('#planErr').textContent = ''; show('editor'); };
+$('#btnCancelPlan').onclick = () => show('home');
+$('#btnSample').onclick = () => { $('#planText').value = JSON.stringify(SAMPLE, null, 2); };
+$('#btnBlank').onclick = () => { $('#planText').value = JSON.stringify(BLANK, null, 2); };
+$('#btnSavePlan').onclick = () => {
+  const { plan: p, error } = parsePlanText($('#planText').value);
+  if (error) { $('#planErr').textContent = 'Can\'t save: ' + error; return; }
+  if (!store(storage.KEYS.plan, p)) return;
+  plan = p; renderHome(); show('home');
+};
+
+/* ===================== meeting state ===================== */
+let M = null;            // current meeting (in memory only)
+let timerId = null, objTimer = null, wakeLock = null;
+
+const elapsed = () => elapsedOf(M);
+
+/* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
+const saveDraft = ended => { storage.saveDraft(M, plan.title, ended); };   // quiet: a failed backup mustn't interrupt the meeting
+const clearDraft = () => storage.clearDraft();
+const loadDraft = () => storage.loadDraft();
+
+/* ===================== live render ===================== */
+const curItem = () => curItemOf(M, plan);
+function renderLive() {
+  const cur = curItem();
+  const n = plan.checklist.length, d = plan.checklist.filter(c => M.done[c.id]).length;
+  $('#lvPurpose').textContent = plan.purpose || plan.title;
+  $('#lvNow').textContent = cur ? cur.label : 'All covered — wrap up';
+  $('#lvDots').innerHTML = plan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
+  $('#lvStep').textContent = cur ? `${plan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
+  $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
+  $('#checklist').innerHTML = plan.checklist.map(c =>
+    `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
+  renderTail();
+}
+function renderTail() {   // cheap: runs on every partial result, leaves the checklist alone so taps aren't lost
+  const last = M.chunks.slice(-3).map(c => esc(c.text)).join(' · ');
+  $('#lvTail').innerHTML = last + (M.interim ? ` <span class="interim">${esc(M.interim)}</span>` : '');
+}
+$('#checklist').addEventListener('click', e => {      // tap to tick / untick by hand
+  const li = e.target.closest('li'); if (!li) return;
+  const id = li.dataset.id;
+  if (M.done[id]) delete M.done[id]; else M.done[id] = 'manual';
+  M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
+  renderLive(); saveDraft();
+});
+function renderConfirm() {   // drawn once per meeting so typing isn't interrupted
+  const q = arr(plan.toConfirm);
+  $('#confirmCard').hidden = !q.length;
+  $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
+    return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
+  confirmState();
+}
+// One question at a time: the first unanswered one is open, answered ones fold to a line, the rest wait dimmed.
+// Moves on when you finish typing (Enter / tap away) or when the reply is heard. Tap a dimmed one to answer it out of order.
+function confirmState() {
+  const lis = [...document.querySelectorAll('#lvConfirm li')]; if (!lis.length) return;
+  const val = i => (lis[i].querySelector('input').value || '').trim();
+  const focused = lis.findIndex(li => li.contains(document.activeElement));
+  const cur = focused >= 0 ? focused : lis.findIndex((li, i) => !val(i));
+  lis.forEach((li, i) => { li.classList.toggle('cur', i === cur); li.classList.toggle('upcoming', i !== cur && !val(i)); });
+  $('#confirmCount').textContent = `${lis.filter((li, i) => val(i)).length} of ${lis.length}`;
+}
+$('#lvConfirm').addEventListener('focusin', confirmState);
+$('#lvConfirm').addEventListener('focusout', () => setTimeout(confirmState, 0));
+$('#lvConfirm').addEventListener('click', e => {
+  const li = e.target.closest('li.upcoming'); if (!li) return;
+  li.classList.remove('upcoming'); li.querySelector('input').focus();
+});
+$('#lvConfirm').addEventListener('input', e => {
+  const i = e.target.dataset.i; if (i === undefined || !M) return;
+  M.answers[i] = e.target.value.slice(0, 200); delete M.prefill[i];   // typed by hand: it's yours now
+  e.target.closest('li').classList.toggle('answered', !!M.answers[i].trim()); e.target.closest('li').classList.remove('heard');
+  saveDraft();
+});
+$('#lvConfirm').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+function renderFacts() {
+  const wide = (ic, cls, title, a) => arr(a).length ? `<section class="tile"><h2 class="tile-head">${icon(ic, cls)}${title}</h2><ul class="tile-list">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
+  const fact = f => {
+    const { label, value, icon: ic } = factParts(f);
+    return `<li class="tile fact">${icon(ic)}${label ? `<span class="fact-label">${esc(label)}</span>` : ''}<span class="fact-value">${esc(value)}</span></li>`;
+  };
+  $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', plan.watchouts) + wide('i-diff', '', 'Mismatches', plan.mismatches) +
+    (arr(plan.facts).length ? `<ul class="fact-grid">${arr(plan.facts).map(fact).join('')}</ul>` : '');
+}
+
+/* ===================== prompting ===================== */
+function showObjection(o) {
+  $('#objTitle').textContent = o.title; $('#objAnswer').textContent = o.answer;
+  $('#objPoints').innerHTML = arr(o.points).map(p => `<li>${esc(p)}</li>`).join('');
+  $('#objIco').setAttribute('href', o.watch ? '#i-alert' : '#i-chat');
+  const c = $('#objCard'); c.style.transform = ''; c.style.opacity = '';
+  c.className = 'answer on' + (o.watch ? ' watch' : '');
+  clearTimeout(objTimer); objTimer = setTimeout(hideObjection, cardTimeout(o));
+}
+function hideObjection() { clearTimeout(objTimer); const c = $('#objCard'); c.className = 'answer'; c.style.transform = ''; c.style.opacity = ''; }
+// Tap to hide, or flick it down / sideways. A small wobble counts as a tap.
+$('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjection(); });
+(() => {
+  const c = $('#objCard'); let x0 = 0, y0 = 0, dx = 0, dy = 0, down = false;
+  c.addEventListener('pointerdown', e => { if (e.target.closest('.qa-x')) return; try { c.setPointerCapture(e.pointerId); } catch (_) {} down = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; c.classList.add('drag'); c.classList.remove('snap'); });
+  c.addEventListener('pointermove', e => {
+    if (!down) return; dx = e.clientX - x0; dy = Math.max(0, e.clientY - y0);
+    if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
+    c.style.transform = `translate(${dx}px, ${dy}px)`; c.style.opacity = String(1 - Math.min(.7, (Math.abs(dx) + dy) / 300));
+  });
+  const up = () => {
+    if (!down) return; down = false; c.classList.remove('drag');
+    if (Math.abs(dx) < 8 && dy < 8) return hideObjection();                       // tap
+    if (dy > 60 || Math.abs(dx) > 90) return hideObjection();                    // flicked away
+    c.classList.add('snap'); c.style.transform = ''; c.style.opacity = '';        // not far enough: spring back
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+})();
+
+// The decisions live in meeting.js; these apply them to the page.
+function checkObjections(text, final) { const o = decideCard(M, plan, text, final); if (o) showObjection(o); }
+function checkChecklist(text) {   // a resent phrase (more words): tick, and catch any reply now in view
+  const ticked = tickChecklist(M, plan, text);
+  for (const { item, reply } of captureAnswers(M, plan)) prefill(item, reply);
+  return ticked.length > 0;
+}
+// A reply caught for a checklist item: drop it into the matching "still to confirm" box, marked "heard".
+function prefill(item, reply) {
+  const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
+  const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
+  for (const i of prefillAnswers(M, plan, item, reply, busy)) {
+    const el = box(i);
+    if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
+  }
+}
+function addChunk(text, src) {
+  const r = hearLine(M, plan, text, src || 'speech'); if (!r) return;
+  for (const { item, reply } of r.replies) prefill(item, reply);
+  if (r.card) showObjection(r.card);
+  renderLive(); saveDraft();
+}
+
+/* ===================== speech (Web Speech API) ===================== */
+let rec = null, listening = false, lastFinal = '', handled = new Set(), fails = 0, watchdog = null;
+function setMic(state, msg) { const m = $('#lvMic'); m.className = 'mic ' + state; m.querySelector('span').textContent = msg; }
+
+async function startSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setMic('err', 'No speech recognition here — use ⌨'); $('#typeRow').classList.add('on'); return; }
+  const r = rec = new SR();
+  rec.lang = 'en-AU'; rec.continuous = true; rec.interimResults = true;
+  try {   // newer Chrome can transcribe on the phone itself if the language pack is installed
+    if (SR.available && await SR.available({ langs: ['en-AU'], processLocally: true }) === 'available') rec.processLocally = true;
+  } catch (e) {}
+  if (rec !== r) return;   // meeting ended (or restarted) while we were checking — don't touch it
+  rec.onstart = () => { lastFinal = ''; handled = new Set(); fails = 0; clearTimeout(watchdog); setMic('on', 'Listening'); };
+  rec.onresult = e => {
+    let interim = '';
+    // Android Chrome can resend old results: walk them all, handle each final index once per session
+    for (let i = 0; i < e.results.length; i++) {
+      const r = e.results[i], txt = r[0].transcript.trim();
+      if (r.isFinal) {
+        if (handled.has(i)) continue;
+        handled.add(i);
+        const last = M.chunks[M.chunks.length - 1], how = mergeFinal(last, lastFinal, txt);
+        if (how === 'skip') continue;   // exact repeat
+        if (how === 'replace') { last.text = txt; checkChecklist(txt); if (!scripted(plan, txt)) checkObjections(txt, true); }   // phrase resent with more words
+        else addChunk(txt, 'speech');
+        lastFinal = txt;
+      } else interim += txt + ' ';
+    }
+    M.interim = interim.trim();
+    if (M.interim && !scripted(plan, M.interim)) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
+    renderTail();
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
+    else if (rec.processLocally && /language|device|unavailable/.test(e.error)) rec.processLocally = false;
+    else if (e.error === 'network') setMic('err', 'No internet — transcription paused, retrying');
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') setMic('err', 'Mic: ' + e.error);
+  };
+  // Chrome stops after silence: restart, backing off if it keeps failing, and check it actually came back
+  rec.onend = () => {
+    if (!listening) return;
+    setTimeout(restart, restartDelay(fails));
+  };
+  listening = true;
+  restart();
+}
+function restart() {
+  if (!listening || !rec) return;
+  try { rec.start(); } catch (e) { fails++; setMic('err', 'Mic paused — retrying'); }
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { if (listening) { fails++; setMic('err', 'Mic paused — retrying'); try { rec.abort(); } catch (e) {} } }, 6000);
+}
+function stopSpeech() { listening = false; clearTimeout(watchdog); try { rec && rec.stop(); } catch (e) {} rec = null; }
+
+async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => {
+  if (M && listening && document.visibilityState === 'visible') keepAwake();
+  if (M && listening && document.visibilityState === 'hidden') saveDraft();   // phone call, app switch, screen off
+});
+window.addEventListener('pagehide', () => { if (M && listening) saveDraft(); });
+
+/* ===================== start / end ===================== */
+$('#btnStart').onclick = () => {
+  if (loadDraft() && !confirm('Start a new meeting? The unfinished one will be deleted.')) return;
+  $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; show('consent'); };
+$('#btnConsentNo').onclick = () => show('home');
+$('#btnConsentYes').onclick = () => {
+  clearDraft(); M = newMeeting(); M.consent = true;
+  goLive();
+};
+function goLive() {
+  renderFacts(); renderConfirm(); renderLive(); show('live'); $('#lvTimer').textContent = mmss(elapsed());
+  clearInterval(timerId);
+  timerId = setInterval(() => { const s = elapsed(); $('#lvTimer').textContent = mmss(s); if (s % 15 === 0) saveDraft(); }, 1000);
+  keepAwake(); startSpeech();
+}
+$('#btnResume').onclick = () => {
+  const d = loadDraft(); if (!d) return renderHome();
+  M = d.m;
+  if (d.ended) { const { notes, follow, transcript } = buildNotes(); openReview(d.title, notes, follow, transcript, null); }
+  else goLive();
+};
+$('#btnDropDraft').onclick = () => {
+  if (!confirm('Delete the unfinished meeting? Its transcript is gone for good.')) return;
+  clearDraft(); renderHome();
+};
+$('#btnType').onclick = () => { const on = $('#typeRow').classList.toggle('on'); $('#btnType').setAttribute('aria-pressed', on); if (on) $('#typeIn').focus(); };
+const typed = () => { const v = $('#typeIn').value.slice(0, 1000); $('#typeIn').value = ''; addChunk(v, 'typed'); };
+$('#typeGo').onclick = typed;
+$('#typeIn').addEventListener('keydown', e => { if (e.key === 'Enter') typed(); });
+
+$('#btnEnd').onclick = () => {
+  if (!confirm('End the meeting and make notes?')) return;
+  if (M.interim) { addChunk(M.interim, 'speech'); M.interim = ''; }   // keep the last half-heard sentence
+  stopSpeech(); clearInterval(timerId); try { wakeLock && wakeLock.release(); } catch (e) {}
+  M.end = Date.now(); saveDraft(true);   // kept until the notes are saved or deleted
+  const { notes, follow, transcript } = buildNotes();
+  openReview(plan.title, notes, follow, transcript, null);
+};
+
+/* ===================== after-meeting notes (all on the phone, $0) ===================== */
+const buildNotes = () => notesFor(M, plan);
+
+/* Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it. */
+function renderNoteCards() {
+  const { meta, cards } = parseNotes($('#rvNotes').value);
+  $('#rvMeta').textContent = meta;
+  $('#rvCards').innerHTML = cards.map(({ head, name, hint, icon: ic, count, lines }) =>
+    `<section class="tile">${head ? `<h2 class="tile-head">${icon(ic)}<span>${esc(name[0] + name.slice(1).toLowerCase())}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>${count ? `<span class="count">${count}</span>` : ''}</h2>` : ''}
+      <ul class="note-items">${lines.map(noteLineHtml).join('')}</ul></section>`).join('');
+}
+$('#rvNotes').addEventListener('input', renderNoteCards);
+
+let reviewIndex = null, reviewWatch = [];
+function openReview(title, notes, follow, transcript, idx, watch) {
+  reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts);
+  $('#rvTitle').textContent = title; $('#rvNotes').value = notes; $('#rvFollow').value = follow; $('#rvTranscript').value = transcript;
+  renderNoteCards(); $('#rvMsg').textContent = ''; show('review');
+}
+const fullText = () => joinNotes($('#rvNotes').value, $('#rvFollow').value, $('#rvTranscript').value);
+let toastTimer = null;
+function toast(msg, where = '#rvMsg') { const el = $(where); el.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = '', 2600); }
+async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('Couldn\'t copy. Select the text and copy it by hand.'); } }
+
+$('#btnCopyClaude').onclick = () => copy(claudePrompt(reviewWatch, fullText()), 'Copied. Paste it into Claude.');
+$('#btnSaveNotes').onclick = () => {
+  const list = savedNotes();
+  const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
+  const fromDraft = reviewIndex === null;
+  if (reviewIndex !== null) list[reviewIndex] = item; else { list.unshift(item); reviewIndex = 0; }
+  if (!store(storage.KEYS.notes, list)) return; if (fromDraft) clearDraft();
+  M = null; renderHome(); show('home'); toast('Notes saved on this phone', '#homeMsg');
+};
+$('#btnDiscard').onclick = () => {
+  if (!confirm('Delete these notes? If you haven\'t saved them, they\'re gone for good.')) return;
+  if (reviewIndex !== null) { const l = savedNotes(); l.splice(reviewIndex, 1); store(storage.KEYS.notes, l); } else clearDraft();
+  M = null; renderHome(); show('home');
+};
+
+renderHome();
