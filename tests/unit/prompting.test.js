@@ -7,12 +7,11 @@ import { SAMPLE } from '../../src/plan.js';
 const PLAN = MC.cleanPlan(SAMPLE);
 const T0 = 1_800_000_000_000;
 const meeting = () => Object.assign(MC.newMeeting(T0), { consent: true });
-// what addChunk does: keep the line, then check it together with the line before (phrases split across results)
+// what addChunk does: hearLine keeps the line and checks it together with the line before; replies go into the boxes
 function hear(plan, M, text, now) {
-  const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
-  M.chunks.push({ t: MC.elapsed(M, now), text, src: 'speech' });
-  const win = prev + ' ' + text;
-  return { ticked: MC.checkChecklist(M, plan, win), card: MC.checkObjections(M, plan, win, true, now) };
+  const r = MC.hearLine(M, plan, text, 'speech', now);
+  for (const { item, reply } of r.replies) MC.prefillAnswers(M, plan, item, reply);
+  return r;
 }
 
 /* ---------- answer cards ---------- */
@@ -63,7 +62,9 @@ test('asking the question marks the item heard; the reply after it ticks it', ()
   assert.equal(M.heard.address, 1);
   assert.equal(M.done.address, undefined);
   r = hear(PLAN, M, "It's 31a, the website is wrong", T0 + 5000);
-  assert.deepEqual(r.ticked.map(x => [x.item.id, x.reply.text]), [['address', "It's 31a, the website is wrong"]]);
+  assert.deepEqual(r.ticked.map(x => x.item.id), ['address']);
+  assert.deepEqual(r.replies.map(x => [x.item.id, x.reply.text]), [['address', "It's 31a, the website is wrong"]]);
+  assert.equal(M.answers[0], "It's 31a, the website is wrong");
   assert.equal(M.done.address, 'auto');
   assert.equal(M.heard.address, undefined);
   assert.equal(MC.curItem(M, PLAN).id, 'saturday');

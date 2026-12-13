@@ -16,7 +16,7 @@ export default [
     }
   },
   {
-    files: ['tests/**/*.{js,mjs}', '*.config.js'],
+    files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node } }
   },
   {

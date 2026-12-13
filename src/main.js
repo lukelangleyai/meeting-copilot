@@ -2,12 +2,12 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=11';
-import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=11';
+import { arr, esc, mmss, splitTitle } from './util.js?v=12';
+import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=12';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=11';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=11';
-import * as storage from './storage.js?v=11';
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=12';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=12';
+import * as storage from './storage.js?v=12';
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -184,14 +184,14 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 })();
 
-// The decisions live in logic.js; these apply them to the page.
+// The decisions live in meeting.js; these apply them to the page.
 function checkObjections(text, final) { const o = decideCard(M, plan, text, final); if (o) showObjection(o); }
-function checkChecklist(text) {
+function checkChecklist(text) {   // a resent phrase (more words): tick, and catch any reply now in view
   const ticked = tickChecklist(M, plan, text);
-  for (const { item, reply } of ticked) prefill(item, reply);
+  for (const { item, reply } of captureAnswers(M, plan)) prefill(item, reply);
   return ticked.length > 0;
 }
-// The sentence after a question is usually the reply: drop it into the matching "still to confirm" box, marked "heard".
+// A reply caught for a checklist item: drop it into the matching "still to confirm" box, marked "heard".
 function prefill(item, reply) {
   const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
   const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
@@ -201,11 +201,10 @@ function prefill(item, reply) {
   }
 }
 function addChunk(text, src) {
-  text = text.trim(); if (!text) return;
-  const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
-  M.chunks.push({ t: elapsed(), text, src: src || 'speech' });
-  const win = prev + ' ' + text;          // phrases can split across results
-  checkChecklist(win); checkObjections(win, true); renderLive(); saveDraft();
+  const r = hearLine(M, plan, text, src || 'speech'); if (!r) return;
+  for (const { item, reply } of r.replies) prefill(item, reply);
+  if (r.card) showObjection(r.card);
+  renderLive(); saveDraft();
 }
 
 /* ===================== speech (Web Speech API) ===================== */
@@ -232,13 +231,13 @@ async function startSpeech() {
         handled.add(i);
         const last = M.chunks[M.chunks.length - 1], how = mergeFinal(last, lastFinal, txt);
         if (how === 'skip') continue;   // exact repeat
-        if (how === 'replace') { last.text = txt; checkChecklist(txt); checkObjections(txt, true); }   // phrase resent with more words
+        if (how === 'replace') { last.text = txt; checkChecklist(txt); if (!scripted(plan, txt)) checkObjections(txt, true); }   // phrase resent with more words
         else addChunk(txt, 'speech');
         lastFinal = txt;
       } else interim += txt + ' ';
     }
     M.interim = interim.trim();
-    if (M.interim) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
+    if (M.interim && !scripted(plan, M.interim)) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
     renderTail();
   };
   rec.onerror = e => {

@@ -1,0 +1,380 @@
+{
+  "_about": "Phrases heard in a meeting, checked against the sample Lash Spot plan. card = the objection card that should pop up (null = none). There are no speaker labels, so Luke's own lines must not fire the client's cards.",
+  "objections": [
+    {
+      "text": "Can you send it through?",
+      "card": "Send it in writing",
+      "why": "client asks"
+    },
+    {
+      "text": "just send it through and I'll have a look",
+      "card": "Send it in writing",
+      "why": "client asks"
+    },
+    {
+      "text": "could you email me the details",
+      "card": "Send it in writing",
+      "why": "client asks"
+    },
+    {
+      "text": "can I get that in writing",
+      "card": "Send it in writing",
+      "why": "'can I' is a request, not an offer"
+    },
+    {
+      "text": "I'll need it in writing",
+      "card": "Send it in writing",
+      "why": "client's own need"
+    },
+    {
+      "text": "send us something",
+      "card": "Send it in writing",
+      "why": "us = me"
+    },
+    {
+      "text": "text me",
+      "card": "Send it in writing",
+      "why": "client asks"
+    },
+    {
+      "text": "how much is it",
+      "card": "How much?",
+      "why": "client asks"
+    },
+    {
+      "text": "what's it gonna cost me",
+      "card": "How much?",
+      "why": "contraction + slang"
+    },
+    {
+      "text": "I'll have a think about it",
+      "card": "Let me think about it",
+      "why": "client's own 'I'll' must still fire"
+    },
+    {
+      "text": "I'm not sure, I'll have a think",
+      "card": "Let me think about it",
+      "why": "'not sure' earlier doesn't negate the think"
+    },
+    {
+      "text": "I'll run it past my husband",
+      "card": "Let me think about it",
+      "why": "client's own 'I'll'"
+    },
+    {
+      "text": "are you recording this",
+      "card": "Are you recording?",
+      "why": "client asks"
+    },
+    {
+      "text": "are you taking notes",
+      "card": "Are you recording?",
+      "why": "client asks"
+    },
+    {
+      "text": "I'm flat out at the moment",
+      "card": "Not now",
+      "why": "client says"
+    },
+    {
+      "text": "not right now",
+      "card": "Not now",
+      "why": "trigger itself is negative"
+    },
+    {
+      "text": "can you put prices on the website",
+      "card": "Watch-out: prices",
+      "why": "watch-out"
+    },
+    {
+      "text": "can you just email it",
+      "card": "Send it in writing",
+      "why": "'can you' is a request"
+    },
+    {
+      "text": "would you mind sending it through",
+      "card": "Send it in writing",
+      "why": "polite request, 'mind' without a not"
+    },
+    {
+      "text": "I'd like it in writing",
+      "card": "Send it in writing",
+      "why": "client's own want"
+    },
+    {
+      "text": "we'll need it in writing",
+      "card": "Send it in writing",
+      "why": "we = I, but 'need' isn't an offer"
+    },
+    {
+      "text": "just email me",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "send me the details",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "I want it in writing",
+      "card": "Send it in writing",
+      "why": "issue #3"
+    },
+    {
+      "text": "I'll have to think about it",
+      "card": "Let me think about it",
+      "why": "issue #3: her deferring"
+    },
+    {
+      "text": "I'll show prices on the website",
+      "card": "Watch-out: prices",
+      "why": "watch-outs fire even when Luke says them"
+    },
+    {
+      "text": "I will send it through",
+      "card": null,
+      "why": "Luke's own promise (the reported bug)"
+    },
+    {
+      "text": "I'll send it through tonight",
+      "card": null,
+      "why": "Luke's own promise"
+    },
+    {
+      "text": "I'm going to send it through after this",
+      "card": null,
+      "why": "Luke's own promise"
+    },
+    {
+      "text": "I'll just send it through",
+      "card": null,
+      "why": "Luke's own promise"
+    },
+    {
+      "text": "ill send it through",
+      "card": null,
+      "why": "speech-to-text drops the apostrophe"
+    },
+    {
+      "text": "I can email it to you",
+      "card": null,
+      "why": "Luke's offer"
+    },
+    {
+      "text": "happy to send it through",
+      "card": null,
+      "why": "Luke's offer"
+    },
+    {
+      "text": "let me email it",
+      "card": null,
+      "why": "Luke's offer"
+    },
+    {
+      "text": "I'll put it in writing",
+      "card": null,
+      "why": "Luke's offer"
+    },
+    {
+      "text": "I'll send it in writing tonight",
+      "card": null,
+      "why": "Luke's offer, matches the card title too"
+    },
+    {
+      "text": "I'm taking notes on my phone",
+      "card": null,
+      "why": "Luke's disclosure"
+    },
+    {
+      "text": "I take AI notes, alright?",
+      "card": null,
+      "why": "Luke's disclosure line"
+    },
+    {
+      "text": "I don't need it in writing",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "no need to email me",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "don't email me",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "it's not a bad time",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "I'm not busy at the moment",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "nah, never mind in writing",
+      "card": null,
+      "why": "negated"
+    },
+    {
+      "text": "I'm not taking notes",
+      "card": null,
+      "why": "Luke, negated"
+    },
+    {
+      "text": "we'll send it through this arvo",
+      "card": null,
+      "why": "we = I, Luke's promise"
+    },
+    {
+      "text": "yeah no worries I can send that through",
+      "card": null,
+      "why": "Luke's offer after filler"
+    },
+    {
+      "text": "I take AI notes, is that alright?",
+      "card": null,
+      "why": "Luke's disclosure, reworded"
+    },
+    {
+      "text": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?",
+      "card": null,
+      "why": "Luke reading the card's own answer"
+    },
+    {
+      "text": "Course. What would you want to see before you're comfortable?",
+      "card": null,
+      "why": "Luke reading a card answer"
+    },
+    {
+      "text": "I will email it to you",
+      "card": null,
+      "why": "issue #3"
+    },
+    {
+      "text": "we'll text you",
+      "card": null,
+      "why": "issue #3"
+    }
+  ],
+  "answers": [
+    {
+      "why": "the reported bug: Luke's promise after the question isn't the answer; the real reply after it is",
+      "heard": [
+        "Is it 31 or 31a Crombie? Google and your website differ.",
+        "I will send it through",
+        "It's 31a"
+      ],
+      "expect": {
+        "0": "It's 31a"
+      }
+    },
+    {
+      "why": "a plain reply is captured",
+      "heard": [
+        "Is it 31 or 31a Crombie?",
+        "31a"
+      ],
+      "expect": {
+        "0": "31a"
+      }
+    },
+    {
+      "why": "nothing that looks like an answer within three lines: leave the box empty",
+      "heard": [
+        "Is it 31 or 31a Crombie?",
+        "I will send it through",
+        "can you send it through",
+        "um",
+        "it's 31a"
+      ],
+      "expect": {
+        "0": ""
+      }
+    },
+    {
+      "why": "a question in between is skipped",
+      "heard": [
+        "Open Saturdays 7:30 to 11:30? Google says yes, the site says closed.",
+        "do you want a coffee",
+        "yep that's right"
+      ],
+      "expect": {
+        "1": "yep that's right"
+      }
+    },
+    {
+      "why": "an objection in between is skipped",
+      "heard": [
+        "Open Saturdays 7:30 to 11:30?",
+        "I'm flat out at the moment",
+        "seven thirty till half eleven"
+      ],
+      "expect": {
+        "1": "seven thirty till half eleven"
+      }
+    },
+    {
+      "why": "Luke reading his own card answer ('lock in the address') isn't followed by an answer",
+      "heard": [
+        "Happy to, I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?",
+        "I'll send it through",
+        "sounds good"
+      ],
+      "expect": {
+        "0": ""
+      }
+    },
+    {
+      "why": "a reply with extra words is kept whole",
+      "heard": [
+        "Is it 31 or 31a Crombie?",
+        "yeah 31a, the website's wrong"
+      ],
+      "expect": {
+        "0": "yeah 31a, the website's wrong"
+      }
+    },
+    {
+      "why": "a vague reply isn't guessed at",
+      "heard": [
+        "Is it 31 or 31a Crombie?",
+        "the other one I reckon",
+        "sounds good mate",
+        "cheers"
+      ],
+      "expect": {
+        "0": ""
+      }
+    },
+    {
+      "why": "Luke reading the next prompt isn't the answer to the last one",
+      "heard": [
+        "Is it 31 or 31a Crombie?",
+        "Open Saturdays 7:30 to 11:30, Google says yes, the site says closed",
+        "31a"
+      ],
+      "expect": {
+        "0": "31a"
+      }
+    }
+  ],
+  "sequences": [
+    {
+      "why": "a line after a client line doesn't borrow its words: the disclosure after 'send it through'",
+      "heard": [
+        "can you send it through",
+        "I take AI notes, alright?"
+      ],
+      "cards": [
+        "Send it in writing",
+        null
+      ]
+    }
+  ]
+}

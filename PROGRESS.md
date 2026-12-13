@@ -6,11 +6,26 @@ Newest first. Each entry: what was done, blockers, next step. Plan: [`docs/plan.
 
 | Milestone | Target | State |
 |---|---|---|
-| M1 Ready for The Lash Spot (#1–#6) | Dry run Wed 16 Dec, hard stop Thu 17 Dec | Not started |
+| M1 Ready for The Lash Spot (#1–#6) | Dry run Wed 16 Dec, hard stop Thu 17 Dec | In progress: #1, #2, #3 done; #4–#6 to go |
 | M2 Plan library (#7–#9) | Week of 21 Dec | Not started |
 | M3 Polish & v1.1 (#10–#11) | Before Christmas | Not started |
 
 **Meeting:** The Lash Spot walkthrough, Fri 18 Dec 2026, 2:30pm, 31a Crombie Ave, Bundall.
+
+---
+
+## 13 Dec 2026 — Tests, CI, module split and false-trigger fix merged
+
+**Done**
+- Merged PR #12 (plan, backlog, this log) and PR #14 (tests, lint, CI; `app.js` split into ES modules under `src/`). Closes #1, #2.
+- Ported the false-trigger fix (PR #13, closes #3) onto the module layout: guards and `tokens()` in `src/match.js`; `scripted()`, `looksLikeAnswer()`, `captureAnswers()` and `hearLine()` (one heard line, start to finish) in `src/meeting.js`; `src/main.js` only shows the result. Interim and resent phrases skip Luke reading his own lines too.
+- The phrase set (`tests/fixtures/trigger-phrases.json`, 52 lines) now runs as a fast Node unit test (`tests/unit/triggers.test.js`), no browser needed. Added one browser test for the same bug end to end. Flipped the old `todo` test to a real one.
+- Cache version bumped to `?v=12` everywhere so phones pick up the new modules.
+- Lint now knows `scripts/` runs in Node (main went red on lint when #12 and #14 met).
+- `npm run verify`: lint clean, 161 unit, 29 browser tests passing.
+
+**Next**
+- #4 (backup keeps the whole plan) and #5, then #6 dry-run screen ready for Wed 16 Dec.
 
 ---
 

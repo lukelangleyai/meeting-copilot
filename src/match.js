@@ -1,5 +1,5 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=11';
+import { arr } from './util.js?v=12';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -8,7 +8,7 @@ export const SAY_AS = {   // whole words, before anything else
   whats: 'what is', thats: 'that is', hows: 'how is', wheres: 'where is', whos: 'who is', theres: 'there is', lets: 'let us',
   dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', arent: 'are not', cant: 'can not', cannot: 'can not',
   wont: 'will not', wouldnt: 'would not', couldnt: 'could not', shouldnt: 'should not', youre: 'you are', theyre: 'they are',
-  im: 'i am', ive: 'i have', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
+  im: 'i am', ive: 'i have', ill: 'i will', youve: 'you have', gonna: 'going to', wanna: 'want to', gotta: 'got to', ya: 'you', u: 'you',
   this: 'it', that: 'it', these: 'it', those: 'it', them: 'it', they: 'it', we: 'i', us: 'me', our: 'my', ours: 'mine',
   site: 'website', web: 'website', insta: 'instagram', ig: 'instagram', gram: 'instagram', mail: 'email', ok: 'okay'
 };
@@ -26,34 +26,81 @@ export function stem(w) {
   if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
   return SAME[w] || w;
 }
-export function words(s) {   // text → list of comparable word stems, filler kept out
+// Text → every word in order. Filler is kept but flagged ({ w, f: true }), so the self-talk guards below can still read "I will …".
+export function tokens(s) {
   return String(s).toLowerCase().replace(/[’‘]/g, "'")
     .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
     .replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
     .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
     .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
-    .flatMap(w => (SAY_AS[w] || w).split(' ')).filter(w => !FILLER.has(w)).map(stem);
+    .flatMap(w => (SAY_AS[w] || w).split(' ')).map(w => FILLER.has(w) ? { w, f: true } : { w: stem(w) });
 }
+// Text → list of comparable word stems, filler kept out.
+export const words = s => tokens(s).filter(t => !t.f).map(t => t.w);
+
+/* ===================== self-talk guards ===================== */
+// There are no speaker labels, so two guards keep Luke's own words from popping the client's cards (objection cards only):
+//  • negated: "I don't need it in writing", "no need to email me", "it's not a bad time"
+//  • Luke offering to do it: "I'll send it through", "I can email it", "happy to put it in writing", "I'm taking notes".
+//    Only for triggers with a doing-it-for-you word (send, email, text, writing, notes…), so the client's own
+//    "I'll have a think" or "I'll run it past him" still fire.
+export const NEG = new Set(['not', 'no', 'never', 'without']);
+const NEG_NEED = new Set(['need', 'want', 'mind', 'bother', 'worry', 'point']);
+export const SERVICE = new Set(['send', 'email', 'text', 'writ', 'record', 'tak', 'take', 'note', 'call', 'show', 'giv', 'give', 'forward']);
+const OFFER_SKIP = new Set(['it', 'you', 'put', 'get', 'pop', 'shoot', 'flick', 'drop', 'quickly', 'also']);   // "I'll just put it …"
+const WANT = new Set(['like', 'love', 'want', 'need', 'prefer', 'rather']);
+const MODAL = new Set(['will', 'can', 'could', 'would', 'shall', 'am', 'going', 'to']);
+// Is the match starting at content[k] negated? content holds the indexes of the non-filler tokens.
+export function negated(toks, content, k) {
+  const back = j => k - j >= 0 ? toks[content[k - j]].w : '';
+  if (NEG.has(back(1))) return true;                                                          // "not busy", "don't email me"
+  for (let j = 1; j <= 3; j++) if (NEG_NEED.has(back(j)) && NEG.has(back(j + 1))) return true;   // "don't need it in writing"
+  return false;
+}
+// Is the word at toks[i] Luke offering to do it? "I will send", "let me email", "happy to put it in writing".
+export function offered(toks, i) {
+  if (i === undefined || i < 0) return false;
+  let modal = false;
+  for (let j = i - 1; j >= 0 && j >= i - 6; j--) {
+    const w = toks[j].w;
+    if (WANT.has(w)) return false;                                              // "I'd like it in writing" is asking
+    if (MODAL.has(w)) { modal = true; continue; }
+    if (OFFER_SKIP.has(w) || SERVICE.has(w) || toks[j].f) continue;           // "I'll send it in writing"
+    if (w === 'i') return modal;                                                // "I will send" yes, "can I get" no
+    if (w === 'me') return j > 0 && toks[j - 1].w === 'let';                    // "let me email it"
+    return w === 'happy' || w === 'glad';                                       // "happy to send it through"
+  }
+  return false;
+}
+
 // How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
-export function fit(textWords, trigger) {
+// text is tokens(…) (or plain word stems from words(…)). guard = true for objection cards (not watch-outs, which should
+// fire whoever says them): a match that's negated, or is Luke offering to do it, doesn't count.
+export function fit(text, trigger, guard = false) {
   const need = [...new Set(words(trigger))]; if (!need.length) return 0;
+  const toks = text.map(t => typeof t === 'string' ? { w: t } : t);
+  const content = toks.map((t, i) => t.f ? -1 : i).filter(i => i >= 0);
   const span = need.length * 2 + 2;
-  for (let i = 0; i < textWords.length; i++) {
-    if (!need.includes(textWords[i])) continue;
-    const win = new Set(textWords.slice(i, i + span));
-    if (need.every(w => win.has(w))) return need.length + Math.min(String(trigger).length, 60) / 1000;
+  const checkNeg = guard && !need.some(w => NEG.has(w)), checkOffer = guard && need.some(w => SERVICE.has(w));
+  for (let k = 0; k < content.length; k++) {
+    if (!need.includes(toks[content[k]].w)) continue;
+    const win = content.slice(k, k + span);
+    if (!need.every(w => win.some(i => toks[i].w === w))) continue;
+    const doing = win.find(i => SERVICE.has(toks[i].w) && need.includes(toks[i].w));   // "let me email it" matches from "me"
+    if ((checkNeg && negated(toks, content, k)) || (checkOffer && (offered(toks, content[k]) || offered(toks, doing)))) continue;
+    return need.length + Math.min(String(trigger).length, 60) / 1000;
   }
   return 0;
 }
-export const best = (text, triggers) => { const t = words(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w) : 0)); };
+export const best = (text, triggers, guard = false) => { const t = tokens(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w, guard) : 0)); };
 export const hits = (text, triggers) => best(text, triggers) > 0;
 
 /* ===================== answer cards: which ones fit ===================== */
 // A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
 // Watch-out titles don't: they're notes to Luke, not things the client says.
 export const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), String(o.title || '').replace(/^watch-?out:?/i, '')];
-// Every card that fits the text, best first. A watch-out wins a tie: "put prices on the website" beats a loose "price" match.
+// Every card that fits the text, best first. Objection cards ignore Luke's own offers and negatives (see the guards). A watch-out wins a tie: "put prices on the website" beats a loose "price" match.
 export function rankObjections(plan, text) {
-  return arr(plan.objections).map(o => { const f = best(text, cardTriggers(o)); return { o, score: f && f + (o.watch ? .3 : 0) }; })
+  return arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), !o.watch); return { o, score: f && f + (o.watch ? .3 : 0) }; })
     .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
 }

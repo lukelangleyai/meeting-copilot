@@ -1,5 +1,5 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=11';
+import { arr } from './util.js?v=12';
 
 /* ===================== Sample plan: The Lash Spot =====================
    Prospect facts come only from Luke's brief (12 Dec 2026).

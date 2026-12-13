@@ -77,6 +77,18 @@ test('checklist ticks itself after the question AND a reply, and pre-fills the a
   await expect(page.locator('#lvConfirm li').first()).toHaveClass(/heard/);
 });
 
+test("Luke's own words pop no card and don't fill the answer box; the client's do", async ({ page }) => {
+  await startMeeting(page); await listening(page);
+  await say(page, 'Is it 31 or 31a Crombie? Google and your website differ.');
+  await say(page, "I'll send it through tonight");               // Luke's promise: not the reply, not the client asking
+  await expect(page.locator('#objCard')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue('');
+  await say(page, "It's 31a");
+  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 31a");
+  await say(page, 'can you send it through?');                   // the client asking does pop it
+  await expect(page.locator('#objTitle')).toHaveText('Send it in writing');
+});
+
 test('tapping a checklist item ticks it by hand, and tapping again unticks it', async ({ page }) => {
   await startMeeting(page);
   const item = page.locator('#checklist li[data-id="address"]');

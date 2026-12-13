@@ -120,8 +120,7 @@ test('every sample checklist keyword is heard as itself', () => {
   for (const c of PLAN.checklist) for (const k of c.keywords) assert.ok(MC.hits(`yeah ${k} sure`, [k]), `${c.id}: "${k}"`);
 });
 
-// Known gap (no speaker labels): Luke's own promise fires the client's "Send it in writing" card.
-// Being fixed in the "Fix false trigger cards" thread; flip this to a normal test when that lands.
-test('Luke saying "I\'ll send it through tonight" does not pop "Send it in writing"', { todo: 'fixed in the false-trigger work' }, () => {
+// No speaker labels: Luke's own promise mustn't fire the client's "Send it in writing" card (more in triggers.test.js).
+test('Luke saying "I\'ll send it through tonight" does not pop "Send it in writing"', () => {
   assert.equal(topCard("I'll send it through tonight"), null);
 });
