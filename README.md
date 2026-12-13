@@ -4,7 +4,17 @@ A phone web page that sits on the table during an in-person meeting. It listens,
 
 Live at **https://lukelangleyai.github.io/meeting-copilot/** — open it in Chrome on your phone, then Add to Home screen.
 
-The app is `index.html` (the page), `styles.css` (the look) and `app.js` (the logic), plus its icons. No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
+The app is `index.html` (the page), `styles.css` (the look) and the code in `src/`, plus its icons. No build step: the browser loads these files as they are.
+
+| File | What's in it |
+|---|---|
+| `src/plan.js` | The sample (Lash Spot) and blank plans, and the checks a pasted plan goes through |
+| `src/match.js` | Trigger phrase matching, and which answer card fits what was said |
+| `src/meeting.js` | The meeting as it runs: cooldowns, checklist auto-ticks, answer boxes, the backup |
+| `src/notes.js` | Notes, follow-up draft and transcript, and the notes shown as cards |
+| `src/storage.js` | Saving on the phone (survives full or blocked storage) |
+| `src/main.js` | Screens, speech and timers: wires the rest to the page |
+| `src/util.js` | Small shared helpers | No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
 
 ---
 
@@ -93,7 +103,7 @@ Upgrade paths, only if v1 isn't good enough (none of these are built, and all ne
 What's been done to keep it solid:
 
 - **No third-party code at all.** No libraries, no trackers, no fonts or images from anywhere else. Nothing to be infected through a dependency.
-- **Locked-down page (Content Security Policy).** The browser will only run this app's own `app.js`. Injected scripts are blocked, and the page is **blocked from sending data anywhere**: even if something went wrong, your notes can't be sent off the phone by the page.
+- **Locked-down page (Content Security Policy).** The browser will only run this app's own scripts (the files in `src/`). Injected scripts are blocked, and the page is **blocked from sending data anywhere**: even if something went wrong, your notes can't be sent off the phone by the page.
 - **Everything shown is treated as text.** A booby-trapped meeting plan or a weird transcript can't run code. Tested with attack strings.
 - **Plan checking.** Pasted plans are cut down to the known fields, as plain text, with size limits.
 - **Won't run inside another website.** That stops a hostile site wrapping it and borrowing the mic permission.
@@ -106,4 +116,29 @@ What only you can protect:
 2. **Your phone.** Saved notes sit in Chrome's storage on the phone: anyone who can unlock the phone can read them. Keep a screen lock on.
 3. **Don't put other people's code on `lukelangleyai.github.io`.** Every GitHub Pages project under that address shares the same browser storage, so a dodgy project there could read your saved notes.
 4. **The repo is public.** Don't commit client notes, transcripts or passwords to it. Your plan edits on the phone stay on the phone; they are not sent to GitHub.
+
+## Tests
+
+Every pull request runs the tests on GitHub (Actions → **CI**), and a PR shows a red cross if anything breaks. To run them on the laptop (needs Node 22 or newer):
+
+```bash
+npm install                          # once: the test tools only, nothing ships to the phone
+npx playwright install chromium      # once: the browser the tests drive
+npm run verify                       # lint + unit tests + browser tests (what CI runs)
+```
+
+| Command | What it checks | Time |
+|---|---|---|
+| `npm run lint` | ESLint: typos and missing names that the page would otherwise swallow quietly | ~2s |
+| `npm test` | The `src/` modules in Node, no browser: plan checks, trigger matching (a table of real phrases → the card that should pop), checklist ticking, answer boxes, notes text, storage and the backup, and the page wiring (matching `?v=`, pure modules stay pure, frame guard first, CSP still locked down) | ~1s |
+| `npm run e2e` | The real page in phone-sized headless Chromium: home, consent, live prompts, cards, auto-ticks, answer boxes, notes, save, reload, resume, plan editor, mic blocked / no speech / no internet | ~15s |
+| `npm run serve` | Serves the app at http://127.0.0.1:8765 for a manual look | |
+
+How the browser tests hear things: headless Chrome crashes on the real speech recogniser, so `tests/e2e/fake-speech.js` swaps in a fake one before the page loads. A test "says" a line with `window.__speech.say('how much is it')` (add `{ final: false }` for a half-heard phrase), and can fake errors (`__speech.error('not-allowed')`) or Chrome going quiet (`__speech.silence()`). Any console error or CSP violation fails the test.
+
+Where things go:
+
+- New logic (anything that doesn't touch the page) goes in a pure module in `src/` and gets a unit test in `tests/unit/`. `src/main.js` only wires it to the screen.
+- New trigger phrases: add a line to the phrase table in `tests/unit/matching.test.js` (`['what the client says', 'Card that should pop']`, or `null` for no card).
+- Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line (a test checks they all match), so a phone never mixes old and new files.
 
