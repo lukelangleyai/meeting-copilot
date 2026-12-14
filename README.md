@@ -4,6 +4,23 @@ A phone web page that sits on the table during an in-person meeting. It listens,
 
 Live at **https://lukelangleyai.github.io/meeting-copilot/** — open it in Chrome on your phone, then Add to Home screen.
 
+## What it looks like
+
+A made-up meeting with a made-up barber shop, on a phone-sized screen. These are the real app, captured by `npm run screenshots`.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/1-home.png" width="240" alt="Home screen: the next meeting's business, purpose, time and place, with counts of items to cover, answers ready and things to confirm, and a Start meeting button"><br><b>Home</b><br>The meeting you're walking into</td>
+    <td align="center" width="33%"><img src="docs/screenshots/2-consent.png" width="240" alt="Consent screen: the line to say out loud first, I take AI notes, alright?, with a start button"><br><b>Before you start</b><br>Say the disclosure line out loud</td>
+    <td align="center" width="33%"><img src="docs/screenshots/3-live.png" width="240" alt="Live screen twelve minutes in: progress bar at 3 of 5, the current item and the line to say next, and a checklist with the first two items ticked"><br><b>During the meeting</b><br>Where you are and what to say next</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/4-answer-card.png" width="240" alt="An answer card popped up over the live screen after the client asked about the monthly cost: the answer line and three tier points"><br><b>Answer card</b><br>Pops up when they ask about price</td>
+    <td align="center"><img src="docs/screenshots/5-facts.png" width="240" alt="Facts and watch-outs opened: a watch-out, two mismatches between Google and Facebook, and fact tiles for rating, hours, phone and Instagram"><br><b>Facts and watch-outs</b><br>One tap away mid-meeting</td>
+    <td align="center"><img src="docs/screenshots/6-notes.png" width="240" alt="Notes screen after the meeting: all five must-cover items ticked, and the three things confirmed in the room with what was heard"><br><b>Notes</b><br>Written for you when you tap End</td>
+  </tr>
+</table>
+
 The app is `index.html` (the page), `styles.css` (the look) and the code in `src/`, plus its icons. No build step: the browser loads these files as they are.
 
 | File | What's in it |
@@ -14,7 +31,9 @@ The app is `index.html` (the page), `styles.css` (the look) and the code in `src
 | `src/notes.js` | Notes, follow-up draft and transcript, and the notes shown as cards |
 | `src/storage.js` | Saving on the phone (survives full or blocked storage) |
 | `src/main.js` | Screens, speech and timers: wires the rest to the page |
-| `src/util.js` | Small shared helpers | No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
+| `src/util.js` | Small shared helpers |
+
+No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
 
 ---
 
@@ -134,6 +153,7 @@ npm run verify                       # lint + unit tests + browser tests (what C
 | `npm test` | The `src/` modules in Node, no browser: plan checks, trigger matching (a table of real phrases → the card that should pop), checklist ticking, answer boxes, notes text, storage and the backup, and the page wiring (matching `?v=`, pure modules stay pure, frame guard first, CSP still locked down) | ~1s |
 | `npm run e2e` | The real page in phone-sized headless Chromium: home, consent, live prompts, cards, auto-ticks, answer boxes, notes, save, reload, resume, plan editor, mic blocked / no speech / no internet | ~15s |
 | `npm run serve` | Serves the app at http://127.0.0.1:8765 for a manual look | |
+| `npm run screenshots` | Retakes the README screenshots in `docs/screenshots/` from a made-up demo plan (`docs/screenshots/demo-plan.json`). Run it after a change to how a screen looks, and commit the new pictures | ~5s |
 
 How the browser tests hear things: headless Chrome crashes on the real speech recogniser, so `tests/e2e/fake-speech.js` swaps in a fake one before the page loads. A test "says" a line with `window.__speech.say('how much is it')` (add `{ final: false }` for a half-heard phrase), and can fake errors (`__speech.error('not-allowed')`) or Chrome going quiet (`__speech.silence()`). Any console error or CSP violation fails the test.
 

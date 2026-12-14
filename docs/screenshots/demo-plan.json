@@ -1,0 +1,69 @@
+{
+  "title": "Harbourside Barbers — walkthrough",
+  "when": "Thu 3 Dec 2026, 10:00am",
+  "where": "Shop 4, 12 Example Parade, Southport QLD",
+  "who": "Sam (owner)",
+  "purpose": "Free pilot, not a pitch — walk through the fixes",
+  "facts": [
+    "Google: 4.6★, 41 reviews",
+    "Hours (Google): Mon–Sat 8am–6pm",
+    "Phone: 0491 570 156",
+    "Instagram: @harbourside.demo, 1,240 followers"
+  ],
+  "mismatches": [
+    "Sunday: open 9–1 on Facebook, closed on Google",
+    "Booking link on Instagram goes to an old page"
+  ],
+  "watchouts": [
+    "Don't knock the walk-in policy — regulars love it. Their call."
+  ],
+  "toConfirm": [
+    "Sunday hours",
+    "Which booking link is current",
+    "Screenshot of Google numbers (before/after baseline)"
+  ],
+  "checklist": [
+    { "id": "sunday", "label": "Confirm Sunday hours",
+      "keywords": ["sunday", "9 till 1", "nine", "one o'clock"],
+      "say": "Are you open Sundays? Facebook says 9–1, Google says closed." },
+    { "id": "booking", "label": "Confirm the booking link",
+      "keywords": ["booking", "book", "link", "fresha", "online"],
+      "say": "Which booking page do you use now? Instagram points to an old one." },
+    { "id": "fixes", "label": "Show the two fixes (hours + booking link)",
+      "keywords": ["two fixes", "fix", "update"],
+      "say": "Two fixes: the same hours everywhere, and one booking link that works." },
+    { "id": "numbers", "label": "Agree how we capture before/after numbers",
+      "keywords": ["screenshot", "google numbers", "baseline", "before and after", "insights"],
+      "say": "Can we screenshot your Google numbers today, as our 'before'?" },
+    { "id": "next", "label": "Agree next step",
+      "keywords": ["next step", "next week", "follow up"],
+      "say": "Next step: I make the fixes, we recheck the numbers in a few weeks. When suits?" }
+  ],
+  "objections": [
+    { "title": "How much?",
+      "triggers": ["how much is it", "what does it cost", "cost me", "pay you", "what is the catch", "is there a fee"],
+      "answer": "Nothing — it's a free pilot. I just want a before-and-after I can show other businesses." },
+    { "title": "What do I get?",
+      "triggers": ["what do i get", "what is included", "how does it work", "walk me through it"],
+      "answer": "The free pilot covers:",
+      "points": ["Same opening hours on Google, Facebook and Instagram", "One booking link that works everywhere", "Before/after Google numbers so you see the change"] },
+    { "title": "What are the tiers?",
+      "triggers": ["what are the tiers", "what packages", "what are my options", "after the pilot", "monthly cost", "per month"],
+      "answer": "Pilot's free. After the proof, if you want ongoing help — no lock-in:",
+      "points": ["Starter — profile kept up to date, review replies drafted, monthly check-in", "Pro — Starter plus missed-call text-back. Coming soon", "Cancel with 7 days' notice"] },
+    { "title": "Send it in writing",
+      "triggers": ["in writing", "email me", "send it through", "send me the details"],
+      "answer": "Happy to — I'll send a short summary tonight. Can we lock in the Sunday hours now so it's right?" },
+    { "title": "Not now",
+      "triggers": ["not now", "bad time", "busy at the moment", "flat out", "come back later"],
+      "answer": "No worries. Two minutes to show you the two fixes, and the rest whenever suits?" },
+    { "title": "Let me think about it",
+      "triggers": ["think about it", "have a think", "sleep on it", "need some time"],
+      "answer": "Course. What would you want to see before you're comfortable?" },
+    { "title": "Watch-out: walk-ins", "watch": true,
+      "triggers": ["walk ins", "walk-ins", "appointments only", "stop walk"],
+      "answer": "Leave it — walk-ins are why the regulars come. Their call. Move on." }
+  ],
+  "disclosure": "I take AI notes — alright?",
+  "followUp": "Hi Sam, thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\nLuke"
+}
