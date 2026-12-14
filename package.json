@@ -9,7 +9,8 @@
     "test": "node --test \"tests/unit/**/*.test.js\" \"tests/**/*.test.mjs\"",
     "e2e": "playwright test --trace off",
     "verify": "npm run lint && npm test && npm run e2e",
-    "serve": "node tests/serve.js"
+    "serve": "node tests/serve.js",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "engines": {
     "node": ">=22"
