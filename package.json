@@ -12,7 +12,8 @@
     "serve": "node tests/serve.js",
     "screenshots": "node scripts/screenshots.mjs",
     "android:sync": "node scripts/build-www.mjs && cap sync android",
-    "android:build": "npm run android:sync && cd android && gradlew assembleDebug"
+    "android:build": "npm run android:sync && cd android && gradlew assembleDebug",
+    "plan-link": "node scripts/plan-link.mjs"
   },
   "engines": {
     "node": ">=22"

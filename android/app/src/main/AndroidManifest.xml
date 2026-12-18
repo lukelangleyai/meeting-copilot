@@ -23,6 +23,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Plan links: https://lukelangleyai.github.io/meeting-copilot/#plan=1.… (see docs/plan-links.md).
+                 Not auto-verified, so Android asks once (Settings → Open by default → Add link). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lukelangleyai.github.io" android:pathPrefix="/meeting-copilot" />
+            </intent-filter>
+
+            <!-- Share a plan link from any app → Meeting Copilot -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
         </activity>
 
         <provider

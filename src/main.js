@@ -8,7 +8,8 @@ import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections
   captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=14';
 import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=14';
 import * as storage from './storage.js?v=14';
-import './native-speech.js?v=14';   // Android app: native background listening, looks like Chrome's speech to the code below
+import './native-speech.js?v=14';
+import { hasPlan, linkToPlan } from './planlink.js?v=14';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -22,24 +23,28 @@ function store(key, value) {   // false if the phone's browser storage is full o
   alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false;
 }
 let plan = storage.loadPlan();
+let offered = null;   // a plan from a link ({ plan } or { error }) waiting to be shown: see "plan links" below
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
 const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
 
 /* ===================== home ===================== */
-function renderHome() {
-  // "Demo Café — walkthrough" → name + kind of meeting
-  const { name, kind } = splitTitle(plan.title);
-  const n = arr(plan.checklist).length, o = arr(plan.objections).length, q = arr(plan.toConfirm).length;
-  $('#planSummary').innerHTML = `
-    <p class="hero-when">Next meeting</p>
+// The big plan summary card: on Home ("Next meeting") and on the "New plan" screen.
+function heroHtml(p, label) {
+  const { name, kind } = splitTitle(p.title);   // "Demo Café — walkthrough" → name + kind of meeting
+  return `
+    <p class="hero-when">${esc(label)}</p>
     <h1 class="hero-title">${esc(name)}</h1>
     ${kind ? `<p class="hero-kind">${esc(kind)}</p>` : ''}
-    ${plan.purpose ? `<p class="hero-purpose">${esc(plan.purpose)}</p>` : ''}
+    ${p.purpose ? `<p class="hero-purpose">${esc(p.purpose)}</p>` : ''}
     <ul class="hero-meta">
-      ${plan.when ? `<li><svg class="ico"><use href="#i-cal"/></svg><span>${esc(plan.when)}</span></li>` : ''}
-      ${plan.where ? `<li><svg class="ico"><use href="#i-pin"/></svg><span>${esc(plan.where)}</span></li>` : ''}
+      ${p.when ? `<li><svg class="ico"><use href="#i-cal"/></svg><span>${esc(p.when)}</span></li>` : ''}
+      ${p.where ? `<li><svg class="ico"><use href="#i-pin"/></svg><span>${esc(p.where)}</span></li>` : ''}
     </ul>`;
+}
+function renderHome() {
+  const n = arr(plan.checklist).length, o = arr(plan.objections).length, q = arr(plan.toConfirm).length;
+  $('#planSummary').innerHTML = heroHtml(plan, 'Next meeting');
   const stat = (ic, num, label) => `<li class="tile">${icon(ic)}<span><span class="stat-n">${num}</span><span class="stat-l">${label}</span></span></li>`;
   $('#planStats').innerHTML = stat('i-check', n, 'to cover') + stat('i-chat', o, o === 1 ? 'answer ready' : 'answers ready') + (q ? stat('i-help', q, 'to confirm') : '');
   const list = savedNotes();
@@ -52,6 +57,7 @@ function renderHome() {
   $('#savedCard').style.display = list.length ? '' : 'none';
   const d = loadDraft();
   $('#resumeCard').hidden = !d;
+  if (offered && !inMeeting()) setTimeout(offerPlan, 0);   // a plan link that arrived mid-meeting
   if (d) {
     $('#resumeTitle').textContent = d.title;
     const t = new Date(d.m.start).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
@@ -354,3 +360,43 @@ $('#btnDiscard').onclick = () => {
 };
 
 renderHome();
+
+/* ===================== plan links: an agent sends a link, one tap offers the plan ===================== */
+// The plan rides in the link after '#', so it never touches a server. Always shown first; nothing loads without a tap.
+function inMeeting() { return $('#live').classList.contains('on') || $('#consent').classList.contains('on'); }
+async function receiveLink(url) {
+  if (!hasPlan(url)) return;
+  offered = await linkToPlan(url);
+  if (!inMeeting()) offerPlan();   // mid-meeting: held until the meeting ends (renderHome offers it)
+}
+function offerPlan() {
+  const r = offered; offered = null; if (!r) return;
+  $('#rcErr').textContent = r.error || '';
+  $('#rcPlan').hidden = !r.plan; $('#btnLoadPlan').hidden = !r.plan;
+  $('#btnSkipPlan').textContent = r.plan ? 'Not now' : 'OK';
+  if (r.plan) {
+    const p = r.plan, n = p.checklist.length, o = p.objections.length, q = p.toConfirm.length;
+    $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you') +
+      `<p class="hero-count" id="rcCount">${n} to cover · ${o} ${o === 1 ? 'answer' : 'answers'} ready${q ? ` · ${q} to confirm` : ''}</p>`;
+    $('#rcNote').textContent = 'Replaces the current plan, ' + splitTitle(plan.title).name + '.' +
+      (loadDraft() ? ' Your unfinished meeting keeps its own copy, so it won\'t change.' : '');
+    $('#btnLoadPlan').onclick = () => {
+      if (!store(storage.KEYS.plan, p)) return;
+      plan = p; renderHome(); show('home'); toast('Plan loaded: ' + splitTitle(p.title).name, '#homeMsg');
+    };
+  }
+  show('receive');
+}
+$('#btnSkipPlan').onclick = () => show('home');
+window.addEventListener('hashchange', () => takeHash());
+function takeHash() {   // the web version: the link opened this page
+  if (!hasPlan(location.hash)) return;
+  const h = location.hash; history.replaceState(null, '', location.pathname + location.search);   // so a reload doesn't offer it again
+  receiveLink(h);
+}
+if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {   // the Android app: the link opened the app
+  const take = () => window.Capacitor.nativePromise('Link', 'take', {}).then(d => receiveLink(d && d.url)).catch(() => {});
+  window.Capacitor.addListener('Link', 'link', take);   // arrived while open
+  take();                                                // opened the app
+}
+takeHash();

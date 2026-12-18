@@ -89,6 +89,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .hero-meta { list-style: none; display: grid; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
 .hero-meta li { display: flex; gap: 12px; align-items: flex-start; color: var(--text-2); font-size: var(--t-md); }
 .hero-meta .ico { color: var(--text-3); margin-top: 1px; }
+.rc-note { color: var(--text-2); font-size: var(--t-md); line-height: 1.45; margin: 4px 4px 0; }
 .hero-count { margin-top: 18px; color: var(--text-3); font-size: var(--t-sm); }
 
 [hidden] { display: none !important; }

@@ -79,6 +79,10 @@ Home → **Edit plan**. It's plain JSON text. Edit it on the phone, or write it 
 
 The sample plan is a made-up business. Write your own with **Blank**, or paste one in.
 
+### Or send it as a link
+
+An agent can turn a plan into one link (`node scripts/plan-link.mjs plan.json`) and send it in any chat app. Tap it, check the plan, tap **Load plan**. The plan rides in the part of the link after `#`, which never reaches a server. Details: [docs/plan-links.md](docs/plan-links.md).
+
 ## What it costs to run
 
 **v1: $0 per meeting.** Transcription uses Chrome's built-in speech recognition. Prompts and notes are worked out on the phone with keyword rules, not an AI model. No paid APIs, no subscriptions.
