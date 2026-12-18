@@ -60,6 +60,20 @@
   <p class="toast" id="homeMsg" role="status" aria-live="polite"></p>
 </main>
 
+<!-- ================= NEW PLAN (from a link) ================= -->
+<main id="receive" class="screen" aria-labelledby="rcTitle">
+  <header class="appbar"><h1 class="title" id="rcTitle">New plan</h1></header>
+  <div id="rcPlan">
+    <section class="hero" id="rcSummary" aria-label="The plan you were sent"></section>
+    <p class="rc-note" id="rcNote"></p>
+  </div>
+  <p id="rcErr" class="error" role="alert"></p>
+  <div class="actions actions-stack">
+    <button class="btn btn-primary btn-lg" id="btnLoadPlan">Load plan</button>
+    <button class="btn btn-tonal" id="btnSkipPlan">Not now</button>
+  </div>
+</main>
+
 <!-- ================= PLAN EDITOR ================= -->
 <main id="editor" class="screen">
   <header class="appbar"><h1 class="title">Meeting plan</h1></header>

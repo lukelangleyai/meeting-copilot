@@ -2,6 +2,8 @@
 
 For people and agents writing plans for Meeting Copilot. A plan is one JSON object. The app checks every plan before loading it (`cleanPlan` in `src/plan.js`): unknown fields are dropped, text is cut to the limits below, and a plan without a `title` and at least one `checklist` item is refused.
 
+**Sending a plan to the phone:** turn it into a one-tap link with `node scripts/plan-link.mjs plan.json` — see [plan-links.md](plan-links.md).
+
 **Rules for agents:** only use facts you have a source for. Never invent ratings, review counts, addresses, phone numbers, hours or prices — leave the field out instead. Write in plain, short Australian English.
 
 | Field | Type | Limit | What it's for |
