@@ -1,6 +1,6 @@
 {
   "name": "meeting-copilot",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Phone PWA for in-person meetings. No build step: the browser loads index.html and the ES modules in src/ as they are. This file only installs the dev test tools.",
   "license": "MIT",

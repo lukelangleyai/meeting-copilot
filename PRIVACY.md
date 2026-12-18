@@ -13,8 +13,9 @@ Meeting Copilot is built so your meetings stay yours.
 
 **What leaves your phone**
 
-- **Speech, for turning it into text.** In Chrome, the phone's speech service (Google's) usually does this on Google's servers and sends back text. The Android app version is planned to do it on the phone itself where the phone supports it.
-- **Nothing else.** There's no account, no server, no analytics and no tracking. The web page is locked so it can't send data anywhere, even by mistake.
+- **Speech, for turning it into text.** In Chrome, the phone's speech service (Google's) usually does this on Google's servers and sends back text. The Android app does it on the phone itself where the phone supports it, and falls back to Google's service where it doesn't.
+- **An update check (Android app only).** When you open the app (at most every 6 hours) it asks GitHub whether there's a newer version, and downloads it if you tap **Update**. That request carries nothing about you or your meetings; GitHub sees an ordinary request from your phone's internet address.
+- **Nothing else.** There's no account, no server, no analytics and no tracking. The page is locked so it can't send data anywhere, even by mistake.
 - Anything you copy, paste or share yourself is up to you.
 
 **Recording and consent**

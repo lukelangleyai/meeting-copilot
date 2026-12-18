@@ -169,14 +169,16 @@ Where things go:
 - Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line (a test checks they all match), so a phone never mixes old and new files.
 
 
-## Android app (in progress)
+## Android app
 
 The `android/` folder wraps the same web app with [Capacitor](https://capacitorjs.com/), so it can keep listening while you use other apps or the screen is off.
 
 - **Speech** runs in a native background service (`SpeechService.java`) using Android's own speech recogniser, on the phone itself where the phone supports it. `src/native-speech.js` makes it look like Chrome's speech API, so the rest of the code is shared. Lines heard while the page is paused in the background are fetched again when it comes back.
 - **While listening**, Android shows a plain "Notes running" notification with a **Stop** button. It stays off the lock screen.
-- **No internet permission**: the app itself can't send anything anywhere. Notes are kept out of Google backups.
-- Coming next: the floating mic bubble, then signed releases for testers.
+- **Internet is used for one thing:** checking GitHub for a newer version, and downloading it when you tap **Update**. Nothing about you or your meetings is sent. The page itself still can't send anything. Notes are kept out of Google backups.
+- **Install:** download the `.apk` from the [latest release](https://github.com/lukelangleyai/meeting-copilot/releases/latest) on your phone (Android 12+) and open it. Updates then come through the app.
+- **Releases** are built and signed by GitHub Actions when a version tag is pushed: see [docs/releases.md](docs/releases.md).
+- Coming next: the floating mic bubble (#18).
 
 To build (needs Java 21 and the Android SDK):
 

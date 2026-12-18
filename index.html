@@ -46,6 +46,10 @@
   <header class="appbar"><span class="brand"><svg class="ico"><use href="#i-mic"/></svg>Meeting Copilot</span></header>
   <section class="hero" id="planSummary" aria-label="Next meeting"></section>
   <ul class="stats" id="planStats" aria-label="Plan at a glance"></ul>
+  <section class="group" id="updateCard" hidden>
+    <h2 class="group-title">Update ready</h2>
+    <ul class="list"><li><div class="row-main"><p class="row-title" id="updTitle"></p><p class="row-sub" id="updSub"></p></div><button class="btn btn-quiet" id="btnUpdate">Update</button></li></ul>
+  </section>
   <section class="group" id="resumeCard" hidden>
     <h2 class="group-title">Unfinished meeting</h2>
     <ul class="list"><li><div class="row-main"><p class="row-title" id="resumeTitle"></p><p class="row-sub" id="resumeSub"></p></div><button class="btn btn-quiet" id="btnResume">Resume</button><button class="btn btn-quiet btn-danger" id="btnDropDraft">Delete</button></li></ul>

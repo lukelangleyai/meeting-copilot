@@ -59,3 +59,27 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  android:
+    name: Android build (debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24   # Capacitor CLI needs 24+
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
