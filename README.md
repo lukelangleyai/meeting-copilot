@@ -1,8 +1,12 @@
 # Meeting Copilot — v1
 
-A phone web page that sits on the table during an in-person meeting. It listens, shows you where you are and what to say next, and writes your notes at the end. It never speaks, and it never saves audio.
+An Android app that sits on the table during an in-person meeting. It listens, shows you where you are and what to say next, and writes your notes at the end. It never speaks, and it never saves audio.
 
-Live at **https://lukelangleyai.github.io/meeting-copilot/** — open it in Chrome on your phone, then Add to Home screen.
+**Get it:** download the `.apk` from the [latest release](https://github.com/lukelangleyai/meeting-copilot/releases/latest) on your Android phone (Android 12+) and open it. Updates then come through the app. See [Android app](#android-app).
+
+**Android only for now.** No iPhone version yet; if you'd use one, say so in an issue and it'll be weighed up.
+
+There's also a web version at https://lukelangleyai.github.io/meeting-copilot/ (Chrome). It's handy for a quick look and for testing, but it stops listening when the screen locks or you switch apps.
 
 ## What it looks like
 

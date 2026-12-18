@@ -2,6 +2,14 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **Back button works.** Android's back button now steps back inside the app instead of closing it. It won't leave a meeting by accident (End does that), and it asks before throwing away plan changes.
+- **No lost plan edits.** Cancel asks before throwing away changes you haven't saved.
+- **Updating takes one less step.** After you allow installs from Meeting Copilot, the update carries on by itself when you come back.
+- **Steadier mic.** One hiccup no longer switches off the steady listening mode, and if the phone's recogniser keeps giving up instantly the app backs off instead of flicking the mic on and off.
+- The download shows its progress properly, the last update's download is cleaned up, and "mic blocked" says where to fix it in Android's settings.
+
 ## 0.3.1
 
 - **The mic stays on.** On Android 13 and newer it keeps one listening session going instead of restarting after every phrase, so the mic no longer switches off and on every few seconds.
