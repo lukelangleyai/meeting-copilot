@@ -2,14 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=14';
-import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=14';
+import { arr, esc, mmss, splitTitle } from './util.js?v=15';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=15';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=14';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=14';
-import * as storage from './storage.js?v=14';
-import './native-speech.js?v=14';
-import { hasPlan, linkToPlan } from './planlink.js?v=14';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=15';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=15';
+import * as storage from './storage.js?v=15';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=15';
+import './native-speech.js?v=15';
+import { hasPlan, linkToPlan } from './planlink.js?v=15';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -74,16 +75,38 @@ $('#savedList').addEventListener('click', e => {
   }
 });
 
-/* ===================== plan editor ===================== */
-$('#btnEditPlan').onclick = () => { $('#planText').value = JSON.stringify(plan, null, 2); $('#planErr').textContent = ''; show('editor'); };
+/* ===================== plan editor: a plain form ===================== */
+// A new plan starts with one empty topic and the questions people usually ask, answers left for you to fill in.
+const STARTER = {
+  checklist: [{ label: '', say: '' }],
+  objections: [
+    { title: 'How much is it?', triggers: ['how much', 'cost', 'price'] },
+    { title: 'Can you send it in writing?', triggers: ['in writing', 'email me', 'send it through'] },
+    { title: 'Not right now', triggers: ['not now', 'bad time', 'maybe later'] },
+    { title: 'Let me think about it', triggers: ['think about it', 'have a think'] }],
+  disclosure: BLANK.disclosure, followUp: BLANK.followUp };
+const openEditor = p => {
+  buildForm($('#planForm'), p);
+  $('#planErr').textContent = ''; $('#planTextErr').textContent = ''; $('#planText').value = '';
+  $('.pf-advanced').open = false;
+};
+$('#btnEditPlan').onclick = () => { openEditor(plan); show('editor'); };
 $('#btnCancelPlan').onclick = () => show('home');
-$('#btnSample').onclick = () => { $('#planText').value = JSON.stringify(SAMPLE, null, 2); };
-$('#btnBlank').onclick = () => { $('#planText').value = JSON.stringify(BLANK, null, 2); };
+$('#btnSample').onclick = () => { openEditor(SAMPLE); window.scrollTo(0, 0); };
+$('#btnBlank').onclick = () => { openEditor(STARTER); window.scrollTo(0, 0); };
+$('#planForm').addEventListener('submit', e => e.preventDefault());
 $('#btnSavePlan').onclick = () => {
-  const { plan: p, error } = parsePlanText($('#planText').value);
-  if (error) { $('#planErr').textContent = 'Can\'t save: ' + error; return; }
+  const raw = readForm($('#planForm'));
+  const problem = formProblem(raw);
+  const p = problem ? null : cleanPlan(raw);
+  if (!p) { $('#planErr').textContent = problem || 'Fill in who the meeting is with, and at least one topic.'; return; }
   if (!store(storage.KEYS.plan, p)) return;
-  plan = p; renderHome(); show('home');
+  plan = p; renderHome(); show('home'); toast('Plan saved', '#homeMsg');
+};
+$('#btnUseText').onclick = () => {   // an assistant's plan pasted as text: fills the form, so it can be checked before saving
+  const { plan: p, error } = parsePlanText($('#planText').value);
+  if (error) { $('#planTextErr').textContent = 'That text isn\'t a plan the app can read: ' + error; return; }
+  openEditor(p); window.scrollTo(0, 0);
 };
 
 /* ===================== meeting state ===================== */

@@ -66,18 +66,14 @@ Once it's open on the phone: Chrome menu → **Add to Home screen**, so it opens
 
 ## Loading your own meeting plan
 
-Home → **Edit plan**. It's plain JSON text. Edit it on the phone, or write it on the laptop and paste it in. **Blank** gives you a version with `[brackets]` where your own facts go. The parts:
+Home → **Edit meeting plan** opens a plain form: no code. Fill in who it's with and what it's for, then:
 
-| Field | What it's for |
-|---|---|
-| `title`, `when`, `where`, `who`, `purpose` | The context anchor. Keep `purpose` to one short line. |
-| `facts`, `mismatches`, `toConfirm`, `watchouts` | Shown under "Facts & watch-outs". `toConfirm` also goes into the notes so you can fill in the answers. |
-| `checklist` | Must-cover items, in order. `say` is the next-line prompt. `keywords` are words that, if heard, tick the item. |
-| `objections` | `triggers` are phrases they might say; `answer` is your line. Add `"watch": true` for an amber don't-do-this card. |
-| `disclosure` | The line you say before starting. |
-| `followUp` | Message template. `{decisions}` and `{actions}` are filled in from the meeting. |
+- **Things to cover:** one card per topic, in order, with what to say. Optional *words that tick it off* tick the topic by themselves when heard. **Move up** and **Remove** on each card.
+- **Ready answers:** what they might say, and your answer. A card pops up when it's heard. Tick *Just a reminder for me* for a don't-do-this card.
+- **Notes to have handy:** things to confirm, facts, mismatches and watch-outs, one per line.
+- **Words:** the line you say before it starts listening, and the follow-up message (`{decisions}` and `{actions}` are filled in from the meeting).
 
-The sample plan is a made-up business. Write your own with **Blank**, or paste one in.
+Anything left empty is skipped. **Start a new plan** gives an empty form with the usual questions ready for your answers; **Show the example** loads the made-up Demo Café plan. An assistant's plan as text (the format is in [docs/plan-format.md](docs/plan-format.md)) goes in *For assistants: paste a plan as text* at the bottom, which fills the form so you can check it before saving.
 
 ### Or send it as a link
 

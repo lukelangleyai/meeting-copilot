@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -81,18 +81,24 @@
 <!-- ================= PLAN EDITOR ================= -->
 <main id="editor" class="screen">
   <header class="appbar"><h1 class="title">Meeting plan</h1></header>
-  <p class="lede">Edit the facts, checklist and answers for your next meeting. It's JSON, so keep the quotes and commas. Saved on this phone only.</p>
-  <p class="lede">Triggers match loosely: word order, plurals, "what's" vs "what is" and cost vs price don't matter. A card's title works as a trigger too. Add a few different ways someone might ask.</p>
-  <textarea id="planText" class="code" rows="22" spellcheck="false" maxlength="200000" aria-label="Meeting plan JSON"></textarea>
+  <p class="lede">Fill in what you know. Anything you leave empty is skipped. Saved on this phone only.</p>
+  <form id="planForm" class="pf" novalidate></form>
   <p id="planErr" class="error" role="alert"></p>
   <div class="actions">
     <button class="btn btn-primary" id="btnSavePlan">Save plan</button>
     <button class="btn btn-tonal" id="btnCancelPlan">Cancel</button>
   </div>
   <div class="actions actions-quiet">
-    <button class="btn btn-quiet" id="btnSample">Load sample</button>
-    <button class="btn btn-quiet" id="btnBlank">Start blank</button>
+    <button class="btn btn-quiet" id="btnBlank">Start a new plan</button>
+    <button class="btn btn-quiet" id="btnSample">Show the example</button>
   </div>
+  <details class="pf-advanced">
+    <summary>For assistants: paste a plan as text</summary>
+    <p class="pf-hint">If an assistant gave you a plan as text instead of a link, paste it here and tap Use this text. See docs/plan-format.md.</p>
+    <textarea id="planText" class="code" rows="10" spellcheck="false" maxlength="200000" aria-label="Plan as text"></textarea>
+    <p id="planTextErr" class="error" role="alert"></p>
+    <button class="btn btn-tonal" id="btnUseText">Use this text</button>
+  </details>
 </main>
 
 <!-- ================= LIVE ================= -->
@@ -184,6 +190,6 @@
   </div>
 </main>
 
-<script type="module" src="src/main.js?v=14"></script>
+<script type="module" src="src/main.js?v=15"></script>
 </body>
 </html>

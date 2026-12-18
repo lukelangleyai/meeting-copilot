@@ -36,7 +36,7 @@ test('pure modules never touch the page, storage or the network', () => {
     const src = read('src/' + f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');   // comments and plan text may mention them
     assert.doesNotMatch(src, /\b(document|window|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|alert|confirm|setTimeout|setInterval)\b/, f);
   }
-  assert.deepEqual(modules.sort(), [...PURE, 'main.js', 'storage.js', 'native-speech.js'].sort(), 'a new module is listed here as pure or not');
+  assert.deepEqual(modules.sort(), [...PURE, 'main.js', 'storage.js', 'native-speech.js', 'plan-form.js'].sort(), 'a new module is listed here as pure or not');
 });
 
 test('the frame guard runs before any page work in main.js', () => {

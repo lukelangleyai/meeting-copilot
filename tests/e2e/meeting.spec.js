@@ -214,7 +214,9 @@ test('resume uses the plan the meeting started with, even if the plan was change
   await page.locator('#checklist li[data-id="address"]').click();
   await page.reload();
   await page.locator('#btnEditPlan').click();
+  await page.locator('summary', { hasText: 'For assistants' }).click();
   await page.locator('#planText').fill(JSON.stringify({ title: 'Other Place — call', checklist: [{ id: 'x', label: 'Something else' }] }));
+  await page.locator('#btnUseText').click();
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('.hero-title')).toHaveText('Other Place');
   await page.reload();
