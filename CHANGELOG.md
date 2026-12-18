@@ -2,6 +2,11 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## 0.3.1
+
+- **The mic stays on.** On Android 13 and newer it keeps one listening session going instead of restarting after every phrase, so the mic no longer switches off and on every few seconds.
+- **The meeting plan is a plain form.** Edit meeting plan now has boxes to fill in: who it's with, the topics to cover, your answers to the usual questions, and notes. No code. Plans from an assistant still arrive as a one-tap link.
+
 ## 0.3.0
 
 First signed release of the Android app.
