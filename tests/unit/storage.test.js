@@ -58,17 +58,40 @@ test('writes report false when storage is full or blocked, and never throw', () 
 test('draft: backed up only after consent and once something happened, then read back', () => {
   const ls = fakeStorage();
   const M = newMeeting(1000);
-  assert.equal(storage.saveDraft(M, 'T', false, ls), false, 'no consent yet');
+  assert.equal(storage.saveDraft(M, { title: 'T' }, false, ls), false, 'no consent yet');
   M.consent = true;
-  assert.equal(storage.saveDraft(M, 'T', false, ls), false, 'nothing said yet');
+  assert.equal(storage.saveDraft(M, { title: 'T' }, false, ls), false, 'nothing said yet');
   M.chunks.push({ t: 3, text: 'hello', src: 'speech' });
-  assert.equal(storage.saveDraft(M, 'T', true, ls), true);
+  assert.equal(storage.saveDraft(M, { title: 'T' }, true, ls), true);
   const d = storage.loadDraft(ls);
   assert.equal(d.title, 'T');
+  assert.equal(d.plan, null, 'a plan with no checklist is not a usable copy');
   assert.equal(d.ended, true);
   assert.deepEqual(d.m.chunks, M.chunks);
-  assert.equal(storage.saveDraft(null, 'T', false, ls), false);
+  assert.equal(storage.saveDraft(null, { title: 'T' }, false, ls), false);
   storage.clearDraft(ls);
   assert.equal(storage.loadDraft(ls), null);
   assert.equal(storage.loadDraft(blocked), null);
+});
+
+test('draft keeps its own copy of the plan, cleaned on the way back in', () => {
+  const ls = fakeStorage();
+  const M = newMeeting(1000); M.consent = true; M.chunks.push({ t: 1, text: 'hi', src: 'typed' });
+  assert.equal(storage.saveDraft(M, SAMPLE, false, ls), true);
+  ls.setItem(storage.KEYS.plan, JSON.stringify({ title: 'Changed — later', checklist: [{ label: 'Other' }] }));   // plan edited afterwards
+  const d = storage.loadDraft(ls);
+  assert.equal(d.plan.title, SAMPLE.title);
+  assert.deepEqual(d.plan.checklist.map(c => c.id), SAMPLE.checklist.map(c => c.id));
+  assert.equal(d.title, SAMPLE.title);
+});
+
+test('draft from before plan copies (or with a mangled one) still loads, with plan: null', () => {
+  const ls = fakeStorage();
+  const M = newMeeting(1000); M.consent = true; M.chunks.push({ t: 1, text: 'hi', src: 'typed' });
+  ls.setItem(storage.KEYS.live, JSON.stringify({ title: 'Old one', ended: false, m: M }));
+  let d = storage.loadDraft(ls);
+  assert.equal(d.plan, null); assert.equal(d.title, 'Old one'); assert.equal(d.m.chunks.length, 1);
+  ls.setItem(storage.KEYS.live, JSON.stringify({ title: 'Old one', ended: false, plan: 'nonsense', m: M }));
+  d = storage.loadDraft(ls);
+  assert.equal(d.plan, null); assert.equal(d.title, 'Old one');
 });

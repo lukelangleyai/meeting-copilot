@@ -17,9 +17,16 @@ export const loadNotes = ls => { const v = readJSON(KEYS.notes, ls); return Arra
 
 /* Unfinished meeting: kept so a closed tab or a phone call doesn't lose it (text only, never audio). */
 // Backs up only after consent and once there's something worth keeping. False if nothing was written.
-export function saveDraft(M, title, ended, ls) {
+export function saveDraft(M, plan, ended, ls) {
   if (!M || !M.consent || !hasContent(M)) return false;
-  return writeJSON(KEYS.live, { title, ended: !!ended, m: M }, ls);
+  return writeJSON(KEYS.live, { title: plan.title, ended: !!ended, plan, m: M }, ls);
 }
-export const loadDraft = ls => parseDraft(readJSON(KEYS.live, ls));
+// The plan copy is cleaned like any stored plan; a backup without one (or with a broken one) gets plan: null.
+export function loadDraft(ls) {
+  const raw = readJSON(KEYS.live, ls), d = parseDraft(raw);
+  if (!d) return null;
+  d.plan = cleanPlan(raw.plan);
+  if (d.plan) d.title = d.plan.title;
+  return d;
+}
 export const clearDraft = ls => remove(KEYS.live, ls);

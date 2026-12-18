@@ -207,6 +207,25 @@ test('a closed tab mid-meeting can be resumed with its transcript', async ({ pag
   await listening(page);
 });
 
+test('resume uses the plan the meeting started with, even if the plan was changed since', async ({ page }) => {
+  await startMeeting(page); await listening(page);
+  await say(page, 'first line of the meeting');
+  await say(page, 'second line');
+  await page.locator('#checklist li[data-id="address"]').click();
+  await page.reload();
+  await page.locator('#btnEditPlan').click();
+  await page.locator('#planText').fill(JSON.stringify({ title: 'Other Place — call', checklist: [{ id: 'x', label: 'Something else' }] }));
+  await page.locator('#btnSavePlan').click();
+  await expect(page.locator('.hero-title')).toHaveText('Other Place');
+  await page.reload();
+  await expect(page.locator('#resumeTitle')).toContainText('Demo Café');
+  await page.locator('#btnResume').click();
+  await expect(page.locator('#checklist li[data-id="address"]')).toHaveClass(/done/);
+  await expect(page.locator('#checklist li[data-id="x"]')).toHaveCount(0);
+  await endMeeting(page);
+  await expect(page.locator('#rvTitle')).toContainText('Demo Café');
+});
+
 test('an ended but unsaved meeting reopens its notes', async ({ page }) => {
   await startMeeting(page); await listening(page);
   await say(page, 'a line before ending');
