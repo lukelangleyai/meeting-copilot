@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.2
 
 - **Back button works.** Android's back button now steps back inside the app instead of closing it. It won't leave a meeting by accident (End does that), and it asks before throwing away plan changes.
 - **No lost plan edits.** Cancel asks before throwing away changes you haven't saved.
