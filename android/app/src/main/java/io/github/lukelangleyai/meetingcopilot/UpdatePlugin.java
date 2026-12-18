@@ -46,6 +46,7 @@ public class UpdatePlugin extends Plugin {
     public void check(PluginCall call) {
         io.execute(() -> {
             try {
+                new File(new File(getContext().getCacheDir(), "updates"), "update.apk").delete();   // last update's download, now installed
                 String current = currentVersion();
                 JSONObject rel = new JSONObject(new String(get(LATEST, 512 * 1024), StandardCharsets.UTF_8));
                 String latest = rel.optString("tag_name", "").replaceFirst("^v", "");
@@ -69,13 +70,15 @@ public class UpdatePlugin extends Plugin {
         });
     }
 
-    /** Downloads the APK at url (must be this repo's release) and opens Android's installer. { started } or { needsPermission } */
+    /** Downloads the APK at url (must be this repo's release) and opens Android's installer. { started } or { needsPermission }.
+        ask (default true): if installs from this app aren't allowed yet, open Android's setting for it; false just reports it. */
     @PluginMethod
     public void install(PluginCall call) {
         String url = call.getString("url", "");
         if (!url.startsWith(ASSET_PREFIX) || !url.endsWith(".apk")) { call.reject("Not an update from this app's releases"); return; }
         PackageManager pm = getContext().getPackageManager();
         if (!pm.canRequestPackageInstalls()) {
+            if (!call.getBoolean("ask", true)) { JSObject ret = new JSObject(); ret.put("needsPermission", true); call.resolve(ret); return; }
             Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getActivity().startActivity(i);
@@ -153,12 +156,12 @@ public class UpdatePlugin extends Plugin {
         long size = c.getContentLengthLong();
         if (size > MAX_APK) throw new Exception("too big");
         try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(to)) {
-            byte[] buf = new byte[65536]; int n; long total = 0; int lastPct = -1;
+            byte[] buf = new byte[65536]; int n; long total = 0; int lastPct = -5;
             while ((n = in.read(buf)) > 0) {
                 total += n; if (total > MAX_APK) throw new Exception("too big");
                 out.write(buf, 0, n);
                 int pct = size > 0 ? (int) (total * 100 / size) : -1;
-                if (pct != lastPct && pct % 5 == 0) { lastPct = pct; JSObject p = new JSObject(); p.put("percent", pct); notifyListeners("progress", p); }
+                if (pct >= lastPct + 5 || (pct == 100 && lastPct != 100)) { lastPct = pct; JSObject p = new JSObject(); p.put("percent", pct); notifyListeners("progress", p); }
             }
         } finally { c.disconnect(); }
     }

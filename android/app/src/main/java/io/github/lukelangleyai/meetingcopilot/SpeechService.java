@@ -42,6 +42,7 @@ public class SpeechService extends Service {
     private static final long SESSION_MS = 30L * 60 * 1000;   // a segmented session's length; a new one follows straight on
     private boolean segmented = Build.VERSION.SDK_INT >= 33;
     private long sessionStartedAt = 0;
+    private int quickSegmentedFails = 0;   // segmented sessions that failed straight away, in a row
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -144,7 +145,7 @@ public class SpeechService extends Service {
             if (t != null) SpeechHub.partial(t);
         }
         @Override public void onSegmentResults(Bundle results) {   // segmented session: a phrase ended, still listening
-            fails = 0;
+            fails = 0; quickSegmentedFails = 0;
             String t = first(results);
             if (t != null) SpeechHub.line(t);
             SpeechHub.partial("");
@@ -166,19 +167,24 @@ public class SpeechService extends Service {
         @Override public void onError(int error) {
             if (!SpeechHub.running) return;
             Log.i(TAG, "error " + error);
-            // a segmented session that fails straight away: this recogniser doesn't support them, use single phrases
-            if (segmented && System.currentTimeMillis() - sessionStartedAt < 1500
-                    && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
-                    && error != SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
-                    && error != SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                    && error != SpeechRecognizer.ERROR_NETWORK && error != SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+            boolean quick = System.currentTimeMillis() - sessionStartedAt < 1500;
+            // segmented sessions that fail straight away twice running: this recogniser doesn't support them, use single
+            // phrases. Twice, so one hiccup (a busy recogniser, a notification sound) doesn't lose the steady mic for good.
+            boolean notTheMode = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
+                    || error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+                    || error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                    || error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT;
+            if (!quick) quickSegmentedFails = 0;
+            else if (segmented && !notTheMode && ++quickSegmentedFails >= 2) {
                 segmented = false; Log.i(TAG, "no segmented sessions here");
                 main.post(SpeechService.this::listen); return;
             }
             switch (error) {
                 case SpeechRecognizer.ERROR_NO_MATCH:
                 case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                    fails = 0; main.post(SpeechService.this::listen); return;   // just silence: go again
+                    // just silence: go again. If it keeps giving up instantly, back off, or the mic flicks on and off
+                    if (quick) { retry(); return; }
+                    fails = 0; main.post(SpeechService.this::listen); return;
                 case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
                     SpeechHub.state("error", "not-allowed"); stopSelf(); return;
                 case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:

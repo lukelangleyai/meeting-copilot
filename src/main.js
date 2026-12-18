@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=15';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=15';
+import { arr, esc, mmss, splitTitle } from './util.js?v=16';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=16';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=15';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=15';
-import * as storage from './storage.js?v=15';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=15';
-import './native-speech.js?v=15';
-import { hasPlan, linkToPlan } from './planlink.js?v=15';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=16';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=16';
+import * as storage from './storage.js?v=16';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=16';
+import './native-speech.js?v=16';
+import { hasPlan, linkToPlan } from './planlink.js?v=16';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -24,9 +24,11 @@ function store(key, value) {   // false if the phone's browser storage is full o
   alert('Couldn\'t save on this phone (storage full or blocked). Copy your notes somewhere first.'); return false;
 }
 let plan = storage.loadPlan();
+const isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());   // the Android app
 let offered = null;   // a plan from a link ({ plan } or { error }) waiting to be shown: see "plan links" below
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+const screenNow = () => (document.querySelector('.screen.on') || {}).id;
 const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
 
 /* ===================== home ===================== */
@@ -85,15 +87,18 @@ const STARTER = {
     { title: 'Not right now', triggers: ['not now', 'bad time', 'maybe later'] },
     { title: 'Let me think about it', triggers: ['think about it', 'have a think'] }],
   disclosure: BLANK.disclosure, followUp: BLANK.followUp };
+let formAtOpen = '';   // to tell whether anything was changed before leaving the editor
+const formChanged = () => JSON.stringify(readForm($('#planForm'))) !== formAtOpen;
+const leaveEditor = () => !formChanged() || confirm('Leave without saving your changes?');
 const openEditor = p => {
-  buildForm($('#planForm'), p);
+  buildForm($('#planForm'), p); formAtOpen = JSON.stringify(readForm($('#planForm')));
   $('#planErr').textContent = ''; $('#planTextErr').textContent = ''; $('#planText').value = '';
   $('.pf-advanced').open = false;
 };
 $('#btnEditPlan').onclick = () => { openEditor(plan); show('editor'); };
-$('#btnCancelPlan').onclick = () => show('home');
-$('#btnSample').onclick = () => { openEditor(SAMPLE); window.scrollTo(0, 0); };
-$('#btnBlank').onclick = () => { openEditor(STARTER); window.scrollTo(0, 0); };
+$('#btnCancelPlan').onclick = () => { if (leaveEditor()) show('home'); };
+$('#btnSample').onclick = () => { if (leaveEditor()) { openEditor(SAMPLE); window.scrollTo(0, 0); } };
+$('#btnBlank').onclick = () => { if (leaveEditor()) { openEditor(STARTER); window.scrollTo(0, 0); } };
 $('#planForm').addEventListener('submit', e => e.preventDefault());
 $('#btnSavePlan').onclick = () => {
   const raw = readForm($('#planForm'));
@@ -273,7 +278,7 @@ async function startSpeech() {
   };
   rec.onerror = e => {
     if (e.error === 'stopped') { listening = false; setMic('err paused', 'Paused — tap here to listen again'); return; }   // Android app: Stop in the notification
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', isApp ? 'Mic blocked — allow it in Settings › Apps › Meeting Copilot' : 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
     else if (rec.processLocally && /language|device|unavailable/.test(e.error)) rec.processLocally = false;
     else if (e.error === 'network') setMic('err', 'No internet — transcription paused, retrying');
     else if (e.error !== 'no-speech' && e.error !== 'aborted') setMic('err', 'Mic: ' + e.error);
@@ -382,6 +387,18 @@ $('#btnDiscard').onclick = () => {
   M = null; renderHome(); show('home');
 };
 
+/* ===================== Android back button ===================== */
+// The app asks the page first (MainActivity). true = handled here; false = on Home, so Android leaves the app as usual.
+window.mcBack = () => {
+  const cur = screenNow();
+  if (!cur || cur === 'home') return false;
+  if (cur === 'live') return true;                         // never leave a meeting by accident: End does that
+  if (cur === 'editor' && !leaveEditor()) return true;
+  if (cur === 'review' && reviewIndex === null && loadDraft()) toast('Notes kept: tap Open notes to finish them', '#homeMsg');
+  show('home'); renderHome();
+  return true;
+};
+
 renderHome();
 
 /* ===================== plan links: an agent sends a link, one tap offers the plan ===================== */
@@ -427,12 +444,11 @@ takeHash();
 /* ===================== app updates (Android app only) ===================== */
 // The app asks GitHub "is there a newer version?" when it opens (at most every 6 hours). Nothing about you or your
 // meetings is sent. Update downloads it and Android's installer asks before installing. Never shown mid-meeting.
-const isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 let update = null;
 async function checkUpdate(force) {
   if (!isApp) return;
   const last = +(storage.readJSON('smc.updcheck.v1') || 0);
-  if (!force && Date.now() - last < 6 * 3600e3 && !update) return;
+  if (!force && Date.now() - last < (update ? 600e3 : 6 * 3600e3)) return;
   try {
     const r = await window.Capacitor.nativePromise('Update', 'check', {});
     storage.writeJSON('smc.updcheck.v1', Date.now());
@@ -446,18 +462,26 @@ function showUpdate() {
   $('#updTitle').textContent = 'Version ' + update.latest;
   $('#updSub').textContent = 'You have ' + update.current + '. Takes about a minute; your notes and plan stay.';
 }
-$('#btnUpdate').onclick = async () => {
+let awaitingPermission = false;   // sent to Android's "Install unknown apps" screen: carry on when they come back
+async function installUpdate(ask) {
   if (!update) return;
-  const btn = $('#btnUpdate'); btn.disabled = true; btn.textContent = 'Downloading…';
+  const btn = $('#btnUpdate'); if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'Downloading…';
   try {
-    const r = await window.Capacitor.nativePromise('Update', 'install', { url: update.url });
-    if (r && r.needsPermission) $('#updSub').textContent = 'Allow "Install unknown apps" for Meeting Copilot, come back, then tap Update again.';
+    const r = await window.Capacitor.nativePromise('Update', 'install', { url: update.url, ask });
+    awaitingPermission = !!(r && r.needsPermission);
+    if (awaitingPermission) $('#updSub').textContent = 'Turn on "Allow from this source" for Meeting Copilot, then come back here.';
     else $('#updSub').textContent = 'Tap Update on Android\'s screen to finish.';
-  } catch (e) { $('#updSub').textContent = (e && e.message) || 'Download failed — try again.'; }
+  } catch (e) { awaitingPermission = false; $('#updSub').textContent = (e && e.message) || 'Download failed — try again.'; }
   btn.disabled = false; btn.textContent = 'Update';
-};
+}
+$('#btnUpdate').onclick = () => installUpdate(true);
 if (isApp) {
   window.Capacitor.addListener('Update', 'progress', d => { if (d && d.percent >= 0) $('#btnUpdate').textContent = d.percent + '%'; });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !inMeeting()) checkUpdate(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || inMeeting()) return;
+    if (awaitingPermission) { awaitingPermission = false; installUpdate(false); }   // back from settings: no second tap
+    else checkUpdate();
+  });
   checkUpdate();
 }
