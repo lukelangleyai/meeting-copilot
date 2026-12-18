@@ -22,8 +22,11 @@ Newest first. Each entry: what was done, blockers, next step. Plan: [`docs/plan.
 - Added MIT licence, PRIVACY.md, CONTRIBUTING.md and a bug report form. Cache version `?v=13`.
 - `npm run verify`: lint clean, 161 unit, 29 browser tests passing.
 
+**Decided**
+- Plans get into the app through a Google Drive folder (agent drops a plan, app shows it on Home). Design: [`docs/drive-handoff.md`](docs/drive-handoff.md). Plan format for agents: [`docs/plan-format.md`](docs/plan-format.md).
+
 **Next**
-- Stage 2: Android app (Capacitor shell, on-device speech in a background service).
+- Stage 2: Android app (Capacitor shell, on-device speech in a background service), then the Drive hand-off.
 
 ---
 
