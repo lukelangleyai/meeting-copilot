@@ -3,3 +3,11 @@ node_modules/
 test-results/
 playwright-report/
 private-plans/
+www/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+*.keystore
+*.jks

@@ -165,6 +165,23 @@ Where things go:
 - Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line (a test checks they all match), so a phone never mixes old and new files.
 
 
+## Android app (in progress)
+
+The `android/` folder wraps the same web app with [Capacitor](https://capacitorjs.com/), so it can keep listening while you use other apps or the screen is off.
+
+- **Speech** runs in a native background service (`SpeechService.java`) using Android's own speech recogniser, on the phone itself where the phone supports it. `src/native-speech.js` makes it look like Chrome's speech API, so the rest of the code is shared. Lines heard while the page is paused in the background are fetched again when it comes back.
+- **While listening**, Android shows a plain "Notes running" notification with a **Stop** button. It stays off the lock screen.
+- **No internet permission**: the app itself can't send anything anywhere. Notes are kept out of Google backups.
+- Coming next: the floating mic bubble, then signed releases for testers.
+
+To build (needs Java 21 and the Android SDK):
+
+```
+npm run android:build
+```
+
+The debug app lands in `android/app/build/outputs/apk/debug/`.
+
 ## Privacy, helping out and licence
 
 - **Privacy:** no audio is saved, and plans and notes stay on your phone. Details in [PRIVACY.md](PRIVACY.md).

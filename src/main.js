@@ -2,12 +2,13 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=13';
-import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=13';
+import { arr, esc, mmss, splitTitle } from './util.js?v=14';
+import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=14';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=13';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=13';
-import * as storage from './storage.js?v=13';
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=14';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=14';
+import * as storage from './storage.js?v=14';
+import './native-speech.js?v=14';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -241,6 +242,7 @@ async function startSpeech() {
     renderTail();
   };
   rec.onerror = e => {
+    if (e.error === 'stopped') { listening = false; setMic('err paused', 'Paused — tap here to listen again'); return; }   // Android app: Stop in the notification
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; setMic('err', 'Mic blocked — allow it in Chrome site settings'); $('#typeRow').classList.add('on'); }
     else if (rec.processLocally && /language|device|unavailable/.test(e.error)) rec.processLocally = false;
     else if (e.error === 'network') setMic('err', 'No internet — transcription paused, retrying');
@@ -254,6 +256,9 @@ async function startSpeech() {
   listening = true;
   restart();
 }
+// Android app: the native service recovers by itself; show it's back after a network or audio hiccup
+window.addEventListener('mc-speech-state', e => { if (listening && e.detail && e.detail.state === 'listening') setMic('on', 'Listening'); });
+$('#lvMic').addEventListener('click', () => { if (M && !listening && $('#lvMic').classList.contains('paused')) startSpeech(); });
 function restart() {
   if (!listening || !rec) return;
   try { rec.start(); } catch (e) { fails++; setMic('err', 'Mic paused — retrying'); }
