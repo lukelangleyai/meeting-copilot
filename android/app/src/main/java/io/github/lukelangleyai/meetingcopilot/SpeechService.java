@@ -1,0 +1,182 @@
+package io.github.lukelangleyai.meetingcopilot;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import java.util.ArrayList;
+
+/**
+ * Keeps listening while a meeting runs, even when another app is in front or the screen is off.
+ * Runs as a foreground service (Android requires the notification while the mic is in use).
+ * Uses Android's speech recogniser, on the phone itself where the phone supports it, and
+ * restarts it after every phrase or pause. Only text comes back; no audio is kept.
+ */
+public class SpeechService extends Service {
+    static final String ACTION_STOP = "io.github.lukelangleyai.meetingcopilot.STOP";
+    private static final String CHANNEL = "listening";
+    private static final int NOTE_ID = 1;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private SpeechRecognizer recognizer;
+    private boolean onDevice = false;
+    private boolean triedCloudFallback = false;
+    private int fails = 0;
+    private boolean stopping = false;
+    private long lastLevelAt = 0;
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            SpeechHub.state("stopped", "notification");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        startInForeground();
+        if (!SpeechHub.running) {
+            SpeechHub.newRun();
+            SpeechHub.running = true;
+            stopping = false;
+            fails = 0;
+            createRecognizer(SpeechRecognizer.isOnDeviceRecognitionAvailable(this));
+            listen();
+        }
+        return START_NOT_STICKY;   // if Android kills it, don't restart on its own: the meeting may be over
+    }
+
+    private void startInForeground() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "While taking notes", NotificationManager.IMPORTANCE_LOW);
+            ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
+            nm.createNotificationChannel(ch);
+        }
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent openPi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent stop = new Intent(this, SpeechService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_notes)
+            .setContentTitle("Notes running")
+            .setContentIntent(openPi)
+            .addAction(new Notification.Action.Builder(null, "Stop", stopPi).build())
+            .setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .build();
+        if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        else startForeground(NOTE_ID, n);
+    }
+
+    private void createRecognizer(boolean wantOnDevice) {
+        if (recognizer != null) { recognizer.destroy(); recognizer = null; }
+        onDevice = wantOnDevice;
+        recognizer = onDevice ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(listener);
+        SpeechHub.state("mode", onDevice ? "on-device" : "cloud");
+    }
+
+    private Intent recogniseIntent() {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, SpeechHub.lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice);
+        // give people time to pause mid-thought before the recogniser calls it a phrase
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500);
+        return i;
+    }
+
+    private void listen() {
+        if (!SpeechHub.running || recognizer == null) return;
+        try { recognizer.startListening(recogniseIntent()); }
+        catch (RuntimeException e) { retry(); }
+    }
+
+    private void retry() {
+        if (!SpeechHub.running) return;
+        fails++;
+        long delay = fails <= 1 ? 100 : Math.min(5000, 250L * fails * fails);
+        main.postDelayed(this::listen, delay);
+    }
+
+    private final RecognitionListener listener = new RecognitionListener() {
+        @Override public void onReadyForSpeech(Bundle params) { SpeechHub.state("listening", onDevice ? "on-device" : "cloud"); }
+        @Override public void onBeginningOfSpeech() {}
+        @Override public void onRmsChanged(float rmsdB) {
+            long now = System.currentTimeMillis();
+            if (now - lastLevelAt > 80) { lastLevelAt = now; SpeechHub.level(rmsdB); }
+        }
+        @Override public void onBufferReceived(byte[] buffer) {}   // audio buffers are ignored, never stored
+        @Override public void onEndOfSpeech() {}
+        @Override public void onPartialResults(Bundle partial) {
+            String t = first(partial);
+            if (t != null) SpeechHub.partial(t);
+        }
+        @Override public void onResults(Bundle results) {
+            fails = 0;
+            String t = first(results);
+            if (t != null) SpeechHub.line(t);
+            SpeechHub.partial("");
+            main.post(SpeechService.this::listen);
+        }
+        @Override public void onError(int error) {
+            if (!SpeechHub.running) return;
+            switch (error) {
+                case SpeechRecognizer.ERROR_NO_MATCH:
+                case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                    fails = 0; main.post(SpeechService.this::listen); return;   // just silence: go again
+                case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                    SpeechHub.state("error", "not-allowed"); stopSelf(); return;
+                case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                    if (onDevice && !triedCloudFallback) { triedCloudFallback = true; createRecognizer(false); main.post(SpeechService.this::listen); return; }
+                    SpeechHub.state("error", "language"); retry(); return;
+                case SpeechRecognizer.ERROR_NETWORK:
+                case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                case SpeechRecognizer.ERROR_SERVER:
+                    SpeechHub.state("error", "network"); retry(); return;
+                case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                case SpeechRecognizer.ERROR_TOO_MANY_REQUESTS:
+                    if (recognizer != null) recognizer.cancel();
+                    retry(); return;
+                default:   // audio (e.g. a phone call has the mic), client, server-disconnected
+                    SpeechHub.state("error", "audio"); retry();
+            }
+        }
+        @Override public void onEvent(int eventType, Bundle params) {}
+    };
+
+    private static String first(Bundle b) {
+        if (b == null) return null;
+        ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (list == null || list.isEmpty()) return null;
+        String t = list.get(0) == null ? "" : list.get(0).trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    @Override
+    public void onDestroy() {
+        SpeechHub.running = false;
+        main.removeCallbacksAndMessages(null);
+        if (recognizer != null) { try { recognizer.cancel(); recognizer.destroy(); } catch (RuntimeException e) { } recognizer = null; }
+        SpeechHub.state("stopped", "");
+        super.onDestroy();
+    }
+}

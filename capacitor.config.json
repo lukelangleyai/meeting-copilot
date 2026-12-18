@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.lukelangleyai.meetingcopilot",
+  "appName": "Meeting Copilot",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
