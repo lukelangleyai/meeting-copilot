@@ -15,13 +15,16 @@ import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.util.Log;
 import java.util.ArrayList;
 
 /**
  * Keeps listening while a meeting runs, even when another app is in front or the screen is off.
  * Runs as a foreground service (Android requires the notification while the mic is in use).
- * Uses Android's speech recogniser, on the phone itself where the phone supports it, and
- * restarts it after every phrase or pause. Only text comes back; no audio is kept.
+ * Uses Android's speech recogniser, on the phone itself where the phone supports it.
+ * On Android 13+ it runs one long "segmented" session, so the mic stays on and each phrase comes back
+ * as it ends. Where that isn't supported it falls back to restarting after every phrase or pause
+ * (which briefly turns the mic off and on). Only text comes back; no audio is kept.
  */
 public class SpeechService extends Service {
     static final String ACTION_STOP = "io.github.lukelangleyai.meetingcopilot.STOP";
@@ -35,6 +38,10 @@ public class SpeechService extends Service {
     private int fails = 0;
     private boolean stopping = false;
     private long lastLevelAt = 0;
+    private static final String TAG = "MCSpeech";   // logs say what the recogniser did, never what was said
+    private static final long SESSION_MS = 30L * 60 * 1000;   // a segmented session's length; a new one follows straight on
+    private boolean segmented = Build.VERSION.SDK_INT >= 33;
+    private long sessionStartedAt = 0;
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -100,11 +107,18 @@ public class SpeechService extends Service {
         // give people time to pause mid-thought before the recogniser calls it a phrase
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500);
+        if (segmented) {
+            // one session that runs SESSION_MS and hands back each phrase as a segment, instead of stopping after one
+            i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, SESSION_MS);
+        }
         return i;
     }
 
     private void listen() {
         if (!SpeechHub.running || recognizer == null) return;
+        sessionStartedAt = System.currentTimeMillis();
+        Log.i(TAG, "start " + (onDevice ? "on-device" : "cloud") + (segmented ? " segmented" : " single"));
         try { recognizer.startListening(recogniseIntent()); }
         catch (RuntimeException e) { retry(); }
     }
@@ -129,8 +143,21 @@ public class SpeechService extends Service {
             String t = first(partial);
             if (t != null) SpeechHub.partial(t);
         }
+        @Override public void onSegmentResults(Bundle results) {   // segmented session: a phrase ended, still listening
+            fails = 0;
+            String t = first(results);
+            if (t != null) SpeechHub.line(t);
+            SpeechHub.partial("");
+        }
+        @Override public void onEndOfSegmentedSession() {
+            Log.i(TAG, "session end");
+            SpeechHub.partial("");
+            main.post(SpeechService.this::listen);
+        }
         @Override public void onResults(Bundle results) {
             fails = 0;
+            // a segmented session that ended after one phrase means this recogniser doesn't do them: stop asking
+            if (segmented && System.currentTimeMillis() - sessionStartedAt < SESSION_MS - 5000) { segmented = false; Log.i(TAG, "no segmented sessions here"); }
             String t = first(results);
             if (t != null) SpeechHub.line(t);
             SpeechHub.partial("");
@@ -138,6 +165,16 @@ public class SpeechService extends Service {
         }
         @Override public void onError(int error) {
             if (!SpeechHub.running) return;
+            Log.i(TAG, "error " + error);
+            // a segmented session that fails straight away: this recogniser doesn't support them, use single phrases
+            if (segmented && System.currentTimeMillis() - sessionStartedAt < 1500
+                    && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+                    && error != SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                    && error != SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                    && error != SpeechRecognizer.ERROR_NETWORK && error != SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                segmented = false; Log.i(TAG, "no segmented sessions here");
+                main.post(SpeechService.this::listen); return;
+            }
             switch (error) {
                 case SpeechRecognizer.ERROR_NO_MATCH:
                 case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
