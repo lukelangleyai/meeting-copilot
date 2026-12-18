@@ -400,3 +400,41 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
   take();                                                // opened the app
 }
 takeHash();
+
+/* ===================== app updates (Android app only) ===================== */
+// The app asks GitHub "is there a newer version?" when it opens (at most every 6 hours). Nothing about you or your
+// meetings is sent. Update downloads it and Android's installer asks before installing. Never shown mid-meeting.
+const isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+let update = null;
+async function checkUpdate(force) {
+  if (!isApp) return;
+  const last = +(storage.readJSON('smc.updcheck.v1') || 0);
+  if (!force && Date.now() - last < 6 * 3600e3 && !update) return;
+  try {
+    const r = await window.Capacitor.nativePromise('Update', 'check', {});
+    storage.writeJSON('smc.updcheck.v1', Date.now());
+    update = r && r.available ? r : null;
+  } catch (e) { return; }   // offline: try next time
+  showUpdate();
+}
+function showUpdate() {
+  $('#updateCard').hidden = !update;
+  if (!update) return;
+  $('#updTitle').textContent = 'Version ' + update.latest;
+  $('#updSub').textContent = 'You have ' + update.current + '. Takes about a minute; your notes and plan stay.';
+}
+$('#btnUpdate').onclick = async () => {
+  if (!update) return;
+  const btn = $('#btnUpdate'); btn.disabled = true; btn.textContent = 'Downloading…';
+  try {
+    const r = await window.Capacitor.nativePromise('Update', 'install', { url: update.url });
+    if (r && r.needsPermission) $('#updSub').textContent = 'Allow "Install unknown apps" for Meeting Copilot, come back, then tap Update again.';
+    else $('#updSub').textContent = 'Tap Update on Android\'s screen to finish.';
+  } catch (e) { $('#updSub').textContent = (e && e.message) || 'Download failed — try again.'; }
+  btn.disabled = false; btn.textContent = 'Update';
+};
+if (isApp) {
+  window.Capacitor.addListener('Update', 'progress', d => { if (d && d.percent >= 0) $('#btnUpdate').textContent = d.percent + '%'; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !inMeeting()) checkUpdate(); });
+  checkUpdate();
+}

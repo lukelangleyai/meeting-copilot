@@ -7,14 +7,22 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Version comes from package.json ("0.3.0" → versionName 0.3.0, versionCode 300), so a release is one number to bump.
+def pkgVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (vMajor, vMinor, vPatch) = pkgVersion.tokenize('.').collect { it.replaceAll(/\D.*$/, '') as int }
+
+// Release signing: the key never lives in the repo. CI (or Luke's PC) passes it in through environment variables;
+// without them a release build is left unsigned and can't be installed. See docs/releases.md.
+def ks = System.getenv('MC_KEYSTORE_FILE')
+
 android {
     namespace = "io.github.lukelangleyai.meetingcopilot"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "io.github.lukelangleyai.meetingcopilot"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName pkgVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +30,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('MC_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MC_KEY_ALIAS') ?: 'meeting-copilot'
+                keyPassword System.getenv('MC_KEY_PASSWORD') ?: System.getenv('MC_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (ks) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
