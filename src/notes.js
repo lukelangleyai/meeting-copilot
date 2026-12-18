@@ -1,6 +1,6 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=12';
-import { elapsed } from './meeting.js?v=12';
+import { arr, esc, mmss } from './util.js?v=13';
+import { elapsed } from './meeting.js?v=13';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -15,7 +15,7 @@ export function buildNotes(M, plan, now = Date.now()) {
   const decisions = M.chunks.filter(c => DECIDE.test(c.text)).map(c => `- ${c.text} (${mmss(c.t)})`);
   // no speaker labels, so owners are a best guess for Luke to check
   const actions = M.chunks.filter(c => ME.test(c.text) || YOU.test(c.text))
-    .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Luke?'}] ${c.text} (${mmss(c.t)})`);
+    .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Me?'}] ${c.text} (${mmss(c.t)})`);
   const covered = plan.checklist.map(c => `${M.done[c.id] ? '✓' : '✗'} ${c.label}${M.done[c.id] === 'auto' ? ' (heard)' : ''}`);
   const objs = M.objHits.map(o => `- ${o.title} (${mmss(o.t)})`);
   const notes = [
@@ -28,8 +28,8 @@ export function buildNotes(M, plan, now = Date.now()) {
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
     '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])
   ].join('\n');
-  const strip = a => a.map(l => l.replace(/ \(\d+:\d\d\)$/, '').replace(/^- \[(Luke|Them)\?\] /, '- ')).join('\n') || '- [add]';
-  const follow = (plan.followUp || '').replaceAll('{decisions}', () => strip(decisions)).replaceAll('{actions}', () => strip(actions.filter(a => a.startsWith('- [Luke?]'))));
+  const strip = a => a.map(l => l.replace(/ \(\d+:\d\d\)$/, '').replace(/^- \[(Luke|Me|Them)\?\] /, '- ')).join('\n') || '- [add]';
+  const follow = (plan.followUp || '').replaceAll('{decisions}', () => strip(decisions)).replaceAll('{actions}', () => strip(actions.filter(a => a.startsWith('- [Me?]'))));
   const transcript = M.chunks.map(c => `[${mmss(c.t)}] ${c.text}`).join('\n');
   return { notes, follow, transcript };
 }
@@ -42,8 +42,8 @@ export const fullText = (notes, follow, transcript) => `${notes}\n\nFOLLOW-UP DR
 // What "Copy for Claude" puts on the clipboard.
 export const claudePrompt = (watchouts, text) =>
   `Below are my auto-notes and a raw transcript from an in-person meeting (no speaker labels; speech-to-text, so expect errors). ` +
-  `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (Luke or them), ` +
-  `4) a short, friendly follow-up message from Luke. Don't invent anything that isn't in the notes or transcript.\n` +
+  `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (me or them), ` +
+  `4) a short, friendly follow-up message from me. Don't invent anything that isn't in the notes or transcript.\n` +
   (arr(watchouts).length ? `Watch-outs: ${arr(watchouts).join(' ')}\n` : '') + `\n` + text;
 
 /* ===================== notes view: text → cards ===================== */
@@ -77,11 +77,11 @@ export function noteLineHtml(l) {
     .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
     .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
     .replace(/ \(heard — check\)$/, ' <span class="soft">· heard, check</span>')
-    .replace(/^\[(Luke|Them)\?\] /, '<span class="tag">$1?</span> ')
+    .replace(/^\[(Luke|Me|Them)\?\] /, '<span class="tag">$1?</span> ')
     .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
   return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span></li>`;
 }
-// A plan fact "Phone: 0424 252 743" → { label: 'Phone', value: '0424 252 743', icon: 'i-phone' }
+// A plan fact "Phone: 0400 000 000" → { label: 'Phone', value: '0400 000 000', icon: 'i-phone' }
 export const FACT_ICONS = [[/^[^:]*(hour|open|closed)/i, 'i-clock'], [/^[^:]*(phone|mobile|call)/i, 'i-phone'], [/^[^:]*(insta|facebook|tiktok|social)/i, 'i-camera'],
   [/^[^:]*(address|street|location)/i, 'i-pin'], [/^[^:]*(email|website)/i, 'i-mail'], [/google|rating|review|★/i, 'i-star'], [/hour|phone|insta|@/i, 'i-info']];
 export function factParts(f) {

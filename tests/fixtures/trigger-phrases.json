@@ -1,5 +1,5 @@
 {
-  "_about": "Phrases heard in a meeting, checked against the sample Lash Spot plan. card = the objection card that should pop up (null = none). There are no speaker labels, so Luke's own lines must not fire the client's cards.",
+  "_about": "Phrases heard in a meeting, checked against the sample Demo Café plan. card = the objection card that should pop up (null = none). There are no speaker labels, so Luke's own lines must not fire the client's cards.",
   "objections": [
     {
       "text": "Can you send it through?",
@@ -266,32 +266,32 @@
     {
       "why": "the reported bug: Luke's promise after the question isn't the answer; the real reply after it is",
       "heard": [
-        "Is it 31 or 31a Crombie? Google and your website differ.",
+        "Is it 12 or 12A Example St? Google and your website differ.",
         "I will send it through",
-        "It's 31a"
+        "It's 12a"
       ],
       "expect": {
-        "0": "It's 31a"
+        "0": "It's 12a"
       }
     },
     {
       "why": "a plain reply is captured",
       "heard": [
-        "Is it 31 or 31a Crombie?",
-        "31a"
+        "Is it 12 or 12A Example St?",
+        "12a"
       ],
       "expect": {
-        "0": "31a"
+        "0": "12a"
       }
     },
     {
       "why": "nothing that looks like an answer within three lines: leave the box empty",
       "heard": [
-        "Is it 31 or 31a Crombie?",
+        "Is it 12 or 12A Example St?",
         "I will send it through",
         "can you send it through",
         "um",
-        "it's 31a"
+        "it's 12a"
       ],
       "expect": {
         "0": ""
@@ -333,17 +333,17 @@
     {
       "why": "a reply with extra words is kept whole",
       "heard": [
-        "Is it 31 or 31a Crombie?",
-        "yeah 31a, the website's wrong"
+        "Is it 12 or 12A Example St?",
+        "yeah 12a, the website's wrong"
       ],
       "expect": {
-        "0": "yeah 31a, the website's wrong"
+        "0": "yeah 12a, the website's wrong"
       }
     },
     {
       "why": "a vague reply isn't guessed at",
       "heard": [
-        "Is it 31 or 31a Crombie?",
+        "Is it 12 or 12A Example St?",
         "the other one I reckon",
         "sounds good mate",
         "cheers"
@@ -355,12 +355,12 @@
     {
       "why": "Luke reading the next prompt isn't the answer to the last one",
       "heard": [
-        "Is it 31 or 31a Crombie?",
+        "Is it 12 or 12A Example St?",
         "Open Saturdays 7:30 to 11:30, Google says yes, the site says closed",
-        "31a"
+        "12a"
       ],
       "expect": {
-        "0": "31a"
+        "0": "12a"
       }
     }
   ],

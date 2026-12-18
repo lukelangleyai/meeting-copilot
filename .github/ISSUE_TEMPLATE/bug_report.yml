@@ -1,0 +1,54 @@
+name: Bug report
+description: Something didn't work the way you expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. **Please don't paste real client names, transcripts or notes here** — this page is public. Describe what happened in your own words instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Load the sample plan
+        2. Start a meeting
+        3. Say "how much is it"
+        4. ...
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: e.g. Samsung S26 Ultra, Android 17
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you running it?
+      options:
+        - Chrome (web version)
+        - Android app
+        - Another browser
+    validations:
+      required: true
+  - type: dropdown
+    id: room
+    attributes:
+      label: How noisy was the room?
+      options:
+        - Quiet
+        - Some background noise
+        - Loud
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots help — blur anything private first.

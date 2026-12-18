@@ -91,7 +91,7 @@ test('parsePlanText: good text gives a plan, bad text gives a message Luke can a
 });
 
 test('splitTitle: business name and the kind of meeting', () => {
-  assert.deepEqual(MC.splitTitle('The Lash Spot — walkthrough'), { name: 'The Lash Spot', kind: 'Walkthrough' });
+  assert.deepEqual(MC.splitTitle('Demo Café — walkthrough'), { name: 'Demo Café', kind: 'Walkthrough' });
   assert.deepEqual(MC.splitTitle('Example Electrical - site audit'), { name: 'Example Electrical', kind: 'Site audit' });
   assert.deepEqual(MC.splitTitle('Harbour Cafe – audit – round two'), { name: 'Harbour Cafe', kind: 'Audit — round two' });
   assert.deepEqual(MC.splitTitle('Just a name'), { name: 'Just a name', kind: '' });

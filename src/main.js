@@ -2,12 +2,12 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=12';
-import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=12';
+import { arr, esc, mmss, splitTitle } from './util.js?v=13';
+import { SAMPLE, BLANK, parsePlanText } from './plan.js?v=13';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=12';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=12';
-import * as storage from './storage.js?v=12';
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=13';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=13';
+import * as storage from './storage.js?v=13';
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -27,7 +27,7 @@ const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use 
 
 /* ===================== home ===================== */
 function renderHome() {
-  // "The Lash Spot — walkthrough" → name + kind of meeting
+  // "Demo Café — walkthrough" → name + kind of meeting
   const { name, kind } = splitTitle(plan.title);
   const n = arr(plan.checklist).length, o = arr(plan.objections).length, q = arr(plan.toConfirm).length;
   $('#planSummary').innerHTML = `

@@ -4,7 +4,7 @@ import { test, expect, startMeeting, say, listening, endMeeting } from './helper
 test.beforeEach(async ({ page }) => { await page.goto('./'); });
 
 test('home shows the loaded sample plan', async ({ page }) => {
-  await expect(page.locator('.hero-title')).toHaveText('The Lash Spot');
+  await expect(page.locator('.hero-title')).toHaveText('Demo Café');
   await expect(page.locator('.hero-kind')).toHaveText('Walkthrough');
   await expect(page.locator('#planStats')).toContainText('5to cover');
   await expect(page.locator('#planStats')).toContainText('8answers ready');
@@ -26,9 +26,9 @@ test('live screen starts listening in en-AU and shows the first item', async ({ 
   await expect(page.locator('#lvMic')).toHaveText('Listening');
   expect(await page.evaluate(() => { const r = window.__speech.instances.at(-1); return [r.lang, r.continuous, r.interimResults]; }))
     .toEqual(['en-AU', true, true]);
-  await expect(page.locator('#lvNow')).toHaveText('Confirm address (31 or 31a?)');
+  await expect(page.locator('#lvNow')).toHaveText('Confirm address (12 or 12A?)');
   await expect(page.locator('#lvStep')).toHaveText('1 of 5');
-  await expect(page.locator('#lvSay')).toContainText('Is it 31 or 31a Crombie?');
+  await expect(page.locator('#lvSay')).toContainText('Is it 12 or 12A Example St?');
   await expect(page.locator('#lvConfirm li')).toHaveCount(3);
 });
 
@@ -37,14 +37,14 @@ test('a client question pops the right answer card', async ({ page }) => {
   await say(page, "So how much is it going to cost me?");
   await expect(page.locator('#objCard')).toHaveClass(/\bon\b/);
   await expect(page.locator('#objTitle')).toHaveText('How much?');
-  await expect(page.locator('#objAnswer')).toContainText('free pilot');
+  await expect(page.locator('#objAnswer')).toContainText('check-up is free');
 });
 
 test('partial (interim) speech is enough to pop a card', async ({ page }) => {
   await startMeeting(page); await listening(page);
   await say(page, "what's the monthly cost after the pilot", false);
   await expect(page.locator('#objTitle')).toHaveText('What are the tiers?');
-  await expect(page.locator('#objPoints li')).toHaveCount(4);
+  await expect(page.locator('#objPoints li')).toHaveCount(3);
   await expect(page.locator('#lvTail .interim')).toHaveText("what's the monthly cost after the pilot");
 });
 
@@ -65,26 +65,26 @@ test('the answer card hides on tap', async ({ page }) => {
 
 test('checklist ticks itself after the question AND a reply, and pre-fills the answer box', async ({ page }) => {
   await startMeeting(page); await listening(page);
-  await say(page, 'Is it 31 or 31a Crombie? Google and your website differ.');
+  await say(page, 'Is it 12 or 12A Example St? Google and your website differ.');
   // asking the question alone mustn't tick it
   await expect(page.locator('#checklist li[data-id="address"]')).not.toHaveClass(/done/);
-  await say(page, "Oh it's 31a, the website's wrong");
+  await say(page, "Oh it's 12a, the website's wrong");
   await expect(page.locator('#checklist li[data-id="address"]')).toHaveClass(/done auto/);
   await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
   await expect(page.locator('#lvStep')).toHaveText('2 of 5');
   const box = page.locator('#lvConfirm input[data-i="0"]');
-  await expect(box).toHaveValue("Oh it's 31a, the website's wrong");
+  await expect(box).toHaveValue("Oh it's 12a, the website's wrong");
   await expect(page.locator('#lvConfirm li').first()).toHaveClass(/heard/);
 });
 
 test("Luke's own words pop no card and don't fill the answer box; the client's do", async ({ page }) => {
   await startMeeting(page); await listening(page);
-  await say(page, 'Is it 31 or 31a Crombie? Google and your website differ.');
+  await say(page, 'Is it 12 or 12A Example St? Google and your website differ.');
   await say(page, "I'll send it through tonight");               // Luke's promise: not the reply, not the client asking
   await expect(page.locator('#objCard')).not.toHaveClass(/\bon\b/);
   await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue('');
-  await say(page, "It's 31a");
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 31a");
+  await say(page, "It's 12a");
+  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 12a");
   await say(page, 'can you send it through?');                   // the client asking does pop it
   await expect(page.locator('#objTitle')).toHaveText('Send it in writing');
 });
@@ -105,7 +105,7 @@ test('answer boxes go one at a time, and a waiting one opens on tap', async ({ p
   const li = page.locator('#lvConfirm li');
   await expect(li.nth(0)).toHaveClass(/\bcur\b/);
   await expect(li.nth(1)).toHaveClass(/upcoming/);
-  await li.nth(0).locator('input').fill('31a');
+  await li.nth(0).locator('input').fill('12a');
   await li.nth(0).locator('input').press('Enter');
   await expect(page.locator('#confirmCount')).toHaveText('1 of 3');
   await expect(li.nth(0)).toHaveClass(/answered/);
@@ -141,27 +141,27 @@ test('a resent phrase with more words replaces the line instead of doubling it',
 
 test('full meeting → notes → save → still there after reload', async ({ page }) => {
   await startMeeting(page); await listening(page);
-  await say(page, 'Is it 31 or 31a Crombie?');
-  await say(page, "It's 31a");
+  await say(page, 'Is it 12 or 12A Example St?');
+  await say(page, "It's 12a");
   await say(page, 'how much is it');
   await say(page, "Sounds good, let's do that");
   await say(page, "I'll send you the summary tonight");
   await page.locator('#checklist li[data-id="next"]').click();
   await endMeeting(page);
 
-  await expect(page.locator('#rvTitle')).toHaveText('The Lash Spot — walkthrough');
+  await expect(page.locator('#rvTitle')).toHaveText('Demo Café — walkthrough');
   const notes = await page.locator('#rvNotes').inputValue();
-  expect(notes).toContain('THE LASH SPOT — WALKTHROUGH');
-  expect(notes).toContain('✓ Confirm address (31 or 31a?) (heard)');
+  expect(notes).toContain('DEMO CAFÉ — WALKTHROUGH');
+  expect(notes).toContain('✓ Confirm address (12 or 12A?) (heard)');
   expect(notes).toContain('✗ Confirm Saturday hours');
   expect(notes).toContain('✓ Agree next step');
-  expect(notes).toContain("- The right address (31 or 31a): It's 31a (heard — check)");
+  expect(notes).toContain("- The right address (12 or 12A): It's 12a (heard — check)");
   expect(notes).toContain('- Saturday hours: (not captured — check)');
   expect(notes).toMatch(/- Sounds good, let's do that \(0:\d\d\)/);
-  expect(notes).toMatch(/- \[Luke\?\] I'll send you the summary tonight \(0:\d\d\)/);
+  expect(notes).toMatch(/- \[Me\?\] I'll send you the summary tonight \(0:\d\d\)/);
   expect(notes).toMatch(/- How much\? \(0:\d\d\)/);
   expect(await page.locator('#rvFollow').inputValue()).toContain("- Sounds good, let's do that\n");
-  expect(await page.locator('#rvTranscript').inputValue()).toMatch(/^\[0:\d\d\] Is it 31 or 31a Crombie\?/);
+  expect(await page.locator('#rvTranscript').inputValue()).toMatch(/^\[0:\d\d\] Is it 12 or 12A Example St\?/);
   // the notes also show as cards
   await expect(page.locator('#rvCards .tile')).toHaveCount(5);
   await expect(page.locator('#rvCards .tile').first()).toContainText('2 of 5');

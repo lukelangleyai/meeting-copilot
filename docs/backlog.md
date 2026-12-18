@@ -2,7 +2,7 @@
 
 Dependency-ordered. Each block is ready to paste into `gh api repos/lukelangleyai/meeting-copilot/issues`. Branch per issue: `feat/<n>-<slug>` (or `fix/`). Every issue also inherits the Definition of Done in [`plan.md` §9](plan.md#9-definition-of-done-every-issue).
 
-Labels: `m1-lash-spot`, `m2-library`, `m3-polish`, `tooling`, `bug`, `offline`, `test`.
+Labels: `m1-first-meeting`, `m2-library`, `m3-polish`, `tooling`, `bug`, `offline`, `test`.
 
 | # | Title | Milestone | Depends on | Size |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ Labels: `m1-lash-spot`, `m2-library`, `m3-polish`, `tooling`, `bug`, `offline`, 
 | 3 | Stop objection cards firing on Luke's own speech | M1 | 2 | S |
 | 4 | Snapshot the plan in the live-meeting backup | M1 | 2 | S |
 | 5 | Work offline: service worker + offline mic state | M1 | 2 | M |
-| 6 | Dry-run screen and checklist for The Lash Spot | M1 | 5 | M |
+| 6 | Dry-run screen and checklist for the first client meeting | M1 | 5 | M |
 | 7 | Storage v2 with migration from v1 | M2 | 4 | M |
 | 8 | Plan library screen | M2 | 7 | M |
 | 9 | Export and import plans and notes | M2 | 7 | S |
@@ -23,7 +23,7 @@ Not created (guesses in plan §1): iOS support, paid AI prompts, paid transcript
 ---
 
 ## #1 Add test, lint and CI tooling
-**Labels:** tooling, m1-lash-spot
+**Labels:** tooling, m1-first-meeting
 
 Set up the dev loop without adding any runtime dependency.
 
@@ -33,14 +33,14 @@ Set up the dev loop without adding any runtime dependency.
 - [ ] `npm run lint` runs ESLint (flat config, browser + node globals) over `*.js`, `src/`, `tests/`; passes on current code.
 - [ ] `npm test` runs `node --test tests/unit`.
 - [ ] `npm run e2e` serves the repo on `localhost` and runs Playwright (Chromium, mobile viewport ~412×915) with an init script that deletes `webkitSpeechRecognition` so the app uses the type box.
-- [ ] E2E smoke: Home renders "The Lash Spot", Start → consent → Live, type "how much is it" → "How much?" card shows, End → notes contain "MUST-COVER".
+- [ ] E2E smoke: Home renders the sample plan, Start → consent → Live, type "how much is it" → "How much?" card shows, End → notes contain "MUST-COVER".
 - [ ] CI runs lint + unit + e2e on every PR and push to `main`; Pages deploy unchanged.
 - [ ] Only `devDependencies`; `index.html` still loads nothing external.
 
 **Tests:** smoke unit + smoke E2E above. **Risk:** pushing `.github/workflows/` may need the `workflow` token scope; if refused, Luke adds the file via the GitHub UI.
 
 ## #2 Split app.js into tested ES modules
-**Labels:** test, m1-lash-spot · **Depends on:** #1
+**Labels:** test, m1-first-meeting · **Depends on:** #1
 
 No behaviour change. Move logic into `src/` per plan §3 and load with `<script type="module" src="src/main.js">`.
 
@@ -52,7 +52,7 @@ No behaviour change. Move logic into `src/` per plan §3 and load with `<script 
 - [ ] Smoke E2E from #1 still passes.
 
 ## #3 Stop objection cards firing on Luke's own speech
-**Labels:** bug, m1-lash-spot · **Depends on:** #2
+**Labels:** bug, m1-first-meeting · **Depends on:** #2
 
 "I'll send it through tonight" pops "Send it in writing". With no speaker labels, use grammar: a trigger match is ignored when it is **directly** preceded by a first-person promise (I'll / I will / we'll / we will / I'm going to / I can), allowing only filler adverbs between (just, also, then, definitely, quickly). "I'll **have to** think about it" keeps firing, because "have to" isn't filler.
 
@@ -63,7 +63,7 @@ No behaviour change. Move logic into `src/` per plan §3 and load with `<script 
 - [ ] All existing trigger tests still pass.
 
 ## #4 Snapshot the plan in the live-meeting backup
-**Labels:** bug, m1-lash-spot · **Depends on:** #2
+**Labels:** bug, m1-first-meeting · **Depends on:** #2
 
 Backup stores only `title`; resume renders against the current plan.
 
@@ -74,7 +74,7 @@ Backup stores only `title`; resume renders against the current plan.
 - [ ] E2E: start meeting, type 2 lines, tick item 1 → change plan in editor → reload → Resume shows original checklist with item 1 ticked; End notes use original title.
 
 ## #5 Work offline: service worker + offline mic state
-**Labels:** offline, m1-lash-spot · **Depends on:** #2
+**Labels:** offline, m1-first-meeting · **Depends on:** #2
 
 **Acceptance criteria**
 - [ ] `sw.js` precaches `./`, `index.html`, `styles.css`, `src/*.js`, manifest, icons into `mc-v<version>`; cache-first; old caches deleted on `activate`; scope `./` (works under `/meeting-copilot/`).
@@ -87,8 +87,8 @@ Backup stores only `title`; resume renders against the current plan.
 - [ ] E2E: deploying a changed SW (bump version in test) shows banner on Home only.
 - [ ] Manual on S26: airplane mode → open from Home screen icon → loads.
 
-## #6 Dry-run screen and checklist for The Lash Spot
-**Labels:** m1-lash-spot · **Depends on:** #5
+## #6 Dry-run screen and checklist for the first client meeting
+**Labels:** m1-first-meeting · **Depends on:** #5
 
 Implements plan §7. Target: usable by **Wed 16 Dec** for the rehearsal.
 

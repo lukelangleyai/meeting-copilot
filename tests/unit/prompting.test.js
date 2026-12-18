@@ -57,14 +57,14 @@ test('cards with bullet points stay up longer', () => {
 /* ---------- checklist ---------- */
 test('asking the question marks the item heard; the reply after it ticks it', () => {
   const M = meeting();
-  let r = hear(PLAN, M, 'Is it 31 or 31a Crombie?', T0 + 1000);
+  let r = hear(PLAN, M, 'Is it 12 or 12A Example St?', T0 + 1000);
   assert.deepEqual(r.ticked, []);
   assert.equal(M.heard.address, 1);
   assert.equal(M.done.address, undefined);
-  r = hear(PLAN, M, "It's 31a, the website is wrong", T0 + 5000);
+  r = hear(PLAN, M, "It's 12a, the website is wrong", T0 + 5000);
   assert.deepEqual(r.ticked.map(x => x.item.id), ['address']);
-  assert.deepEqual(r.replies.map(x => [x.item.id, x.reply.text]), [['address', "It's 31a, the website is wrong"]]);
-  assert.equal(M.answers[0], "It's 31a, the website is wrong");
+  assert.deepEqual(r.replies.map(x => [x.item.id, x.reply.text]), [['address', "It's 12a, the website is wrong"]]);
+  assert.equal(M.answers[0], "It's 12a, the website is wrong");
   assert.equal(M.done.address, 'auto');
   assert.equal(M.heard.address, undefined);
   assert.equal(MC.curItem(M, PLAN).id, 'saturday');
@@ -84,7 +84,7 @@ test('an item Luke tapped is his: auto-ticking leaves it alone', () => {
   const M = meeting();
   M.manual.address = true;
   hear(PLAN, M, 'what is the address', T0);
-  hear(PLAN, M, '31a', T0 + 1000);
+  hear(PLAN, M, '12a', T0 + 1000);
   assert.equal(M.done.address, undefined);
   assert.equal(M.heard.address, undefined);
 });
@@ -108,16 +108,16 @@ test('each "still to confirm" question belongs to the checklist item it talks ab
 test('the reply fills the empty box, marked heard', () => {
   const M = meeting();
   const item = PLAN.checklist[0];
-  assert.deepEqual(MC.prefillAnswers(M, PLAN, item, { text: "It's 31a" }), [0]);
-  assert.equal(M.answers[0], "It's 31a");
+  assert.deepEqual(MC.prefillAnswers(M, PLAN, item, { text: "It's 12a" }), [0]);
+  assert.equal(M.answers[0], "It's 12a");
   assert.equal(M.prefill[0], true);
 });
 
 test('never overwrites a typed answer, or a box Luke is typing in', () => {
   const M = meeting();
-  M.answers[0] = '31a (typed)';
+  M.answers[0] = '12a (typed)';
   assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[0], { text: 'something else' }), []);
-  assert.equal(M.answers[0], '31a (typed)');
+  assert.equal(M.answers[0], '12a (typed)');
   assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], { text: 'yes' }, i => i === 1), []);
   assert.equal(M.answers[1], undefined);
   assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], null), [], 'no reply heard');
@@ -155,7 +155,7 @@ test('elapsed counts to now while running, and stops at the end', () => {
 test('hasContent: nothing worth backing up until something is said, ticked or typed', () => {
   const M = meeting();
   assert.equal(MC.hasContent(M), false);
-  for (const fill of [m => m.chunks.push({ t: 0, text: 'hi' }), m => { m.done.x = 'manual'; }, m => { m.interim = 'hal'; }, m => { m.answers[0] = '31a'; }]) {
+  for (const fill of [m => m.chunks.push({ t: 0, text: 'hi' }), m => { m.done.x = 'manual'; }, m => { m.interim = 'hal'; }, m => { m.answers[0] = '12a'; }]) {
     const m = meeting(); fill(m); assert.equal(MC.hasContent(m), true);
   }
   const m = meeting(); m.answers[0] = ''; assert.equal(MC.hasContent(m), false, 'an emptied box is not content');

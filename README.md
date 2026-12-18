@@ -25,7 +25,7 @@ The app is `index.html` (the page), `styles.css` (the look) and the code in `src
 
 | File | What's in it |
 |---|---|
-| `src/plan.js` | The sample (Lash Spot) and blank plans, and the checks a pasted plan goes through |
+| `src/plan.js` | The sample (made-up Demo Café) and blank plans, and the checks a pasted plan goes through |
 | `src/match.js` | Trigger phrase matching, and which answer card fits what was said |
 | `src/meeting.js` | The meeting as it runs: cooldowns, checklist auto-ticks, answer boxes, the backup |
 | `src/notes.js` | Notes, follow-up draft and transcript, and the notes shown as cards |
@@ -51,7 +51,7 @@ Once it's open on the phone: Chrome menu → **Add to Home screen**, so it opens
 
 ## Using it
 
-1. **Home** shows the loaded plan (the Lash Spot walkthrough comes pre-loaded).
+1. **Home** shows the loaded plan (a made-up Demo Café plan comes pre-loaded).
 2. **Start meeting** asks you to say the disclosure line out loud: *"I take AI notes — alright?"* Tap start once they're fine with it.
 3. **During the meeting**, the screen shows:
    - **Top (the anchor):** what this meeting is for, **Now:** the current item, and progress bars. One glance tells you where you are.
@@ -77,7 +77,7 @@ Home → **Edit plan**. It's plain JSON text. Edit it on the phone, or write it 
 | `disclosure` | The line you say before starting. |
 | `followUp` | Message template. `{decisions}` and `{actions}` are filled in from the meeting. |
 
-The Lash Spot facts are exactly the ones from your brief. The objection answers and `say` lines are **my starter wording**. Rewrite them in your own voice before Friday.
+The sample plan is a made-up business. Write your own with **Blank**, or paste one in.
 
 ## What it costs to run
 
@@ -164,3 +164,10 @@ Where things go:
 - A card popped (or didn't) in a real meeting, or the wrong line landed in an answer box: add it to `tests/fixtures/trigger-phrases.json` (`objections`: the line, the card that should pop or `null`, and why; `answers`: the lines heard in order and what each box should end up holding). `tests/unit/triggers.test.js` runs every line through the same path a heard line takes.
 - Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line (a test checks they all match), so a phone never mixes old and new files.
 
+
+## Privacy, helping out and licence
+
+- **Privacy:** no audio is saved, and plans and notes stay on your phone. Details in [PRIVACY.md](PRIVACY.md).
+- **Testers welcome:** report bugs with the *Bug report* form under Issues. Never paste real client names, transcripts or notes, because issues are public. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Security problems:** use *Report a vulnerability* on the Security tab, not a public issue.
+- **Licence:** [MIT](LICENSE).

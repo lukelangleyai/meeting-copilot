@@ -11,14 +11,14 @@ const gh = (args, input) => dry && args.includes('-X') ? '{}' :
   execFileSync('gh', ['api', ...args], { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
 
 const LABELS = {
-  'm1-lash-spot': ['d4622a', 'Must ship before The Lash Spot, Fri 18 Dec'],
+  'm1-first-meeting': ['d4622a', 'Must ship before the first client meeting, Fri 18 Dec'],
   'm2-library': ['5b8def', 'Plan library milestone'],
   'm3-polish': ['8a8a8a', 'Polish and v1.1 release'],
   tooling: ['c5def5', 'Dev tooling, CI'], bug: ['d73a4a', 'Something is wrong'],
   offline: ['0e8a16', 'Offline support'], test: ['fbca04', 'Tests'],
 };
 const MILESTONES = {
-  M1: ['M1 Ready for The Lash Spot', '2026-12-17T06:00:00Z'],
+  M1: ['M1 Ready for the first client meeting', '2026-12-17T06:00:00Z'],
   M2: ['M2 Plan library', '2026-12-24T06:00:00Z'],
   M3: ['M3 Polish & v1.1', '2026-12-24T06:00:00Z'],
 };

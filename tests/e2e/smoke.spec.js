@@ -4,7 +4,7 @@ import { test, expect, startMeeting, endMeeting } from './helpers.js';
 test('type-box meeting: home → consent → live → card → notes', { annotation: { type: 'no-speech' } }, async ({ page }) => {
   await page.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; });
   await page.goto('./');
-  await expect(page.locator('.hero-title')).toHaveText('The Lash Spot');
+  await expect(page.locator('.hero-title')).toHaveText('Demo Café');
   await startMeeting(page);
   await page.locator('#typeIn').fill('how much is it');
   await page.locator('#typeGo').click();

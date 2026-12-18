@@ -1,41 +1,41 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=12';
+import { arr } from './util.js?v=13';
 
-/* ===================== Sample plan: The Lash Spot =====================
-   Prospect facts come only from Luke's brief (12 Dec 2026).
-   Objection answers are starter wording — Luke, rewrite them in your own words. */
+/* ===================== Sample plan: Demo Café (made up) =====================
+   A made-up business so you can try the app. Nothing here is a real person or place.
+   Edit plan → Blank to write your own, or paste a plan you've written elsewhere. */
 export const SAMPLE = {
-  "title": "The Lash Spot — walkthrough",
-  "when": "Fri 18 Dec 2026, 2:30pm",
-  "where": "31a Crombie Ave, Bundall QLD 4217",
-  "who": "Owner (known personally)",
-  "purpose": "Free pilot, not a pitch — walk through the fixes",
+  "title": "Demo Café — walkthrough",
+  "when": "Any weekday, 2:30pm",
+  "where": "12 Example St, Sampletown",
+  "who": "Owner",
+  "purpose": "Free check-up, not a pitch — walk through the fixes",
   "facts": [
-    "Google: 4.8★, 27 reviews",
-    "Hours (Google): Tue–Fri 9am–7pm, Sat 7:30–11:30am",
-    "Phone: 0424 252 743",
-    "Instagram: @thelashspot__ (two underscores), 3,386 followers"
+    "Google: 4.6★, 41 reviews (made up)",
+    "Hours (Google): Mon–Fri 7am–3pm, Sat 7am–12pm",
+    "Phone: 0400 000 000 (made up)",
+    "Instagram: @democafe__ (two underscores)"
   ],
   "mismatches": [
-    "Address: 31a on Google vs 31 on the website",
-    "Saturday: open 7:30–11:30 on Google, closed on the website",
-    "Website links @Thelashspot_ (one underscore) — wrong handle"
+    "Address: 12A on Google vs 12 on the website",
+    "Saturday: open 7–12 on Google, closed on the website",
+    "Website links @democafe_ (one underscore) — wrong handle"
   ],
   "watchouts": [
-    "Don't suggest putting prices on the website — hidden prices are her funnel. Her call."
+    "Don't push them to put prices on the website — that's the owner's choice."
   ],
   "toConfirm": [
-    "The right address (31 or 31a)",
+    "The right address (12 or 12A)",
     "Saturday hours",
     "Screenshot of Google numbers (before/after baseline)"
   ],
   "checklist": [
-    { "id": "address", "label": "Confirm address (31 or 31a?)",
-      "keywords": ["31a", "31 a", "thirty one", "crombie", "address"],
-      "say": "Is it 31 or 31a Crombie? Google and your website differ." },
+    { "id": "address", "label": "Confirm address (12 or 12A?)",
+      "keywords": ["12a", "12 a", "twelve a", "example street", "address"],
+      "say": "Is it 12 or 12A Example St? Google and your website differ." },
     { "id": "saturday", "label": "Confirm Saturday hours",
-      "keywords": ["saturday", "7:30", "730", "seven thirty", "half seven", "11:30", "eleven thirty"],
-      "say": "Open Saturdays 7:30–11:30? Google says yes, the site says closed." },
+      "keywords": ["saturday", "7 till 12", "seven till twelve", "midday", "noon"],
+      "say": "Open Saturdays 7–12? Google says yes, the site says closed." },
     { "id": "fixes", "label": "Show the two fixes (address + IG handle)",
       "keywords": ["instagram", "handle", "underscore", "two fixes"],
       "say": "Two fixes: one address everywhere, and the IG link — two underscores, not one." },
@@ -50,20 +50,19 @@ export const SAMPLE = {
     { "title": "How much?",
       "triggers": ["how much is it", "how much for it", "how much do i pay", "how much do you charge", "how much will it", "what does it cost",
                    "cost me", "pay you", "what is the price", "what is the catch", "is there a fee", "what do i owe", "any cost"],
-      "answer": "Nothing — it's a free pilot. I just want a before-and-after I can show other businesses." },
+      "answer": "Nothing — the check-up is free. I just want a before-and-after I can show other businesses." },
     { "title": "What do I get?",
       "triggers": ["what do i get", "what is included", "what is in it", "what does it involve", "what would you do", "what are you going to do",
                    "how does it work", "what is the process", "walk me through it"],
-      "answer": "The free pilot covers:",
-      "points": ["One address everywhere: Google, website, socials", "Saturday hours matching on Google and the site", "Instagram link fixed to @thelashspot__", "Before/after Google numbers so you see the change"] },
+      "answer": "The free check-up covers:",
+      "points": ["One address everywhere: Google, website, socials", "Saturday hours matching on Google and the site", "Instagram link fixed", "Before/after Google numbers so you see the change"] },
     { "title": "What are the tiers?",
       "triggers": ["what are the tiers", "what tiers", "what packages", "what are my options", "after the pilot", "after the free", "once the pilot",
                    "monthly cost", "what is the monthly cost", "ongoing cost", "per month", "how much per month", "how much after", "what packages do you have", "difference between them", "which one should i get", "what does it cost after"],
-      "answer": "Pilot's free. After the proof, if you want ongoing help — no lock-in:",
-      "points": ["Starter $299/mo — Google profile kept up to date, review flow, up to 10 review replies drafted a month, 30-min monthly check-in",
-                 "Pro $599/mo — Starter plus AI phone answering, missed-call text-back, booking follow-ups. Coming soon",
-                 "Growth $1,199/mo — Pro plus 4 short video clips a month, weekly check-in. Coming soon",
-                 "Only Starter is available now. Cancel with 7 days' notice"] },
+      "answer": "The check-up's free. After that, if you want ongoing help (example prices — put your own here):",
+      "points": ["Basic $[price]/mo — Google profile kept up to date, review replies drafted",
+                 "Plus $[price]/mo — Basic plus missed-call text-back",
+                 "No lock-in. Cancel any time"] },
     { "title": "Send it in writing",
       "triggers": ["in writing", "email me", "email it", "send it through", "send me something", "send me the details", "text me"],
       "answer": "Happy to — I'll send a short summary tonight. Can we lock in the address and Saturday hours now so it's right?" },
@@ -76,13 +75,13 @@ export const SAMPLE = {
       "answer": "Course. What would you want to see before you're comfortable?" },
     { "title": "Are you recording?",
       "triggers": ["are you recording", "is it recording", "record this", "is it listening", "phone listening", "phone recording", "what is that app", "is that ai", "taking notes"],
-      "answer": "No audio's saved — Google's speech service turns it into text and I keep the notes. Happy to switch it off." },
+      "answer": "No audio's saved — the phone's speech service turns it into text and I keep the notes. Happy to switch it off." },
     { "title": "Watch-out: prices", "watch": true,
       "triggers": ["prices on the website", "put prices", "show prices", "prices online", "price list", "list my prices", "add prices", "pricing page"],
-      "answer": "Leave it — hidden prices are her funnel strategy. Her call. Move on." }
+      "answer": "Leave it — their call. Move on." }
   ],
   "disclosure": "I take AI notes — alright?",
-  "followUp": "Hi [her name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\nLuke"
+  "followUp": "Hi [their name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\n[Your name]"
 };
 
 export const BLANK = {
@@ -107,7 +106,7 @@ export const BLANK = {
     { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
   ],
   "disclosure": "I take AI notes — alright?",
-  "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\nLuke"
+  "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]"
 };
 
 /* ===================== plan checks ===================== */

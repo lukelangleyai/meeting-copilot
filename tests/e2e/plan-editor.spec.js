@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('opens with the current plan as JSON', async ({ page }) => {
   const plan = JSON.parse(await page.locator('#planText').inputValue());
-  expect(plan.title).toBe('The Lash Spot — walkthrough');
+  expect(plan.title).toBe('Demo Café — walkthrough');
   expect(plan.checklist).toHaveLength(5);
 });
 
@@ -30,7 +30,7 @@ test('the blank template loads, and cancel keeps the old plan', async ({ page })
   await page.locator('#btnBlank').click();
   expect(JSON.parse(await page.locator('#planText').inputValue()).title).toBe('[Business] — [meeting type]');
   await page.locator('#btnCancelPlan').click();
-  await expect(page.locator('.hero-title')).toHaveText('The Lash Spot');
+  await expect(page.locator('.hero-title')).toHaveText('Demo Café');
 });
 
 test('a new plan saves, survives reload, and drives the meeting', async ({ page }) => {

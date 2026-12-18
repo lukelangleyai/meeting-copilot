@@ -2,7 +2,7 @@
 
 _Written 13 Dec 2026 (AEST). Owner: Luke. Status: draft for review._
 
-The app already works (v1, live on GitHub Pages). This plan takes it from "works on a laptop with typed input" to a **tested, offline-capable MVP with a plan library**, with the must-haves done before **The Lash Spot walkthrough, Fri 18 Dec 2026, 2:30pm, Bundall**.
+The app already works (v1, live on GitHub Pages). This plan takes it from "works on a laptop with typed input" to a **tested, offline-capable MVP with a plan library**, with the must-haves done before **the first client meeting, Fri 18 Dec 2026**.
 
 ---
 
@@ -23,7 +23,7 @@ Each guess is marked so it's easy to overrule. Changing one changes the backlog 
 
 - `index.html` + `styles.css` + `app.js` (~630 lines, one file, no build). Strict CSP (`connect-src 'none'`, `worker-src 'none'`), frame guard, `cleanPlan()` sanitiser.
 - Storage: `localStorage` keys `smc.plan.v1` (one plan), `smc.notes.v1` (array), `smc.live.v1` (in-progress meeting backup).
-- Lash Spot plan is hard-coded as `SAMPLE`.
+- A real client plan was hard-coded as `SAMPLE` (since replaced by a made-up demo).
 - **No** tests, lint, CI, `package.json`, service worker, plan library, or GitHub issues.
 - Known bug: loose trigger matching fires "Send it in writing" on Luke's own "I'll send it through" (no speaker labels).
 - Known gap: the live-meeting backup stores only the plan **title**, then re-renders against whatever plan is current. If the plan changes between crash and resume, checklist ids won't match.
@@ -109,7 +109,7 @@ Limits: plan JSON ≤ 200 KB (existing), library ≤ 50 plans, notes ≤ 200. On
 | New deploy during a meeting | No reload, no banner on Live; update applies next launch. |
 | Other github.io project on same origin | Documented risk (shared localStorage). Unchanged. |
 
-## 7. Dry-run checklist for The Lash Spot (Fri 18 Dec)
+## 7. Dry-run checklist for the first client meeting (Fri 18 Dec)
 
 In-app (`preflight.js`) and as `docs/dry-run.md`.
 
@@ -120,7 +120,7 @@ In-app (`preflight.js`) and as `docs/dry-run.md`.
 - Screen wake lock works
 - Offline cache ready (SW active, shell cached)
 - Storage writable (test write/delete)
-- Active plan is "The Lash Spot — walkthrough", dated Fri 18 Dec
+- Active plan is "the first client meeting — walkthrough", dated Fri 18 Dec
 
 **Manual ticks (Luke taps):**
 - Do Not Disturb on, media volume down, brightness down, phone charged > 60%
@@ -137,7 +137,7 @@ In-app (`preflight.js`) and as `docs/dry-run.md`.
 
 | Milestone | Issues | Target |
 |---|---|---|
-| M1 Ready for The Lash Spot | #1–#6 | Wed 16 Dec (dry run), hard stop Thu 17 Dec |
+| M1 Ready for the first client meeting | #1–#6 | Wed 16 Dec (dry run), hard stop Thu 17 Dec |
 | M2 Plan library | #7–#9 | After the meeting (week of 21 Dec) |
 | M3 Polish & release v1.1 | #10–#11 | Before Christmas |
 
