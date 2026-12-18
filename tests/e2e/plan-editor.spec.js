@@ -1,5 +1,8 @@
-// Editing the meeting plan: bad pastes are refused, good ones are cleaned and used.
+// Editing the meeting plan: a plain form anyone can fill in. No code to type.
 import { test, expect, startMeeting, say, listening } from './helpers.js';
+
+const topics = page => page.locator('[data-kind="topic"]');
+const answers = page => page.locator('[data-kind="answer"]');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
@@ -7,57 +10,91 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#editor')).toHaveClass(/\bon\b/);
 });
 
-test('opens with the current plan as JSON', async ({ page }) => {
-  const plan = JSON.parse(await page.locator('#planText').inputValue());
-  expect(plan.title).toBe('Demo Café — walkthrough');
-  expect(plan.checklist).toHaveLength(5);
+test('opens with the current plan in plain boxes, no code showing', async ({ page }) => {
+  await expect(page.getByLabel("Who it's with")).toHaveValue('Demo Café — walkthrough');
+  await expect(topics(page)).toHaveCount(5);
+  await expect(topics(page).first().getByLabel('Topic')).toHaveValue('Confirm address (12 or 12A?)');
+  await expect(topics(page).first().locator('.pf-num')).toHaveText('Topic 1');
+  await expect(answers(page)).toHaveCount(8);
+  await expect(page.locator('#planText')).toBeHidden();
+  await expect(page.locator('#editor')).not.toContainText('"title"');
 });
 
-test('broken JSON is refused with a message', async ({ page }) => {
-  await page.locator('#planText').fill('{ "title": ');
+test('a new plan from scratch: fill in, add a topic, save, and it drives the meeting', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new plan' }).click();
+  await expect(topics(page)).toHaveCount(1);
+  await expect(answers(page).first().getByLabel('When they say…')).toHaveValue('How much is it?');
+  await page.getByLabel("Who it's with").fill('Harbour Cafe — first visit');
+  await page.getByLabel("What it's for").fill('Show the audit');
+  await topics(page).first().getByLabel('Topic').fill('Check the menu link');
+  await topics(page).first().getByLabel('What to say or ask').fill('Is the menu link on Google right?');
+  await topics(page).first().getByLabel('Words that tick it off (optional)').fill('menu, menu link');
+  await page.getByRole('button', { name: '+ Add a topic' }).click();
+  await topics(page).nth(1).getByLabel('Topic').fill('Agree next step');
+  await answers(page).first().getByLabel('Your answer').fill('It pays for itself.');
+  await answers(page).first().getByLabel('Other ways they might say it (optional)').fill('how much, too expensive');
   await page.locator('#btnSavePlan').click();
-  await expect(page.locator('#planErr')).toContainText("Can't save");
+
+  await expect(page.locator('#home')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.hero-title')).toHaveText('Harbour Cafe');
+  await page.reload();
+  await expect(page.locator('#planStats')).toContainText('2to cover');
+  await expect(page.locator('#planStats')).toContainText('1answer ready');   // the 3 starter questions with no answer are left out
+
+  await startMeeting(page); await listening(page);
+  await say(page, "honestly that's a bit too expensive for us");
+  await expect(page.locator('#objTitle')).toHaveText('How much is it?');
+  await say(page, 'yes the menu link is wrong');
+  await say(page, 'okay good to know');   // a topic ticks one line after its words are heard
+  await expect(page.locator('#checklist li').first()).toHaveClass(/done/);
+});
+
+test('missing name or topics gets a plain message, not a save', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new plan' }).click();
+  await page.locator('#btnSavePlan').click();
+  await expect(page.locator('#planErr')).toHaveText('Fill in who the meeting is with.');
+  await page.getByLabel("Who it's with").fill('Somewhere — chat');
+  await page.locator('#btnSavePlan').click();
+  await expect(page.locator('#planErr')).toHaveText('Add at least one topic to cover.');
   await expect(page.locator('#editor')).toHaveClass(/\bon\b/);
 });
 
-test('a plan without a checklist is refused', async ({ page }) => {
-  await page.locator('#planText').fill(JSON.stringify({ title: 'X', checklist: [] }));
+test('remove, move up, and the reminder tick box', async ({ page }) => {
+  await topics(page).nth(1).getByRole('button', { name: 'Move up' }).click();
+  await expect(topics(page).first().getByLabel('Topic')).toHaveValue('Confirm Saturday hours');
+  await topics(page).nth(4).getByRole('button', { name: 'Remove' }).click();
+  await expect(topics(page)).toHaveCount(4);
+  const card = answers(page).first();
+  await card.getByLabel('Just a reminder for me — not something to say out loud').check();
   await page.locator('#btnSavePlan').click();
-  await expect(page.locator('#planErr')).toContainText('at least one "checklist" item');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('smc.plan.v1')));
+  expect(saved.checklist.map(c => c.id)).toEqual(['saturday', 'address', 'fixes', 'numbers']);
+  expect(saved.objections[0].watch).toBe(true);
+  expect(saved.objections[1].watch).toBe(false);
 });
 
-test('the blank template loads, and cancel keeps the old plan', async ({ page }) => {
-  await page.locator('#btnBlank').click();
-  expect(JSON.parse(await page.locator('#planText').inputValue()).title).toBe('[Business] — [meeting type]');
+test('cancel keeps the old plan', async ({ page }) => {
+  await page.getByLabel("Who it's with").fill('Changed — nope');
   await page.locator('#btnCancelPlan').click();
   await expect(page.locator('.hero-title')).toHaveText('Demo Café');
 });
 
-test('a new plan saves, survives reload, and drives the meeting', async ({ page }) => {
-  const plan = {
-    title: 'Harbour Cafe — audit',
-    purpose: 'Show the audit',
-    checklist: [{ id: 'menu', label: 'Check the menu link', keywords: ['menu'], say: 'Is the menu link on Google right?' }],
-    objections: [{ title: 'Too dear', triggers: ['too expensive'], answer: 'It pays for itself.' }],
-    junk: '<script>alert(1)</script>'
-  };
-  await page.locator('#planText').fill(JSON.stringify(plan));
-  await page.locator('#btnSavePlan').click();
-  await expect(page.locator('#home')).toHaveClass(/\bon\b/);
-  await expect(page.locator('.hero-title')).toHaveText('Harbour Cafe');
-  await page.reload();
-  await expect(page.locator('.hero-title')).toHaveText('Harbour Cafe');
-  await expect(page.locator('#planStats')).toContainText('1to cover');
-
-  await startMeeting(page); await listening(page);
-  await expect(page.locator('#confirmCard')).toBeHidden();   // no toConfirm in this plan
-  await say(page, "honestly that's a bit too expensive for us");
-  await expect(page.locator('#objTitle')).toHaveText('Too dear');
+test('an assistant\'s plan pasted as text fills the form; broken text gets a message', async ({ page }) => {
+  await page.locator('summary', { hasText: 'For assistants' }).click();
+  await page.locator('#planText').fill('{ "title": ');
+  await page.locator('#btnUseText').click();
+  await expect(page.locator('#planTextErr')).toContainText("isn't a plan the app can read");
+  await page.locator('#planText').fill(JSON.stringify({ title: 'Pasted — plan', checklist: [{ label: 'One thing' }], junk: 1 }));
+  await page.locator('#btnUseText').click();
+  await expect(page.getByLabel("Who it's with")).toHaveValue('Pasted — plan');
+  await expect(topics(page)).toHaveCount(1);
 });
 
 test('HTML in a plan is shown as text, never run', async ({ page }) => {
-  await page.locator('#planText').fill(JSON.stringify({ title: '<img src=x onerror="window.__pwned=1"> — test', checklist: [{ label: '<b>bold</b>' }] }));
+  await page.getByLabel("Who it's with").fill('<img src=x onerror="window.__pwned=1"> — test');
+  await topics(page).first().getByLabel('Topic').fill('<b>bold</b>');
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('.hero-title')).toHaveText('<img src=x onerror="window.__pwned=1">');
+  await page.getByRole('button', { name: 'Edit meeting plan' }).click();
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
 });
