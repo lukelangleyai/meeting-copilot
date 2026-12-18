@@ -82,26 +82,27 @@ $('#btnSavePlan').onclick = () => {
 
 /* ===================== meeting state ===================== */
 let M = null;            // current meeting (in memory only)
+let mplan = plan;        // the plan that meeting runs on: a copy, so editing the saved plan mid-meeting changes nothing
 let timerId = null, objTimer = null, wakeLock = null;
 
 const elapsed = () => elapsedOf(M);
 
 /* ===== unfinished meeting: kept on the phone so a closed tab or a phone call doesn't lose it (text only, never audio) ===== */
-const saveDraft = ended => { storage.saveDraft(M, plan.title, ended); };   // quiet: a failed backup mustn't interrupt the meeting
+const saveDraft = ended => { storage.saveDraft(M, mplan, ended); };   // quiet: a failed backup mustn't interrupt the meeting
 const clearDraft = () => storage.clearDraft();
 const loadDraft = () => storage.loadDraft();
 
 /* ===================== live render ===================== */
-const curItem = () => curItemOf(M, plan);
+const curItem = () => curItemOf(M, mplan);
 function renderLive() {
   const cur = curItem();
-  const n = plan.checklist.length, d = plan.checklist.filter(c => M.done[c.id]).length;
-  $('#lvPurpose').textContent = plan.purpose || plan.title;
+  const n = mplan.checklist.length, d = mplan.checklist.filter(c => M.done[c.id]).length;
+  $('#lvPurpose').textContent = mplan.purpose || mplan.title;
   $('#lvNow').textContent = cur ? cur.label : 'All covered — wrap up';
-  $('#lvDots').innerHTML = plan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
-  $('#lvStep').textContent = cur ? `${plan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
+  $('#lvDots').innerHTML = mplan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
+  $('#lvStep').textContent = cur ? `${mplan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
   $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
-  $('#checklist').innerHTML = plan.checklist.map(c =>
+  $('#checklist').innerHTML = mplan.checklist.map(c =>
     `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
   renderTail();
 }
@@ -117,7 +118,7 @@ $('#checklist').addEventListener('click', e => {      // tap to tick / untick by
   renderLive(); saveDraft();
 });
 function renderConfirm() {   // drawn once per meeting so typing isn't interrupted
-  const q = arr(plan.toConfirm);
+  const q = arr(mplan.toConfirm);
   $('#confirmCard').hidden = !q.length;
   $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
     return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
@@ -152,8 +153,8 @@ function renderFacts() {
     const { label, value, icon: ic } = factParts(f);
     return `<li class="tile fact">${icon(ic)}${label ? `<span class="fact-label">${esc(label)}</span>` : ''}<span class="fact-value">${esc(value)}</span></li>`;
   };
-  $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', plan.watchouts) + wide('i-diff', '', 'Mismatches', plan.mismatches) +
-    (arr(plan.facts).length ? `<ul class="fact-grid">${arr(plan.facts).map(fact).join('')}</ul>` : '');
+  $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', mplan.watchouts) + wide('i-diff', '', 'Mismatches', mplan.mismatches) +
+    (arr(mplan.facts).length ? `<ul class="fact-grid">${arr(mplan.facts).map(fact).join('')}</ul>` : '');
 }
 
 /* ===================== prompting ===================== */
@@ -186,23 +187,23 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
 })();
 
 // The decisions live in meeting.js; these apply them to the page.
-function checkObjections(text, final) { const o = decideCard(M, plan, text, final); if (o) showObjection(o); }
+function checkObjections(text, final) { const o = decideCard(M, mplan, text, final); if (o) showObjection(o); }
 function checkChecklist(text) {   // a resent phrase (more words): tick, and catch any reply now in view
-  const ticked = tickChecklist(M, plan, text);
-  for (const { item, reply } of captureAnswers(M, plan)) prefill(item, reply);
+  const ticked = tickChecklist(M, mplan, text);
+  for (const { item, reply } of captureAnswers(M, mplan)) prefill(item, reply);
   return ticked.length > 0;
 }
 // A reply caught for a checklist item: drop it into the matching "still to confirm" box, marked "heard".
 function prefill(item, reply) {
   const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
   const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
-  for (const i of prefillAnswers(M, plan, item, reply, busy)) {
+  for (const i of prefillAnswers(M, mplan, item, reply, busy)) {
     const el = box(i);
     if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
   }
 }
 function addChunk(text, src) {
-  const r = hearLine(M, plan, text, src || 'speech'); if (!r) return;
+  const r = hearLine(M, mplan, text, src || 'speech'); if (!r) return;
   for (const { item, reply } of r.replies) prefill(item, reply);
   if (r.card) showObjection(r.card);
   renderLive(); saveDraft();
@@ -232,13 +233,13 @@ async function startSpeech() {
         handled.add(i);
         const last = M.chunks[M.chunks.length - 1], how = mergeFinal(last, lastFinal, txt);
         if (how === 'skip') continue;   // exact repeat
-        if (how === 'replace') { last.text = txt; checkChecklist(txt); if (!scripted(plan, txt)) checkObjections(txt, true); }   // phrase resent with more words
+        if (how === 'replace') { last.text = txt; checkChecklist(txt); if (!scripted(mplan, txt)) checkObjections(txt, true); }   // phrase resent with more words
         else addChunk(txt, 'speech');
         lastFinal = txt;
       } else interim += txt + ' ';
     }
     M.interim = interim.trim();
-    if (M.interim && !scripted(plan, M.interim)) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
+    if (M.interim && !scripted(mplan, M.interim)) checkObjections(M.interim, false);   // objection cards fire on partial speech: faster
     renderTail();
   };
   rec.onerror = e => {
@@ -280,7 +281,7 @@ $('#btnStart').onclick = () => {
   $('#consentLine').textContent = '“' + (plan.disclosure || 'I take AI notes — alright?') + '”'; show('consent'); };
 $('#btnConsentNo').onclick = () => show('home');
 $('#btnConsentYes').onclick = () => {
-  clearDraft(); M = newMeeting(); M.consent = true;
+  clearDraft(); M = newMeeting(); M.consent = true; mplan = plan;
   goLive();
 };
 function goLive() {
@@ -291,7 +292,7 @@ function goLive() {
 }
 $('#btnResume').onclick = () => {
   const d = loadDraft(); if (!d) return renderHome();
-  M = d.m;
+  M = d.m; mplan = d.plan || plan;   // older backups have no copy of the plan: use the saved one
   if (d.ended) { const { notes, follow, transcript } = buildNotes(); openReview(d.title, notes, follow, transcript, null); }
   else goLive();
 };
@@ -310,11 +311,11 @@ $('#btnEnd').onclick = () => {
   stopSpeech(); clearInterval(timerId); try { wakeLock && wakeLock.release(); } catch (e) {}
   M.end = Date.now(); saveDraft(true);   // kept until the notes are saved or deleted
   const { notes, follow, transcript } = buildNotes();
-  openReview(plan.title, notes, follow, transcript, null);
+  openReview(mplan.title, notes, follow, transcript, null);
 };
 
 /* ===================== after-meeting notes (all on the phone, $0) ===================== */
-const buildNotes = () => notesFor(M, plan);
+const buildNotes = () => notesFor(M, mplan);
 
 /* Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it. */
 function renderNoteCards() {
@@ -328,7 +329,7 @@ $('#rvNotes').addEventListener('input', renderNoteCards);
 
 let reviewIndex = null, reviewWatch = [];
 function openReview(title, notes, follow, transcript, idx, watch) {
-  reviewIndex = idx; reviewWatch = watch || arr(plan.watchouts);
+  reviewIndex = idx; reviewWatch = watch || arr(mplan.watchouts);
   $('#rvTitle').textContent = title; $('#rvNotes').value = notes; $('#rvFollow').value = follow; $('#rvTranscript').value = transcript;
   renderNoteCards(); $('#rvMsg').textContent = ''; show('review');
 }
