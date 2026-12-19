@@ -58,6 +58,7 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
   return class NativeSpeechRecognition {
     constructor() {
       this.lang = 'en-AU'; this.continuous = true; this.interimResults = true;
+      this.hints = [];   // words to listen out for (names, house numbers): passed to Android's recogniser
       this.onstart = this.onresult = this.onerror = this.onend = null;
       this._on = false; this._finals = []; this._partial = '';
     }
@@ -68,7 +69,7 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
       // Say "started" straight away: the first run shows Android's mic permission prompt, which can take longer
       // than the app's 6-second "did it start?" check. A refusal still arrives as an error below.
       setTimeout(() => { if (current === this && this.onstart) this.onstart(); }, 0);
-      call('start', { lang: this.lang }).then(
+      call('start', this.hints && this.hints.length ? { lang: this.lang, hints: this.hints.slice(0, 40).map(String) } : { lang: this.lang }).then(
         () => { if (current === this) catchUp(); },
         e => { this._error(/not-allowed/.test(String(e && (e.code || e.message))) ? 'not-allowed' : 'audio-capture'); this._end(false); });
     }

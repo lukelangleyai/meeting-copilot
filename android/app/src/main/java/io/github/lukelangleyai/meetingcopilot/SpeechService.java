@@ -116,6 +116,10 @@ public class SpeechService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, SpeechHub.lang);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        // Names and numbers from the plan ("Example Ave", "31a"), so the recogniser leans towards them. One that
+        // doesn't support hints ignores them.
+        if (Build.VERSION.SDK_INT >= 33 && !SpeechHub.hints.isEmpty())
+            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new java.util.ArrayList<>(SpeechHub.hints));
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice);
         // give people time to pause mid-thought before the recogniser calls it a phrase
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
@@ -146,7 +150,7 @@ public class SpeechService extends Service {
         if (!SpeechHub.running || recognizer == null) return;
         sessionStartedAt = System.currentTimeMillis();
         Intent intent = recogniseIntent();
-        Log.i(TAG, "start " + (onDevice ? "on-device" : "cloud") + (segmented ? " segmented" : " single") + (feedEnd != null ? " piped" : ""));
+        Log.i(TAG, "start " + (onDevice ? "on-device" : "cloud") + (segmented ? " segmented" : " single") + (feedEnd != null ? " piped" : "") + " hints " + SpeechHub.hints.size());
         try { recognizer.startListening(intent); }
         catch (RuntimeException e) { retry(); }
         // our copy of the pipe end is closed once the session is under way (startListening sends it a moment later)
