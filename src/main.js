@@ -425,7 +425,8 @@ function offerPlan() {
     $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you') +
       `<p class="hero-count" id="rcCount">${n} to cover · ${o} ${o === 1 ? 'answer' : 'answers'} ready${q ? ` · ${q} to confirm` : ''}</p>`;
     $('#rcNote').textContent = 'Replaces the current plan, ' + splitTitle(plan.title).name + '.' +
-      (loadDraft() ? ' Your unfinished meeting keeps its own copy, so it won\'t change.' : '');
+      (loadDraft() ? ' Your unfinished meeting keeps its own copy, so it won\'t change.' : '') +
+      (!isApp && /Android/i.test(navigator.userAgent) ? ' Got the Android app? Go back to the message, press and hold the link, tap Share, then Meeting Copilot.' : '');
     $('#btnLoadPlan').onclick = () => {
       if (!store(storage.KEYS.plan, p)) return;
       plan = p; renderHome(); show('home'); toast('Plan loaded: ' + splitTitle(p.title).name, '#homeMsg');

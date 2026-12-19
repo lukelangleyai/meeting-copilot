@@ -24,8 +24,9 @@
             </intent-filter>
 
             <!-- Plan links: https://lukelangleyai.github.io/meeting-copilot/#plan=1.… (see docs/plan-links.md).
-                 Not auto-verified, so Android asks once (Settings → Open by default → Add link). -->
-            <intent-filter>
+                 autoVerify: once https://lukelangleyai.github.io/.well-known/assetlinks.json names this app's key,
+                 links open the app with no setup. Until then Android asks once (Settings → Open by default → Add link). -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

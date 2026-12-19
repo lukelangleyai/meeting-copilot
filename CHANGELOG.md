@@ -4,6 +4,7 @@ Each release's notes come from its section here (the release workflow reads `## 
 
 ## Unreleased
 
+- **Plan links can open the app straight away** once the site confirms the app (one file on GitHub Pages; until then, press and hold the link → Share → Meeting Copilot, which the web page now says too).
 - **Plans from any assistant, as a plain message.** Your assistant writes the plan as an ordinary message ("With: … / Cover: …"). In the message, tap Share, then Meeting Copilot, check it and tap Load plan. Pasting the message in works too. No code or special links needed. Layout: docs/plan-text.md.
 
 ## 0.3.2
