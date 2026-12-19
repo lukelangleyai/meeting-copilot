@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.6
 
 - **Fewer wrong cards.** Short phrases like "have a think" or "what would you do" now need their words in order, so "I think the reviews are good" or "what time do you finish" no longer pop a card.
 - **Cleaner notes.** Reading your own prompts out loud (like the wrap-up line) no longer shows up as a "decision" or "action", even when it's half-heard in a noisy room.
