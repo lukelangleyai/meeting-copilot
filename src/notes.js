@@ -1,6 +1,6 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=19';
-import { elapsed } from './meeting.js?v=19';
+import { arr, esc, mmss } from './util.js?v=20';
+import { elapsed, echoes } from './meeting.js?v=20';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -12,9 +12,11 @@ export function buildNotes(M, plan, now = Date.now()) {
   const dateStr = when.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
                   when.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const mins = Math.max(1, Math.round(elapsed(M, now) / 60));
-  const decisions = M.chunks.filter(c => DECIDE.test(c.text)).map(c => `- ${c.text} (${mmss(c.t)})`);
+  // Luke reading his own prompts ("Recap what you agreed…") isn't a decision or a promise: leave those lines out.
+  const own = c => echoes(plan, c.text);
+  const decisions = M.chunks.filter(c => DECIDE.test(c.text) && !own(c)).map(c => `- ${c.text} (${mmss(c.t)})`);
   // no speaker labels, so owners are a best guess for Luke to check
-  const actions = M.chunks.filter(c => ME.test(c.text) || YOU.test(c.text))
+  const actions = M.chunks.filter(c => (ME.test(c.text) || YOU.test(c.text)) && !own(c))
     .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Me?'}] ${c.text} (${mmss(c.t)})`);
   const covered = plan.checklist.map(c => `${M.done[c.id] ? '✓' : '✗'} ${c.label}${M.done[c.id] === 'auto' ? ' (heard)' : ''}`);
   const objs = M.objHits.map(o => `- ${o.title} (${mmss(o.t)})`);

@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=19';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=19';
+import { arr, esc, mmss, splitTitle } from './util.js?v=20';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=20';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards } from './meeting.js?v=19';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=19';
-import * as storage from './storage.js?v=19';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=19';
-import './native-speech.js?v=19';
-import { hasPlan, linkToPlan } from './planlink.js?v=19';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP } from './meeting.js?v=20';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=20';
+import * as storage from './storage.js?v=20';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=20';
+import './native-speech.js?v=20';
+import { hasPlan, linkToPlan } from './planlink.js?v=20';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -136,7 +136,7 @@ function renderLive() {
   $('#lvDots').innerHTML = mplan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
   $('#lvStep').textContent = cur ? `${mplan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
   $('#lvNext').hidden = !cur;
-  $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
+  $('#lvSay').textContent = cur ? cur.say : WRAP_UP;
   $('#checklist').innerHTML = mplan.checklist.map(c =>
     `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
   renderTail();

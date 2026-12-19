@@ -1,5 +1,5 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=19';
+import { arr } from './util.js?v=20';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -96,6 +96,28 @@ function partialOk(need, missed, toks, content, k, span) {
   if (need.filter(w => w !== missed[0] && w.length >= 4).length < 2) return false;
   return !content.slice(Math.max(0, k - span), k).some(i => near(toks[i].w, missed[0]));
 }
+// A short trigger that leans on its small words ("have a think", "what would you do") is said as a phrase: once the
+// small words are dropped, "think" alone would fire on "I think the reviews are good". So when a trigger has 1–2 real
+// words plus small ones, its words have to come in order, close together (at most 2 words between), and at least one
+// of its small words has to be there too. Speech may still drop the others. Longer triggers are loose as before.
+function phraseOk(toks, raw, need) {
+  if (need.length > 2 || raw.length === need.length) return true;
+  const same = (t, x) => t.f ? x.w === t.w : near(x.w, t.w);
+  for (let s = 0; s < toks.length; s++) {
+    for (let r = 0; r < raw.length; r++) {
+      if (!same(raw[r], toks[s]) || raw.slice(0, r).some(t => !t.f)) continue;   // start here; only small words skipped before
+      let i = s + 1, ok = true, small = raw[r].f;
+      for (const t of raw.slice(r + 1)) {
+        let found = -1;
+        for (let j = i; j < toks.length && j <= i + 2; j++) if (same(t, toks[j])) { found = j; break; }
+        if (found < 0) { if (t.f) continue; ok = false; break; }
+        small = small || t.f; i = found + 1;
+      }
+      if (ok && small) return true;
+    }
+  }
+  return false;
+}
 // How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
 // A trigger of 3+ words still fits with one word missed (noise swallowed it), but scores lower than a full match;
 // the missed word can't be "not", which would flip the meaning. 1–2 word triggers need every word.
@@ -104,6 +126,7 @@ function partialOk(need, missed, toks, content, k, span) {
 export function fit(text, trigger, guard = false) {
   const need = [...new Set(words(trigger))]; if (!need.length) return 0;
   const toks = text.map(t => typeof t === 'string' ? { w: t } : t);
+  if (!phraseOk(toks, tokens(trigger), need)) return 0;
   const content = toks.map((t, i) => t.f ? -1 : i).filter(i => i >= 0);
   const span = need.length * 2 + 2;
   const checkNeg = guard && !need.some(w => NEG.has(w)), checkOffer = guard && need.some(w => SERVICE.has(w));

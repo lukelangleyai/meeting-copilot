@@ -162,3 +162,17 @@ test('checklist keywords forgive a misheard word too', () => {
   assert.ok(MC.hits('can I grab a screnshot of your profile', ['screenshot']));
   assert.ok(MC.hits('your instagrem handle', ['instagram']));
 });
+
+/* ===================== short phrases that lean on small words ===================== */
+test('"have a think" is a phrase: "I think the reviews are good" pops nothing', () => {
+  assert.equal(topCard('I think the reviews are mostly good'), null);
+  assert.equal(topCard('the address on google is right I think'), null);
+  assert.equal(topCard("yeah I'll have a think about it"), 'Let me think about it');
+  assert.equal(topCard('let me have think'), 'Let me think about it', 'speech dropped "a"');
+});
+
+test('"what would you do" needs its words in order: "what time do you finish" pops nothing', () => {
+  assert.equal(topCard('what time do you finish today'), null);
+  assert.equal(topCard('what do you reckon about the website'), null);
+  assert.equal(topCard('so what would you do for us'), 'What do I get?');
+});
