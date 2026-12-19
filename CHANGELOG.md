@@ -2,6 +2,10 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **The mic stays on for the whole meeting (Android 13+).** Android's speech service stops after every pause or quiet spell, so the mic kept switching off and on (with a sound) and words could be lost while it restarted. The app now holds the mic itself and passes the sound to the speech service, which can restart behind the scenes without touching the mic. Words said during a restart are kept. Sound only passes through memory; nothing is recorded. Phones whose speech service won't take it carry on as before.
+
 ## 0.3.8
 
 - **"Update ready" shows up sooner.** The app now checks for a new version every time you open it (and when you come back to it, at most every 15 minutes). Before, it waited 6 hours after a check, so a release made soon after you installed didn't show.
