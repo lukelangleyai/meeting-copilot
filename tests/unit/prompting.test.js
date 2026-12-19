@@ -160,3 +160,19 @@ test('hasContent: nothing worth backing up until something is said, ticked or ty
   }
   const m = meeting(); m.answers[0] = ''; assert.equal(MC.hasContent(m), false, 'an emptied box is not content');
 });
+
+/* ---------- answer buttons (speech missed the question) ---------- */
+test('quickCards: answer cards with an answer, no watch-outs', () => {
+  const titles = MC.quickCards(PLAN).map(o => o.title);
+  assert.ok(titles.includes('How much?'));
+  assert.ok(!titles.some(t => /watch-?out/i.test(t)), 'watch-outs stay under Facts');
+});
+
+test('a tapped card is logged for the notes once, and rests like a heard one', () => {
+  const M = meeting(), o = MC.quickCards(PLAN)[0];
+  MC.tapCard(M, o, T0 + 30000);
+  assert.deepEqual(M.objHits, [{ title: o.title, t: 30 }]);
+  MC.tapCard(M, o, T0 + 40000);
+  assert.equal(M.objHits.length, 1, 'tapping twice in a row logs it once');
+  assert.equal(MC.checkObjections(M, PLAN, o.triggers[0] || o.title, true, T0 + 50000), null, 'speech catching up does not pop it again');
+});

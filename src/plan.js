@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=17';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=17';
+import { arr } from './util.js?v=18';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=18';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.

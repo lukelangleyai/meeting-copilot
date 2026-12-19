@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=17';
-import { txt } from './plan.js?v=17';
-import { hits, rankObjections, tokens, words, offered, SERVICE } from './match.js?v=17';
+import { arr } from './util.js?v=18';
+import { txt } from './plan.js?v=18';
+import { hits, rankObjections, tokens, words, offered, SERVICE } from './match.js?v=18';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {} };
@@ -50,6 +50,14 @@ export function checkObjections(M, plan, text, final, now = Date.now()) {
   }
   return null;
 }
+// Luke tapped an answer button (speech missed the question): show that card, and log it for the notes like a heard one.
+export function tapCard(M, o, now = Date.now()) {
+  M.shown[o.title] = now;
+  if (now - (M.logged[o.title] || 0) > CARD_COOLDOWN) { M.logged[o.title] = now; M.objHits.push({ title: o.title, t: elapsed(M, now) }); }
+  return o;
+}
+// Answer cards to offer as buttons: the ones with an answer to read, not watch-outs (notes to Luke, shown under Facts).
+export const quickCards = plan => arr(plan.objections).filter(o => !o.watch && o.answer);
 // How long a card stays up: longer when it has bullet points to read.
 export const cardTimeout = o => arr(o.points).length ? 60000 : 30000;
 

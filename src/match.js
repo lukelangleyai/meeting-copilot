@@ -1,5 +1,5 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=17';
+import { arr } from './util.js?v=18';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -24,7 +24,7 @@ export function stem(w) {
   if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
   if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3); else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
   if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
-  return SAME[w] || w;
+  return SAME[w] || (w.length >= 5 && SAME[Object.keys(SAME).find(k => near(k, w))]) || w;   // "packeges" still means tier
 }
 // Text → every word in order. Filler is kept but flagged ({ w, f: true }), so the self-talk guards below can still read "I will …".
 export function tokens(s) {
@@ -73,7 +73,32 @@ export function offered(toks, i) {
   return false;
 }
 
+// Misheard words still count: in a noisy room speech-to-text gets a letter or two wrong ("insurance" → "insurence",
+// "website" → "websites"). Two word stems are near enough when they're equal, or both are 5+ letters and one letter
+// apart (a letter added, dropped or changed). Short words and numbers have to be exact: "no"/"not", "10"/"100".
+export function near(a, b) {
+  if (a === b) return true;
+  if (a.length < 5 || b.length < 5 || /\d/.test(a + b) || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, miss = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++miss > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return miss + (a.length - i) + (b.length - j) <= 1;
+}
+// May this match go ahead with one word missed? Only when the trigger has 3+ words, none of them "not" (one misheard
+// word mustn't flip "not a good time" into "not a bad time"), the words that were heard include two real ones
+// (4+ letters: "in" and "it" alone prove nothing), and the missed word isn't sitting just before (that start was
+// already tried, and turned down, e.g. as negated).
+function partialOk(need, missed, toks, content, k, span) {
+  if (need.length < 3 || missed.length > 1 || need.some(w => NEG.has(w))) return false;
+  if (need.filter(w => w !== missed[0] && w.length >= 4).length < 2) return false;
+  return !content.slice(Math.max(0, k - span), k).some(i => near(toks[i].w, missed[0]));
+}
 // How well one trigger fits the text: 0 = no match, otherwise the number of its words found together (more = more specific).
+// A trigger of 3+ words still fits with one word missed (noise swallowed it), but scores lower than a full match;
+// the missed word can't be "not", which would flip the meaning. 1–2 word triggers need every word.
 // text is tokens(…) (or plain word stems from words(…)). guard = true for objection cards (not watch-outs, which should
 // fire whoever says them): a match that's negated, or is Luke offering to do it, doesn't count.
 export function fit(text, trigger, guard = false) {
@@ -82,13 +107,15 @@ export function fit(text, trigger, guard = false) {
   const content = toks.map((t, i) => t.f ? -1 : i).filter(i => i >= 0);
   const span = need.length * 2 + 2;
   const checkNeg = guard && !need.some(w => NEG.has(w)), checkOffer = guard && need.some(w => SERVICE.has(w));
+  const has = (win, w) => win.some(i => near(toks[i].w, w));
   for (let k = 0; k < content.length; k++) {
-    if (!need.includes(toks[content[k]].w)) continue;
+    if (!need.some(w => near(toks[content[k]].w, w))) continue;
     const win = content.slice(k, k + span);
-    if (!need.every(w => win.some(i => toks[i].w === w))) continue;
+    const missed = need.filter(w => !has(win, w));
+    if (missed.length && !partialOk(need, missed, toks, content, k, span)) continue;
     const doing = win.find(i => SERVICE.has(toks[i].w) && need.includes(toks[i].w));   // "let me email it" matches from "me"
     if ((checkNeg && negated(toks, content, k)) || (checkOffer && (offered(toks, content[k]) || offered(toks, doing)))) continue;
-    return need.length + Math.min(String(trigger).length, 60) / 1000;
+    return need.length - missed.length * 1.5 + Math.min(String(trigger).length, 60) / 1000;
   }
   return 0;
 }
