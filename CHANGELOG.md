@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.12
 
 Tested with real speech: three recorded two-person conversations (Australian voices, topics out of order, misheard names) played through the Android speech service. All topics tick, every answer box gets the right reply, and every FAQ card pops.
 
