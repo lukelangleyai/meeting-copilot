@@ -77,9 +77,12 @@ Home → **Edit meeting plan** opens a plain form: no code. Fill in who it's wit
 - **Notes to have handy:** things to confirm, facts, mismatches and watch-outs, one per line.
 - **Words:** the line you say before it starts listening, and the follow-up message (`{decisions}` and `{actions}` are filled in from the meeting).
 
-Anything left empty is skipped. **Start a new plan** gives an empty form with the usual questions ready for your answers; **Show the example** loads the made-up Demo Café plan. An assistant's plan as text (the format is in [docs/plan-format.md](docs/plan-format.md)) goes in *For assistants: paste a plan as text* at the bottom, which fills the form so you can check it before saving.
+Anything left empty is skipped. **Start a new plan** gives an empty form with the usual questions ready for your answers; **Show the example** loads the made-up Demo Café plan. A plan pasted from a message goes in *Paste a plan from a message* at the bottom, which fills the form so you can check it before saving.
 
-### Or send it as a link
+### Or have your assistant send it
+
+- **As a plain message (any assistant):** it writes the plan in the layout in [docs/plan-text.md](docs/plan-text.md) ("With: … / Cover: …"). In the message, tap **Share → Meeting Copilot**, check the plan, then tap **Load plan**. No code, no links.
+- **As a link:** an agent that can run a script turns a plan into one link (below).
 
 An agent can turn a plan into one link (`node scripts/plan-link.mjs plan.json`) and send it in any chat app. Tap it, check the plan, tap **Load plan**. The plan rides in the part of the link after `#`, which never reaches a server. Details: [docs/plan-links.md](docs/plan-links.md).
 

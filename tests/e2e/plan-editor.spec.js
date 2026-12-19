@@ -80,7 +80,7 @@ test('cancel keeps the old plan', async ({ page }) => {
 });
 
 test('an assistant\'s plan pasted as text fills the form; broken text gets a message', async ({ page }) => {
-  await page.locator('summary', { hasText: 'For assistants' }).click();
+  await page.locator('summary', { hasText: 'Paste a plan from a message' }).click();
   await page.locator('#planText').fill('{ "title": ');
   await page.locator('#btnUseText').click();
   await expect(page.locator('#planTextErr')).toContainText("isn't a plan the app can read");
@@ -88,6 +88,29 @@ test('an assistant\'s plan pasted as text fills the form; broken text gets a mes
   await page.locator('#btnUseText').click();
   await expect(page.getByLabel("Who it's with")).toHaveValue('Pasted — plan');
   await expect(topics(page)).toHaveCount(1);
+});
+
+test('a plan sent as an ordinary message (no code) pasted in fills the form', async ({ page }) => {
+  await page.locator('summary', { hasText: 'Paste a plan from a message' }).click();
+  await page.locator('#planText').fill(`Here's your plan:
+
+**With:** Harbour Cafe — first visit
+**When:** Tue 10am
+**Cover:**
+- Confirm the address | Is it 12 or 12A?
+- Agree next step
+**Answers:**
+Q: How much is it?
+A: It pays for itself.
+**Confirm:**
+- Saturday hours`);
+  await page.locator('#btnUseText').click();
+  await expect(page.locator('#planTextErr')).toHaveText('');
+  await expect(page.getByLabel("Who it's with")).toHaveValue('Harbour Cafe — first visit');
+  await expect(page.getByLabel('When', { exact: true })).toHaveValue('Tue 10am');
+  await expect(topics(page)).toHaveCount(2);
+  await expect(topics(page).first().getByLabel('What to say or ask')).toHaveValue('Is it 12 or 12A?');
+  await expect(answers(page).first().getByLabel('Your answer')).toHaveValue('It pays for itself.');
 });
 
 test('HTML in a plan is shown as text, never run', async ({ page }) => {
