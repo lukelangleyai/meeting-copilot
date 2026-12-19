@@ -2,6 +2,10 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **"Update ready" shows up sooner.** The app now checks for a new version every time you open it (and when you come back to it, at most every 15 minutes). Before, it waited 6 hours after a check, so a release made soon after you installed didn't show.
+
 ## 0.3.7
 
 - **Answer boxes fill themselves for plans sent as a message.** Plans from an assistant often have no "words that tick it off", so topics never ticked by voice and heard answers never reached the "Still to confirm" boxes. Topics now get those words from their own name ("Confirm address" → address), so the reply lands in the box.

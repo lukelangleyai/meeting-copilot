@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=21';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=21';
+import { arr, esc, mmss, splitTitle } from './util.js?v=22';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=22';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand } from './meeting.js?v=21';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=21';
-import * as storage from './storage.js?v=21';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=21';
-import './native-speech.js?v=21';
-import { hasPlan, linkToPlan } from './planlink.js?v=21';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand } from './meeting.js?v=22';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=22';
+import * as storage from './storage.js?v=22';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=22';
+import './native-speech.js?v=22';
+import { hasPlan, linkToPlan } from './planlink.js?v=22';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -484,13 +484,15 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 takeHash();
 
 /* ===================== app updates (Android app only) ===================== */
-// The app asks GitHub "is there a newer version?" when it opens (at most every 6 hours). Nothing about you or your
+// The app asks GitHub "is there a newer version?" every time it opens, and when you come back to it (at most every
+// 15 minutes: GitHub allows 60 checks an hour). It used to wait 6 hours, so a release made soon after an install
+// didn't show until much later. Nothing about you or your
 // meetings is sent. Update downloads it and Android's installer asks before installing. Never shown mid-meeting.
 let update = null;
 async function checkUpdate(force) {
   if (!isApp) return;
   const last = +(storage.readJSON('smc.updcheck.v1') || 0);
-  if (!force && Date.now() - last < (update ? 600e3 : 6 * 3600e3)) return;
+  if (!force && Date.now() - last < 15 * 60e3) return;
   try {
     const r = await window.Capacitor.nativePromise('Update', 'check', {});
     storage.writeJSON('smc.updcheck.v1', Date.now());
@@ -525,5 +527,5 @@ if (isApp) {
     if (awaitingPermission) { awaitingPermission = false; installUpdate(false); }   // back from settings: no second tap
     else checkUpdate();
   });
-  checkUpdate();
+  checkUpdate(true);   // opened the app: always ask
 }
