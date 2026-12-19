@@ -39,7 +39,8 @@ const HEADS = [
 const ONE_LINE = new Set(['title', 'purpose', 'when', 'where', 'who', 'disclosure']);
 const LISTS = new Set(['toConfirm', 'facts', 'mismatches', 'watchouts']);
 
-const clean = s => s.replace(/\*\*|__/g, '').replace(/^\s*#+\s*/, '').trim();
+// Bold markers come off; underscores only when they wrap words (__With:__), never inside a handle like @cafe__.
+const clean = s => s.replace(/\*\*/g, '').replace(/(^|[\s(])__(?=\S)(.+?)__(?=$|[\s:.,;!?)])/g, '$1$2').replace(/^\s*#+\s*/, '').trim();
 const bullet = s => { const m = s.match(/^\s*(?:[-•*·–]|\d+[.)])\s+(.*)$/); return m ? m[1].trim() : null; };
 const commas = s => s.split(',').map(x => x.trim()).filter(Boolean);
 function heading(line) {   // "Cover:" / "**With:** Harbour Cafe" → { key, rest } or null

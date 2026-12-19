@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=22';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=22';
+import { arr } from './util.js?v=23';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=23';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -119,6 +119,8 @@ export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolea
 // confirm" question can't catch the reply. Doing words like "confirm" or "check" are left out: they say nothing about the topic.
 const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from their your them they what when where that this ' +
   'have make sure quick first then also just into over the and for get ask asks give send close wrap correct right which sent still').split(' '));
+// A plan with no follow-up (most plans sent as a message) still gets a draft to edit, not an empty box.
+const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]";
 export function autoKeywords(label, say = '') {
   if (/^item \d+$/i.test(label)) return [];                                 // a made-up label: nothing to go on
   const num = w => /\d/.test(w) && (/[a-z]/.test(w) || w.length >= 3);     // "12a", "2026"; not a lone "1"
@@ -140,7 +142,7 @@ export function cleanPlan(p) {
     checklist,
     objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
       title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), points: txts(o.points, 200).slice(0, 8), watch: o.watch === true })),
-    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
+    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) || DEFAULT_FOLLOW };
 }
 export const MAX_PLAN_CHARS = 200000;
 // Pasted or shared text → { plan } or { error } with a message Luke can act on. Takes a plain-text plan

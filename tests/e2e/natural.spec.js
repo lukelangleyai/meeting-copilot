@@ -1,5 +1,5 @@
 // A natural conversation: topics come up out of order, questions are worded any way, answers fill the boxes.
-import { test, expect, startMeeting, say, listening } from './helpers.js';
+import { test, expect, startMeeting, say, listening, endMeeting } from './helpers.js';
 
 const PLAN = `With: Harbour Cafe — check-in
 Cover:
@@ -44,4 +44,10 @@ test('a "still to confirm" question with no topic fills from the reply', async (
   await say(page, 'and your instagram, is it harbourcafe with two underscores');
   await say(page, "yep that's the one");
   await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue("yep that's the one");
+});
+
+test('handles keep their underscores, and the notes have a follow-up draft to edit', async ({ page }) => {
+  await expect(page.locator('#lvConfirm')).toContainText('Instagram @harbourcafe__ correct?');
+  await endMeeting(page);
+  await expect(page.locator('#rvFollow')).toHaveValue(/thanks for your time today/);
 });
