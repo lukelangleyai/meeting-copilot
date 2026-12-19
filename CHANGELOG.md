@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.11
 
 - **Hears the plan's names better (Android 13+, where the phone supports it).** When the meeting starts, the app gives the phone's speech service a short list of words from the plan to listen out for: names, street names and house numbers ("31a", "Example Ave", the business name), plus the answers to tap and the words that tick topics off. Speech services that don't use such a list just ignore it. Nothing else is sent.
 - **Fixed:** a question with its choice in brackets, like "The right address (12 or 12A)", now shows **12** and **12A** as buttons, not "The right address (12" and "12A)".
