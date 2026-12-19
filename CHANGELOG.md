@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.7
 
 - **Answer boxes fill themselves for plans sent as a message.** Plans from an assistant often have no "words that tick it off", so topics never ticked by voice and heard answers never reached the "Still to confirm" boxes. Topics now get those words from their own name ("Confirm address" → address), so the reply lands in the box.
 - **"Done, next" catches the answer too.** If you tap it, the answer just said (or said next) still goes in the box. It never grabs the previous topic's answer.
