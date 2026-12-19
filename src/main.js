@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=23';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=23';
+import { arr, esc, mmss, splitTitle } from './util.js?v=24';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan, splitQuestion } from './plan.js?v=24';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand } from './meeting.js?v=23';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=23';
-import * as storage from './storage.js?v=23';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=23';
-import './native-speech.js?v=23';
-import { hasPlan, linkToPlan } from './planlink.js?v=23';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand, pickAnswer, confirmIndexes } from './meeting.js?v=24';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=24';
+import * as storage from './storage.js?v=24';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=24';
+import './native-speech.js?v=24';
+import { hasPlan, linkToPlan } from './planlink.js?v=24';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -137,6 +137,10 @@ function renderLive() {
   $('#lvStep').textContent = cur ? `${mplan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
   $('#lvNext').hidden = !cur;
   $('#lvSay').textContent = cur ? cur.say : WRAP_UP;
+  // the current topic's unanswered questions, with their answers to tap: speech may miss the reply, a tap never does
+  const open = cur ? confirmIndexes(mplan, cur).filter(i => !String(M.answers[i] || '').trim()) : [];
+  $('#lvChoices').innerHTML = open.map(i => { const { text, options } = splitQuestion(mplan.toConfirm[i]);
+    return `<div class="choice-q"><p class="choice-label">${esc(text)}</p>${choiceButtons(i, options)}</div>`; }).join('');
   $('#checklist').innerHTML = mplan.checklist.map(c =>
     `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
   renderTail();
@@ -158,11 +162,22 @@ $('#lvNext').addEventListener('click', () => {
   for (const { item, reply } of tickByHand(M, mplan, cur.id)) prefill(item, reply);
   renderLive(); saveDraft();
 });
+const choiceButtons = (i, options) => `<div class="choices">${options.map(o =>
+  `<button type="button" data-pick="${i}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}<button type="button" class="other" data-other="${i}">Other…</button></div>`;
+// Tap an answer: fill its box; when that answers everything for the topic, it ticks and the meeting moves on.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pick],[data-other]'); if (!b || !M) return;
+  const i = +(b.dataset.pick ?? b.dataset.other), el = document.querySelector(`#lvConfirm input[data-i="${i}"]`);
+  if (b.dataset.other !== undefined) { if (el) { el.closest('li').classList.remove('upcoming'); el.scrollIntoView({ block: 'center' }); el.focus(); } return; }
+  pickAnswer(M, mplan, i, b.dataset.v);
+  if (el) { el.value = M.answers[i]; const li = el.closest('li'); li.classList.add('answered'); li.classList.remove('heard'); }
+  confirmState(); renderLive(); saveDraft();
+});
 function renderConfirm() {   // drawn once per meeting so typing isn't interrupted
   const q = arr(mplan.toConfirm);
   $('#confirmCard').hidden = !q.length;
-  $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '';
-    return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(x)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label></li>`; }).join('');
+  $('#lvConfirm').innerHTML = q.map((x, i) => { const a = M.answers[i] || '', { text, options } = splitQuestion(x);
+    return `<li class="${a ? 'answered' : ''}${M.prefill[i] ? ' heard' : ''}"><label><span class="ans-q">${esc(text)}</span><input type="text" data-i="${i}" maxlength="200" placeholder="Type the answer" value="${esc(a)}" autocomplete="off" enterkeyhint="done"></label>${options.length ? choiceButtons(i, options).replace('<button type="button" class="other"', '<button hidden type="button" class="other"') : ''}</li>`; }).join('');
   confirmState();
 }
 // One question at a time: the first unanswered one is open, answered ones fold to a line, the rest wait dimmed.

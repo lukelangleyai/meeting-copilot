@@ -1,6 +1,7 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=23';
-import { elapsed, echoes } from './meeting.js?v=23';
+import { arr, esc, mmss } from './util.js?v=24';
+import { elapsed, echoes } from './meeting.js?v=24';
+import { splitQuestion } from './plan.js?v=24';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -25,7 +26,7 @@ export function buildNotes(M, plan, now = Date.now()) {
     `${dateStr} · ${mins} min`,
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${x}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ' (heard — check)' : '') : '(not captured — check)'}`),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ' (heard — check)' : '') : '(not captured — check)'}`),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
     '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])

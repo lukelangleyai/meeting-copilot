@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=23';
-import { txt, autoKeywords } from './plan.js?v=23';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=23';
+import { arr } from './util.js?v=24';
+import { txt, autoKeywords } from './plan.js?v=24';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=24';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {} };
@@ -152,6 +152,16 @@ export function captureQuestions(M, plan, win) {
     if (reply || M.chunks.length >= from + 3) delete M.qAwait[i];
   }
   return found;
+}
+
+// Luke tapped an answer button for "still to confirm" question i. Fills the box (his own answer, not "heard"), and
+// once every question of that topic is answered, ticks the topic so the meeting moves on. Returns the item ticked, or null.
+export function pickAnswer(M, plan, i, value) {
+  M.answers[i] = String(value).slice(0, 200); delete M.prefill[i];
+  const item = arr(plan.checklist).find(c => confirmIndexes(plan, c).includes(i));
+  if (!item || M.done[item.id] || confirmIndexes(plan, item).some(j => !String(M.answers[j] || '').trim())) return null;
+  tickByHand(M, plan, item.id);
+  return item;
 }
 
 // Ticked by hand ("Done, next" or a tap): the reply may already have been said, or may come next. Look from just after

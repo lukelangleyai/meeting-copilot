@@ -108,3 +108,15 @@ test('mmss timer format', () => {
   assert.equal(MC.mmss(65), '1:05');
   assert.equal(MC.mmss(3600), '60:00');
 });
+
+test('splitQuestion: answers to tap, listed by the agent or worked out from the question', () => {
+  const o = q => MC.splitQuestion(q).options;
+  assert.deepEqual(o('Right address: 31a or 31?'), ['31a', '31']);
+  assert.deepEqual(o('Saturday hours: open or closed?'), ['Open', 'Closed']);
+  assert.deepEqual(o('Is it 12a or 12 Example St?'), ['12a', '12 Example St']);
+  assert.deepEqual(o('Instagram @harbourcafe__ correct?'), ['Yes', 'No']);
+  assert.deepEqual(o('Baseline screenshot sent?'), ['Yes', 'No']);
+  assert.deepEqual(o('Saturday hours: which is right?'), []);
+  assert.deepEqual(o('Owner name'), []);
+  assert.deepEqual(MC.splitQuestion('Right address: 31a or 31? | 31a / 31 Example Ave'), { text: 'Right address: 31a or 31?', options: ['31a', '31 Example Ave'] });
+});
