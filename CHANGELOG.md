@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.8
 
 - **"Update ready" shows up sooner.** The app now checks for a new version every time you open it (and when you come back to it, at most every 15 minutes). Before, it waited 6 hours after a check, so a release made soon after you installed didn't show.
 - **Plans sent as a message keep handles intact.** "@harbourcafe__" was losing its underscores; now only bold markers around words are removed.
