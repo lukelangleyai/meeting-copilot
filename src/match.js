@@ -1,5 +1,5 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=20';
+import { arr } from './util.js?v=21';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -17,26 +17,33 @@ export const FILLER = new Set(('is are was were be been being am the a an do doe
 export const SAME = {   // word stems that mean the same thing here
   cost: 'pric', fee: 'pric', invest: 'pric', investment: 'pric', afford: 'pric', dollar: 'pric', spend: 'pric', pricey: 'pric',
   packag: 'tier', option: 'tier', level: 'tier', bundl: 'tier', inclusion: 'includ', involv: 'includ', entail: 'includ',
-  written: 'writ', listen: 'record', consider: 'think', mull: 'think'
+  written: 'writ', listen: 'record', consider: 'think', mull: 'think',
+  charg: 'pric', pay: 'pric', paid: 'pric', expensiv: 'pric', cheap: 'pric', budget: 'pric', rate: 'pric', damag: 'pric',
+  tap: 'record', film: 'record', great: 'good', ponder: 'think', discuss: 'talk', partner: 'him', husband: 'him', wife: 'her'
 };
-export function stem(w) {
+export function stem(w, swaps = true) {
   if (/\d/.test(w)) return w;
   if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
   if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3); else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
   if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);   // price→pric, but note/here/one stay whole
-  return SAME[w] || (w.length >= 5 && SAME[Object.keys(SAME).find(k => near(k, w))]) || w;   // "packeges" still means tier
+  // "packeges" still means tier. Only for longer words: "change" is one letter from "charge" but means something else.
+  if (!swaps) return w;
+  return SAME[w] || (w.length >= 6 && SAME[Object.keys(SAME).find(k => k.length >= 6 && near(k, w))]) || w;
 }
 // Text → every word in order. Filler is kept but flagged ({ w, f: true }), so the self-talk guards below can still read "I will …".
-export function tokens(s) {
+export function tokens(s, swaps = true) {
   return String(s).toLowerCase().replace(/[’‘]/g, "'")
     .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
     .replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
     .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
     .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
-    .flatMap(w => (SAY_AS[w] || w).split(' ')).map(w => FILLER.has(w) ? { w, f: true } : { w: stem(w) });
+    .flatMap(w => (SAY_AS[w] || w).split(' ')).map(w => FILLER.has(w) ? { w, f: true } : { w: stem(w, swaps) });
 }
 // Text → list of comparable word stems, filler kept out.
 export const words = s => tokens(s).filter(t => !t.f).map(t => t.w);
+// Same, without the swaps (cost→price…): for "is Luke reading his own line?", where "too expensive" and "it pays
+// for itself" mustn't look alike.
+export const plainWords = s => tokens(s, false).filter(t => !t.f).map(t => t.w);
 
 /* ===================== self-talk guards ===================== */
 // There are no speaker labels, so two guards keep Luke's own words from popping the client's cards (objection cards only):
@@ -102,18 +109,18 @@ function partialOk(need, missed, toks, content, k, span) {
 // of its small words has to be there too. Speech may still drop the others. Longer triggers are loose as before.
 function phraseOk(toks, raw, need) {
   if (need.length > 2 || raw.length === need.length) return true;
-  const same = (t, x) => t.f ? x.w === t.w : near(x.w, t.w);
+  const same = (t, x) => t.f ? x.w === t.w : near(x.w, t.w), fill = raw.filter(t => t.f);
   for (let s = 0; s < toks.length; s++) {
     for (let r = 0; r < raw.length; r++) {
       if (!same(raw[r], toks[s]) || raw.slice(0, r).some(t => !t.f)) continue;   // start here; only small words skipped before
-      let i = s + 1, ok = true, small = raw[r].f;
+      let i = s + 1, ok = true, small = raw[r].f ? 1 : 0;
       for (const t of raw.slice(r + 1)) {
         let found = -1;
         for (let j = i; j < toks.length && j <= i + 2; j++) if (same(t, toks[j])) { found = j; break; }
         if (found < 0) { if (t.f) continue; ok = false; break; }
-        small = small || t.f; i = found + 1;
+        small += t.f ? 1 : 0; i = found + 1;
       }
-      if (ok && small) return true;
+      if (ok && small >= Math.max(1, fill.length - 1)) return true;   // speech may drop one small word, not more
     }
   }
   return false;
@@ -149,8 +156,43 @@ export const hits = (text, triggers) => best(text, triggers) > 0;
 // A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
 // Watch-out titles don't: they're notes to Luke, not things the client says.
 export const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), String(o.title || '').replace(/^watch-?out:?/i, '')];
+// Questions worded in a way no trigger expects ("will you need my google login?" for a card "Do you need my password?"
+// with "login details" as a trigger). If the line is a question and has a word only one card uses (in its title or
+// triggers, 4+ letters, not an everyday word), that card fits, scoring below any trigger match. Statements don't use this:
+// "I think the reviews are good" mustn't pop "Let me think about it".
+const QSTART = new Set('is are am do does did can could would will what which where when how who whose why should shall any'.split(' '));
+const QLEAD = new Set('so and ok okay um uh ah well just but hey now wait sorry yeah right then'.split(' '));
+// Everyday words say nothing about which card: only rarer words ("login", "password", "contract", "refund") count here.
+const PLAINQ = new Set(('about thing stuff would could should really actual there their where which whose while always maybe again ' +
+  'other every still think thought later water coffee money people place right great little after before first never ' +
+  'night today tomorrow morning weekend week month year years time times start started work working house home phone ' +
+  'number world school point small large big happy sorry thank thanks quick quite sure maybe yeah alright ' +
+  'something anything everything nothing someone anyone everyone sign signs store shop street close closed open going ' +
+  'doing being having making taking looking seeing coming saying getting trying telling asking wanting needing ' +
+  'talk talking speak speaking check checking under over between around through again back front behind along ' +
+  'long much many free give need take look make good time want know come said like well last next best same done part kind ' +
+  'sort mean help keep find feel tell show call move live real easy hard okay also only even more most some such very away ' +
+  'year days hour hours line page name card fine nice cool love hate stay left full half each both whole lots busy').split(' ').map(stem));
+export function isQuestion(text) {
+  const raw = String(text).trim().toLowerCase();
+  if (raw.endsWith('?')) return true;
+  const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !QLEAD.has(w));
+  return QSTART.has(first) || /\b(can|could|will|would) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b/.test(raw);
+}
+const cardWords = o => new Set(cardTriggers(o).flatMap(t => words(t)).filter(w => w.length >= 4 && !/\d/.test(w) && !PLAINQ.has(w)));
+export function looseFits(plan, text) {
+  if (!isQuestion(text)) return new Map();
+  const heard = words(text), cards = arr(plan.objections).filter(o => !o.watch), bags = cards.map(cardWords), out = new Map();
+  cards.forEach((o, i) => {
+    const own = [...bags[i]].filter(w => bags.every((b, j) => j === i || !b.has(w)));   // only this card uses it
+    const hit = own.filter(w => heard.includes(w)).length;
+    if (hit) out.set(o, .5 + hit * .2);
+  });
+  return out;
+}
 // Every card that fits the text, best first. Objection cards ignore Luke's own offers and negatives (see the guards). A watch-out wins a tie: "put prices on the website" beats a loose "price" match.
 export function rankObjections(plan, text) {
-  return arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), !o.watch); return { o, score: f && f + (o.watch ? .3 : 0) }; })
+  const loose = looseFits(plan, text);
+  return arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), !o.watch) || loose.get(o) || 0; return { o, score: f && f + (o.watch ? .3 : 0) }; })
     .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
 }

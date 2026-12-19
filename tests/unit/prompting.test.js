@@ -70,14 +70,15 @@ test('asking the question marks the item heard; the reply after it ticks it', ()
   assert.equal(MC.curItem(M, PLAN).id, 'saturday');
 });
 
-test('only the current item and the one after can tick themselves', () => {
+test('topics tick in any order: a conversation that jumps ahead still counts', () => {
   const M = meeting();
-  hear(PLAN, M, 'can we screenshot your google numbers', T0);   // item 4
+  hear(PLAN, M, 'can we screenshot your google numbers', T0);   // item 4, raised first
   hear(PLAN, M, 'sure', T0 + 1000);
-  assert.equal(M.done.numbers, undefined);
-  hear(PLAN, M, 'open saturdays?', T0 + 2000);                  // item 2: next after current
+  assert.equal(M.done.numbers, 'auto');
+  hear(PLAN, M, 'open saturdays?', T0 + 2000);                  // item 2
   hear(PLAN, M, 'yes 7:30 till 11:30', T0 + 3000);
   assert.equal(M.done.saturday, 'auto');
+  assert.equal(M.done.address, undefined, 'item 1 not raised yet: still open');
 });
 
 test('an item Luke tapped is his: auto-ticking leaves it alone', () => {
@@ -175,4 +176,91 @@ test('a tapped card is logged for the notes once, and rests like a heard one', (
   MC.tapCard(M, o, T0 + 40000);
   assert.equal(M.objHits.length, 1, 'tapping twice in a row logs it once');
   assert.equal(MC.checkObjections(M, PLAN, o.triggers[0] || o.title, true, T0 + 50000), null, 'speech catching up does not pop it again');
+});
+
+/* ---------- plans with no trigger words (sent as a message) ---------- */
+const TEXT_PLAN = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [
+  { id: 'a', label: 'Confirm address', say: 'Is it 12a or 12 Example St?' },
+  { id: 'b', label: 'Confirm Saturday hours', say: 'Are you open Saturdays?' },
+  { id: 'c', label: 'Baseline screenshot', say: 'Can I grab a screenshot of your Google profile?' }],
+  toConfirm: ['Right address: 12a or 12?', 'Saturday hours: which is right?', 'Baseline screenshot sent?'] });
+
+test('a topic with no trigger words gets them from its label (and house numbers in its prompt)', () => {
+  assert.deepEqual(MC.autoKeywords('Confirm address', 'Is it 31a or 31 Crombie Ave?'), ['address', '31a']);
+  assert.deepEqual(MC.autoKeywords('Confirm Saturday hours'), ['saturday', 'hours']);
+  assert.deepEqual(TEXT_PLAN.checklist[2].keywords, ['baseline', 'screenshot']);
+  assert.deepEqual(MC.cleanPlan(SAMPLE).checklist[0].keywords, SAMPLE.checklist[0].keywords, 'given words are kept as they are');
+});
+
+test('plan sent as a message: asking, then the reply, ticks the topic and fills its answer box', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'Quick one, is your address 12a or just 12?', T0 + 1000);
+  hear(TEXT_PLAN, M, "It's 12a", T0 + 4000);
+  assert.equal(M.done.a, 'auto');
+  assert.equal(M.answers[0], "It's 12a");
+  hear(TEXT_PLAN, M, 'And on Saturday, are you open?', T0 + 9000);
+  hear(TEXT_PLAN, M, "No, we're closed Saturdays", T0 + 12000);
+  assert.equal(M.answers[1], "No, we're closed Saturdays");
+});
+
+test('ticked by hand: a reply just heard, or the next line, still fills the box', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'so which one is right', T0 + 1000);
+  hear(TEXT_PLAN, M, 'twelve a, the website is wrong', T0 + 3000);
+  for (const { item, reply } of MC.tickByHand(M, TEXT_PLAN, 'a')) MC.prefillAnswers(M, TEXT_PLAN, item, reply);
+  assert.equal(M.answers[0], 'twelve a, the website is wrong', 'reply already said');
+  const M2 = meeting();
+  MC.tickByHand(M2, TEXT_PLAN, 'b');
+  hear(TEXT_PLAN, M2, 'closed on Saturdays', T0 + 5000);
+  assert.equal(M2.answers[1], 'closed on Saturdays', 'reply after the tap');
+});
+
+test('ticked by hand never grabs the previous topic\'s answer', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'is your address 12a or 12?', T0 + 1000);
+  hear(TEXT_PLAN, M, "It's 12a", T0 + 3000);
+  hear(TEXT_PLAN, M, 'and Saturday, are you open?', T0 + 6000);
+  MC.tickByHand(M, TEXT_PLAN, 'b');
+  assert.equal(M.answers[1], undefined, 'not "It\'s 12a"');
+  hear(TEXT_PLAN, M, "No, we're closed Saturdays", T0 + 9000);
+  assert.equal(M.answers[1], "No, we're closed Saturdays");
+});
+
+/* ---------- "still to confirm" questions with no topic of their own ---------- */
+const LONE = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [{ id: 'a', label: 'Confirm address', say: 'Is it 12a or 12?' }],
+  toConfirm: ['Right address: 12a or 12?', 'Instagram @harbourcafe__ correct?', 'Owner name'] });
+
+test('loneQuestions: questions no topic owns', () => {
+  assert.deepEqual(MC.loneQuestions(LONE), [1, 2]);
+});
+
+test('a lone question fills from the reply after it comes up, not from the question itself', () => {
+  const M = meeting();
+  hear(LONE, M, 'and your instagram, is it harbourcafe with two underscores?', T0);
+  assert.equal(M.answers[1], undefined, 'Luke\'s question is not the answer');
+  const r = MC.hearLine(M, LONE, "yep that's the one, two underscores", 'speech', T0 + 3000);
+  assert.deepEqual(r.filled.map(f => [f.i, f.reply.text]), [[1, "yep that's the one, two underscores"]]);
+});
+
+test('a lone question fills when the client brings it up themselves', () => {
+  const M = meeting();
+  const r = MC.hearLine(M, LONE, 'oh and the instagram handle is right by the way', 'speech', T0);
+  assert.deepEqual(r.filled.map(f => f.i), [1]);
+});
+
+test('a lone question gives up after three lines with no answer', () => {
+  const M = meeting();
+  hear(LONE, M, 'is your instagram the one with underscores?', T0);
+  for (const t of ['hmm let me see', 'hang on', 'the kettle is on']) hear(LONE, M, t, T0 + 1000);
+  assert.equal(M.qAwait[1], undefined);
+});
+
+test('a passing mention doesn\'t tick a topic further ahead; an answer or a question does', () => {
+  const M = meeting();
+  hear(PLAN, M, 'most of our clients find us on instagram', T0);
+  hear(PLAN, M, 'yeah it has been busy', T0 + 2000);
+  assert.equal(M.done.fixes, undefined, 'item 3, just mentioned');
+  hear(PLAN, M, 'can we screenshot your google numbers today', T0 + 4000);
+  hear(PLAN, M, 'sure', T0 + 6000);
+  assert.equal(M.done.numbers, 'auto', 'item 4, asked about');
 });

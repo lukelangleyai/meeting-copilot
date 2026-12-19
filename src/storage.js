@@ -1,8 +1,8 @@
 /* Browser storage, this phone only. Every call survives storage being full or blocked (Chrome can throw on
    merely touching localStorage when site data is off): reads fall back, writes report false.
    Pass a Storage-like object as the last argument to use something other than localStorage (the tests do). */
-import { SAMPLE, cleanPlan } from './plan.js?v=20';
-import { hasContent, parseDraft } from './meeting.js?v=20';
+import { SAMPLE, cleanPlan } from './plan.js?v=21';
+import { hasContent, parseDraft } from './meeting.js?v=21';
 
 export const KEYS = { plan: 'smc.plan.v1', notes: 'smc.notes.v1', live: 'smc.live.v1' };
 const local = ls => ls || globalThis.localStorage;

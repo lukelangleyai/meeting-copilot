@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=20';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=20';
+import { arr } from './util.js?v=21';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=21';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -114,12 +114,25 @@ export const BLANK = {
 // Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
 export function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
 export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, 50); }
+// A topic with no "words that tick it off" (plans sent as a message have none) gets them from its own label, plus any
+// house-number-like word in its prompt ("31a"). Without them the topic can't tick itself by voice and its "still to
+// confirm" question can't catch the reply. Doing words like "confirm" or "check" are left out: they say nothing about the topic.
+const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from their your them they what when where that this ' +
+  'have make sure quick first then also just into over the and for get ask asks give send close wrap correct right which sent still').split(' '));
+export function autoKeywords(label, say = '') {
+  if (/^item \d+$/i.test(label)) return [];                                 // a made-up label: nothing to go on
+  const num = w => /\d/.test(w) && (/[a-z]/.test(w) || w.length >= 3);     // "12a", "2026"; not a lone "1"
+  const own = String(label).toLowerCase().split(/[^a-z0-9]+/).filter(w => (w.length >= 4 && !/\d/.test(w) && !PLAIN.has(w)) || num(w));
+  const nums = String(say).toLowerCase().split(/[^a-z0-9]+/).filter(w => /\d/.test(w) && /[a-z]/.test(w));
+  return [...new Set([...own, ...nums])].slice(0, 6);
+}
 // A usable plan, or null. Needs a title and at least one checklist item.
 export function cleanPlan(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
     id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
-    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }));
+    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }))
+    .map(c => c.keywords.length ? c : { ...c, keywords: autoKeywords(c.label, c.say) });
   if (!txt(p.title) || !checklist.length) return null;
   return {
     title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
