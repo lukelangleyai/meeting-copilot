@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { looksLikeTextPlan, textToPlan } from '../../src/plantext.js';
-import { parsePlanText } from '../../src/plan.js';
+import { parsePlanText, cleanPlan } from '../../src/plan.js';
 
 // The way a chat assistant tends to write it: chat around it, bold headings, bullets, emoji.
 const MESSAGE = `Hi Luke! Here's your plan for today 👇
@@ -90,4 +90,16 @@ test('text is shown as text: HTML in a plan stays plain characters', () => {
   const p = parsePlanText('With: <img src=x onerror=alert(1)>\nCover:\n- <b>hi</b>').plan;
   assert.equal(p.title, '<img src=x onerror=alert(1)>');
   assert.equal(p.checklist[0].label, '<b>hi</b>');
+});
+
+test('underscores inside a handle stay; bold markers around words go', () => {
+  const p = textToPlan('__With:__ Harbour Cafe\n**Cover:**\n- Fix IG handle | Is it @harbourcafe__ ?\nConfirm:\n- Instagram @harbourcafe__ correct?');
+  assert.equal(p.title, 'Harbour Cafe');
+  assert.equal(p.toConfirm[0], 'Instagram @harbourcafe__ correct?');
+  assert.equal(p.checklist[0].say, 'Is it @harbourcafe__ ?');
+});
+
+test('a plan with no follow-up still gets a draft to edit', () => {
+  const p = cleanPlan(textToPlan('With: Harbour Cafe\nCover:\n- Confirm address'));
+  assert.match(p.followUp, /thanks for your time today/);
 });
