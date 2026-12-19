@@ -243,6 +243,13 @@ function checkChecklist(text) {   // a resent phrase (more words): tick, and cat
   return ticked.length > 0;
 }
 // A reply caught for a checklist item: drop it into the matching "still to confirm" box, marked "heard".
+// A reply heard for a "still to confirm" question with no topic: same as prefill, one box.
+function fillBox(i, reply) {
+  const el = document.querySelector(`#lvConfirm input[data-i="${i}"]`);
+  if (M.answers[i] || (el && (el.value || document.activeElement === el))) return;
+  M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true;
+  if (el) { el.value = M.answers[i]; el.closest('li').classList.add('answered', 'heard'); confirmState(); }
+}
 function prefill(item, reply) {
   const box = i => document.querySelector(`#lvConfirm input[data-i="${i}"]`);
   const busy = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };   // Luke is typing in it
@@ -254,6 +261,7 @@ function prefill(item, reply) {
 function addChunk(text, src) {
   const r = hearLine(M, mplan, text, src || 'speech'); if (!r) return;
   for (const { item, reply } of r.replies) prefill(item, reply);
+  for (const { i, reply } of r.filled || []) fillBox(i, reply);
   if (r.card) showObjection(r.card);
   renderLive(); saveDraft();
 }

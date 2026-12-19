@@ -118,7 +118,7 @@ export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolea
 // house-number-like word in its prompt ("31a"). Without them the topic can't tick itself by voice and its "still to
 // confirm" question can't catch the reply. Doing words like "confirm" or "check" are left out: they say nothing about the topic.
 const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from their your them they what when where that this ' +
-  'have make sure quick first then also just into over the and for get ask asks give send close wrap').split(' '));
+  'have make sure quick first then also just into over the and for get ask asks give send close wrap correct right which sent still').split(' '));
 export function autoKeywords(label, say = '') {
   if (/^item \d+$/i.test(label)) return [];                                 // a made-up label: nothing to go on
   const num = w => /\d/.test(w) && (/[a-z]/.test(w) || w.length >= 3);     // "12a", "2026"; not a lone "1"

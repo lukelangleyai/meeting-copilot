@@ -1,11 +1,11 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
 import { arr } from './util.js?v=21';
-import { txt } from './plan.js?v=21';
-import { hits, rankObjections, tokens, words, offered, near, SERVICE } from './match.js?v=21';
+import { txt, autoKeywords } from './plan.js?v=21';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=21';
 
 export function newMeeting(now = Date.now()) {
-  return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {} };
+  return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {} };
 }
 export const elapsed = (M, now = Date.now()) => Math.floor(((M.end || now) - M.start) / 1000);
 // Worth backing up? Only once something has been said, ticked or typed.
@@ -17,7 +17,7 @@ export function parseDraft(d) {
     start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
     chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
   });
-  for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+  for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting', 'qAwait']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
@@ -62,15 +62,18 @@ export const quickCards = plan => arr(plan.objections).filter(o => !o.watch && o
 export const cardTimeout = o => arr(o.points).length ? 60000 : 30000;
 
 /* ===================== checklist and answer boxes ===================== */
-// Auto-tick only the current item (or the one after). Hearing its words marks it "heard";
+// Any open item can tick: conversations wander, so a topic raised early still counts. The current item and the next
+// tick on any of their words; one further ahead needs more, so a passing "find us on instagram" doesn't tick it: the
+// line asks about it, has two of its words, or sounds like an answer ("we're closed Saturdays"). Hearing marks it "heard";
 // it ticks once one more sentence comes after — so reading your own prompt doesn't tick it before they answer.
 // A ticked item then waits for its reply (M.awaiting, see captureAnswers). Returns the items ticked just now.
 export function checkChecklist(M, plan, text) {
-  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]).slice(0, 2);
-  const ticked = [];
+  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]);
+  const near2 = new Set(open.slice(0, 2)), ticked = [];
+  const strong = c => near2.has(c) || isQuestion(text) || c.keywords.filter(k => hits(text, [k])).length >= 2 || looksLikeAnswer(plan, text, { keywords: [] });
   for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
     M.done[c.id] = 'auto'; M.awaiting[c.id] = M.heard[c.id]; ticked.push({ item: c }); delete M.heard[c.id]; }
-  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords)) M.heard[c.id] = M.chunks.length;
+  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords) && strong(c)) M.heard[c.id] = M.chunks.length;
   return ticked;
 }
 
@@ -82,18 +85,18 @@ const scriptLines = plan => [plan.disclosure, WRAP_UP, ...arr(plan.checklist).ma
 // turn up, whatever else was said around them. Used to keep his prompts out of the auto-picked decisions and actions:
 // reading "Recap what you agreed…" isn't a decision.
 export function echoes(plan, text) {
-  const heard = words(text); if (heard.length < 3) return false;
+  const heard = plainWords(text); if (heard.length < 3) return false;
   return scriptLines(plan).some(line => {
-    const need = [...new Set(words(line || ''))]; if (need.length < 4) return false;
+    const need = [...new Set(plainWords(line || ''))]; if (need.length < 4) return false;
     return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
   });
 }
 // Is this Luke reading one of his own lines from the plan (the disclosure, a "say next" prompt, a card's answer)?
 // Most of the line's words and most of what was heard have to overlap, so a client line sharing a word or two isn't caught.
 export function scripted(plan, text) {
-  const heard = new Set(words(text)); if (heard.size < 3) return false;
+  const heard = new Set(plainWords(text)); if (heard.size < 3) return false;
   return scriptLines(plan).some(line => {
-    const need = new Set(words(line || '')); if (need.size < 3) return false;
+    const need = new Set(plainWords(line || '')); if (need.size < 3) return false;
     const both = [...need].filter(w => heard.has(w)).length;
     return both / need.size >= .6 && both / heard.size >= .6;
   });
@@ -109,7 +112,7 @@ const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exa
 export function looksLikeAnswer(plan, text, item) {
   const raw = String(text).trim().toLowerCase();
   const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !LEAD_IN.has(w));   // "so which one is right" is a question
-  if (!raw || raw.endsWith('?') || QUESTION_START.has(first)) return false;
+  if (!raw || raw.endsWith('?') || QUESTION_START.has(first) || isQuestion(text)) return false;
   const toks = tokens(text);
   if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
   if (scripted(plan, text)) return false;                                        // Luke reading his next prompt
@@ -127,6 +130,26 @@ export function captureAnswers(M, plan) {
     const reply = item && M.chunks.slice(from, from + 3).find(ch => looksLikeAnswer(plan, ch.text, item));
     if (reply) found.push({ item, reply });
     if (reply || !item || typeof from !== 'number' || M.chunks.length >= from + 3) delete M.awaiting[id];
+  }
+  return found;
+}
+
+// "Still to confirm" questions that belong to no topic (say, "Instagram @harbourcafe__ correct?") listen for their own
+// words: once those come up, the reply in that line (unless it's the question) or the next two fills the box.
+const qKeywords = q => autoKeywords(q);
+export const loneQuestions = plan => { const owned = new Set(arr(plan.checklist).flatMap(c => confirmIndexes(plan, c))); return arr(plan.toConfirm).map((q, i) => i).filter(i => !owned.has(i)); };
+// Returns [{ i, reply }]: boxes to fill. Updates M.qAwait. Never touches a box that has an answer already.
+export function captureQuestions(M, plan, win) {
+  M.qAwait = M.qAwait || {};
+  const last = M.chunks.length - 1, found = [];
+  for (const i of loneQuestions(plan)) {
+    const kw = qKeywords(plan.toConfirm[i]);
+    if (M.answers[i] || !kw.length) continue;
+    if (M.qAwait[i] === undefined && hits(win, kw)) M.qAwait[i] = isQuestion(M.chunks[last].text) ? last + 1 : last;
+    const from = M.qAwait[i]; if (from === undefined) continue;
+    const reply = M.chunks.slice(from, from + 3).find(ch => looksLikeAnswer(plan, ch.text, { keywords: kw }));
+    if (reply) found.push({ i, reply });
+    if (reply || M.chunks.length >= from + 3) delete M.qAwait[i];
   }
   return found;
 }
@@ -152,8 +175,9 @@ export function hearLine(M, plan, text, src = 'speech', now = Date.now()) {
   const win = prev + ' ' + text;
   const ticked = checkChecklist(M, plan, win);
   const replies = captureAnswers(M, plan);
+  const filled = captureQuestions(M, plan, win);
   const card = scripted(plan, text) ? null : checkObjections(M, plan, scripted(plan, prev) ? text : win, true, now);
-  return { ticked, replies, card };
+  return { ticked, replies, card, filled };
 }
 // Which "still to confirm" questions belong to a checklist item: the first item whose keywords the question contains.
 export const confirmIndexes = (plan, item) => arr(plan.toConfirm).map((q, i) => i).filter(i => plan.checklist.find(x => hits(plan.toConfirm[i], x.keywords)) === item);

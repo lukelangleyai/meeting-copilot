@@ -70,14 +70,15 @@ test('asking the question marks the item heard; the reply after it ticks it', ()
   assert.equal(MC.curItem(M, PLAN).id, 'saturday');
 });
 
-test('only the current item and the one after can tick themselves', () => {
+test('topics tick in any order: a conversation that jumps ahead still counts', () => {
   const M = meeting();
-  hear(PLAN, M, 'can we screenshot your google numbers', T0);   // item 4
+  hear(PLAN, M, 'can we screenshot your google numbers', T0);   // item 4, raised first
   hear(PLAN, M, 'sure', T0 + 1000);
-  assert.equal(M.done.numbers, undefined);
-  hear(PLAN, M, 'open saturdays?', T0 + 2000);                  // item 2: next after current
+  assert.equal(M.done.numbers, 'auto');
+  hear(PLAN, M, 'open saturdays?', T0 + 2000);                  // item 2
   hear(PLAN, M, 'yes 7:30 till 11:30', T0 + 3000);
   assert.equal(M.done.saturday, 'auto');
+  assert.equal(M.done.address, undefined, 'item 1 not raised yet: still open');
 });
 
 test('an item Luke tapped is his: auto-ticking leaves it alone', () => {
@@ -223,4 +224,43 @@ test('ticked by hand never grabs the previous topic\'s answer', () => {
   assert.equal(M.answers[1], undefined, 'not "It\'s 12a"');
   hear(TEXT_PLAN, M, "No, we're closed Saturdays", T0 + 9000);
   assert.equal(M.answers[1], "No, we're closed Saturdays");
+});
+
+/* ---------- "still to confirm" questions with no topic of their own ---------- */
+const LONE = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [{ id: 'a', label: 'Confirm address', say: 'Is it 12a or 12?' }],
+  toConfirm: ['Right address: 12a or 12?', 'Instagram @harbourcafe__ correct?', 'Owner name'] });
+
+test('loneQuestions: questions no topic owns', () => {
+  assert.deepEqual(MC.loneQuestions(LONE), [1, 2]);
+});
+
+test('a lone question fills from the reply after it comes up, not from the question itself', () => {
+  const M = meeting();
+  hear(LONE, M, 'and your instagram, is it harbourcafe with two underscores?', T0);
+  assert.equal(M.answers[1], undefined, 'Luke\'s question is not the answer');
+  const r = MC.hearLine(M, LONE, "yep that's the one, two underscores", 'speech', T0 + 3000);
+  assert.deepEqual(r.filled.map(f => [f.i, f.reply.text]), [[1, "yep that's the one, two underscores"]]);
+});
+
+test('a lone question fills when the client brings it up themselves', () => {
+  const M = meeting();
+  const r = MC.hearLine(M, LONE, 'oh and the instagram handle is right by the way', 'speech', T0);
+  assert.deepEqual(r.filled.map(f => f.i), [1]);
+});
+
+test('a lone question gives up after three lines with no answer', () => {
+  const M = meeting();
+  hear(LONE, M, 'is your instagram the one with underscores?', T0);
+  for (const t of ['hmm let me see', 'hang on', 'the kettle is on']) hear(LONE, M, t, T0 + 1000);
+  assert.equal(M.qAwait[1], undefined);
+});
+
+test('a passing mention doesn\'t tick a topic further ahead; an answer or a question does', () => {
+  const M = meeting();
+  hear(PLAN, M, 'most of our clients find us on instagram', T0);
+  hear(PLAN, M, 'yeah it has been busy', T0 + 2000);
+  assert.equal(M.done.fixes, undefined, 'item 3, just mentioned');
+  hear(PLAN, M, 'can we screenshot your google numbers today', T0 + 4000);
+  hear(PLAN, M, 'sure', T0 + 6000);
+  assert.equal(M.done.numbers, 'auto', 'item 4, asked about');
 });

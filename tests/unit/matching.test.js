@@ -176,3 +176,8 @@ test('"what would you do" needs its words in order: "what time do you finish" po
   assert.equal(topCard('what do you reckon about the website'), null);
   assert.equal(topCard('so what would you do for us'), 'What do I get?');
 });
+
+test('a misspelt synonym counts only for longer words: "change" is not "charge"', () => {
+  assert.notDeepEqual(MC.words('change it back'), ['pric', 'it', 'back']);
+  assert.equal(MC.stem('packeges'), 'tier');
+});
