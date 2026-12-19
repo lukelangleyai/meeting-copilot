@@ -1,7 +1,7 @@
 /* Plan links: a whole meeting plan packed into the part of a link after '#', so an agent can send it in any chat app
    and one tap loads it. That part of a link is never sent to a website, so the plan goes from the message to the app.
    Format: <base>#plan=1.<base64url of deflate-raw(JSON)>. No DOM; runs in browsers and Node 18+. */
-import { cleanPlan } from './plan.js?v=16';
+import { cleanPlan } from './plan.js?v=17';
 
 export const LINK_BASE = 'https://lukelangleyai.github.io/meeting-copilot/';
 export const MAX_LINK_DATA = 24000;    // characters after "plan=1." (chat apps cope; WhatsApp ~65k, Telegram 4096 per message)

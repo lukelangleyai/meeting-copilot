@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -93,9 +93,9 @@
     <button class="btn btn-quiet" id="btnSample">Show the example</button>
   </div>
   <details class="pf-advanced">
-    <summary>For assistants: paste a plan as text</summary>
-    <p class="pf-hint">If an assistant gave you a plan as text instead of a link, paste it here and tap Use this text. See docs/plan-format.md.</p>
-    <textarea id="planText" class="code" rows="10" spellcheck="false" maxlength="200000" aria-label="Plan as text"></textarea>
+    <summary>Paste a plan from a message</summary>
+    <p class="pf-hint">If your assistant sent the plan as a message, copy the whole message, paste it here and tap Use this text. Quicker: in the message, tap Share, then Meeting Copilot.</p>
+    <textarea id="planText" rows="10" spellcheck="false" maxlength="200000" aria-label="Plan as text"></textarea>
     <p id="planTextErr" class="error" role="alert"></p>
     <button class="btn btn-tonal" id="btnUseText">Use this text</button>
   </details>
@@ -190,6 +190,6 @@
   </div>
 </main>
 
-<script type="module" src="src/main.js?v=16"></script>
+<script type="module" src="src/main.js?v=17"></script>
 </body>
 </html>

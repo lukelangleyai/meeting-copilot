@@ -10,39 +10,49 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Plan links: an agent sends a link with the plan after '#'. Tapping it (or sharing it to the app) lands here.
- * The page asks with take(); a "link" event says one has arrived while the app was open. The page checks and
- * shows the plan before anything loads, so this only passes the text along.
+ * Plans coming in: a plan link (the plan after '#'), tapped or shared to the app, or a plan written as a plain
+ * message and shared to the app (Share → Meeting Copilot). The page asks with take(); a "link" event says one has
+ * arrived while the app was open. The page checks and shows the plan before anything loads, so this only passes
+ * the text along.
  */
 @CapacitorPlugin(name = "Link")
 public class LinkPlugin extends Plugin {
 
     private static final Pattern PLAN_LINK = Pattern.compile("https?://\\S*#plan=1\\.[A-Za-z0-9_-]+");
     private static final int MAX_LEN = 30000;
-    private String pending = null;
+    private String pending = null;       // a plan link
+    private String pendingText = null;   // or shared text with no link in it: maybe a plain-text plan
 
     @Override
     public void load() {
         Intent intent = getActivity().getIntent();
         pending = fromIntent(intent);
-        if (pending != null) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));   // don't offer it again after a rotation
+        pendingText = pending == null ? sharedText(intent) : null;
+        if (pending != null || pendingText != null) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));   // don't offer it again after a rotation
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
-        String url = fromIntent(intent);
-        if (url == null) return;
-        pending = url;
+        String url = fromIntent(intent), text = url == null ? sharedText(intent) : null;
+        if (url == null && text == null) return;
+        pending = url; pendingText = text;
         notifyListeners("link", new JSObject());
     }
 
-    /** The link waiting to be shown, once: { url } or {}. */
+    /** What's waiting to be shown, once: { url } or { text } or {}. */
     @PluginMethod
     public void take(PluginCall call) {
         JSObject ret = new JSObject();
         if (pending != null) ret.put("url", pending);
-        pending = null;
+        else if (pendingText != null) ret.put("text", pendingText);
+        pending = null; pendingText = null;
         call.resolve(ret);
+    }
+
+    private static String sharedText(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        return text == null || text.trim().isEmpty() || text.length() > MAX_LEN ? null : text;
     }
 
     private static String fromIntent(Intent intent) {

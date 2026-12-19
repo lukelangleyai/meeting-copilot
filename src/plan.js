@@ -1,5 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=16';
+import { arr } from './util.js?v=17';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=17';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -129,9 +130,17 @@ export function cleanPlan(p) {
     disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) };
 }
 export const MAX_PLAN_CHARS = 200000;
-// Pasted text → { plan } or { error } with a message Luke can act on.
+// Pasted or shared text → { plan } or { error } with a message Luke can act on. Takes a plain-text plan
+// ("With: … / Cover: …", see plantext.js) or JSON, even with chat around it ("Here's the plan: {…}").
 export function parsePlanText(text) {
-  if (String(text).length > MAX_PLAN_CHARS) return { error: 'That plan is too big.' };
+  text = String(text);
+  if (text.length > MAX_PLAN_CHARS) return { error: 'That plan is too big.' };
+  if (looksLikeTextPlan(text)) {
+    const plan = cleanPlan(textToPlan(text));
+    return plan ? { plan } : { error: 'It needs a "With:" line and at least one topic under "Cover:".' };
+  }
+  const from = text.indexOf('{'), to = text.lastIndexOf('}');
+  if (from > 0 && to > from) text = text.slice(from, to + 1);
   let raw;
   try { raw = JSON.parse(text); } catch (e) { return { error: e.message }; }
   const plan = cleanPlan(raw);

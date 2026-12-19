@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=16';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=16';
+import { arr, esc, mmss, splitTitle } from './util.js?v=17';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=17';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=16';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=16';
-import * as storage from './storage.js?v=16';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=16';
-import './native-speech.js?v=16';
-import { hasPlan, linkToPlan } from './planlink.js?v=16';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=17';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=17';
+import * as storage from './storage.js?v=17';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=17';
+import './native-speech.js?v=17';
+import { hasPlan, linkToPlan } from './planlink.js?v=17';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -409,6 +409,12 @@ async function receiveLink(url) {
   offered = await linkToPlan(url);
   if (!inMeeting()) offerPlan();   // mid-meeting: held until the meeting ends (renderHome offers it)
 }
+function receiveText(text) {   // a message shared to the app: a plain-text plan (or JSON) shows the plan first
+  const { plan: p, error } = parsePlanText(text);
+  offered = p ? { plan: p } : { error: /With:|Cover:|\{/.test(text) ? 'That message has a plan in it, but the app can\'t read it: ' + error
+    : 'That message doesn\'t have a meeting plan in it. Ask your assistant to send it in the meeting plan layout.' };
+  if (!inMeeting()) offerPlan();
+}
 function offerPlan() {
   const r = offered; offered = null; if (!r) return;
   $('#rcErr').textContent = r.error || '';
@@ -419,7 +425,8 @@ function offerPlan() {
     $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you') +
       `<p class="hero-count" id="rcCount">${n} to cover · ${o} ${o === 1 ? 'answer' : 'answers'} ready${q ? ` · ${q} to confirm` : ''}</p>`;
     $('#rcNote').textContent = 'Replaces the current plan, ' + splitTitle(plan.title).name + '.' +
-      (loadDraft() ? ' Your unfinished meeting keeps its own copy, so it won\'t change.' : '');
+      (loadDraft() ? ' Your unfinished meeting keeps its own copy, so it won\'t change.' : '') +
+      (!isApp && /Android/i.test(navigator.userAgent) ? ' Got the Android app? Go back to the message, press and hold the link, tap Share, then Meeting Copilot.' : '');
     $('#btnLoadPlan').onclick = () => {
       if (!store(storage.KEYS.plan, p)) return;
       plan = p; renderHome(); show('home'); toast('Plan loaded: ' + splitTitle(p.title).name, '#homeMsg');
@@ -435,7 +442,8 @@ function takeHash() {   // the web version: the link opened this page
   receiveLink(h);
 }
 if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {   // the Android app: the link opened the app
-  const take = () => window.Capacitor.nativePromise('Link', 'take', {}).then(d => receiveLink(d && d.url)).catch(() => {});
+  const take = () => window.Capacitor.nativePromise('Link', 'take', {})
+    .then(d => { if (d && d.url) receiveLink(d.url); else if (d && d.text) receiveText(d.text); }).catch(() => {});
   window.Capacitor.addListener('Link', 'link', take);   // arrived while open
   take();                                                // opened the app
 }
