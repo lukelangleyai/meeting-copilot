@@ -195,3 +195,15 @@ test('parseDraft: mangled backups are refused or cleaned, never trusted', () => 
   assert.equal(d.m.interim, '');
   assert.equal(MC.parseDraft({ m: { start: 1, chunks: [] } }).title, 'Meeting');
 });
+
+test('Luke reading his own wrap-up prompt is not a decision, even half-heard in a noisy room', () => {
+  const said = t => MC.buildNotes(Object.assign(MC.newMeeting(START), { chunks: [{ t: 296, text: t }] }), PLAN, START).notes;
+  const garbled = "We we re we recapped on what we agreed and the confirm the next step and do all the rest of stuff and then cool sweet Ah that's fun okay";
+  assert.match(said(garbled), /DECISIONS \(auto-picked — check\)\n- \(none picked up\)/);
+  assert.match(said("Yep that works, let's go with the Friday screenshot"), /- Yep that works/, 'a real decision still counts');
+});
+
+test('echoes: most of a script line heard counts; a line sharing a few words does not', () => {
+  assert.ok(MC.echoes(PLAN, 'recap what we agreed confirm the next step thanks'));
+  assert.equal(MC.echoes(PLAN, 'we agreed on the price'), false);
+});

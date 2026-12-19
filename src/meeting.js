@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=19';
-import { txt } from './plan.js?v=19';
-import { hits, rankObjections, tokens, words, offered, SERVICE } from './match.js?v=19';
+import { arr } from './util.js?v=20';
+import { txt } from './plan.js?v=20';
+import { hits, rankObjections, tokens, words, offered, near, SERVICE } from './match.js?v=20';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {} };
@@ -75,11 +75,24 @@ export function checkChecklist(M, plan, text) {
 }
 
 /* ===================== Luke's own words ===================== */
+export const WRAP_UP = 'Recap what you agreed, check the next step, thank them.';   // the prompt once everything's covered
+// Luke's own lines from the plan: the disclosure, the "say next" prompts, the card answers, the wrap-up prompt.
+const scriptLines = plan => [plan.disclosure, WRAP_UP, ...arr(plan.checklist).map(c => c.say), ...arr(plan.objections).filter(o => !o.watch).map(o => o.answer)];
+// Is this line Luke reading (or half-reading) one of his own lines? Looser than scripted(): most of a script line's words
+// turn up, whatever else was said around them. Used to keep his prompts out of the auto-picked decisions and actions:
+// reading "Recap what you agreed…" isn't a decision.
+export function echoes(plan, text) {
+  const heard = words(text); if (heard.length < 3) return false;
+  return scriptLines(plan).some(line => {
+    const need = [...new Set(words(line || ''))]; if (need.length < 4) return false;
+    return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
+  });
+}
 // Is this Luke reading one of his own lines from the plan (the disclosure, a "say next" prompt, a card's answer)?
 // Most of the line's words and most of what was heard have to overlap, so a client line sharing a word or two isn't caught.
 export function scripted(plan, text) {
   const heard = new Set(words(text)); if (heard.size < 3) return false;
-  return [plan.disclosure, ...arr(plan.checklist).map(c => c.say), ...arr(plan.objections).filter(o => !o.watch).map(o => o.answer)].some(line => {
+  return scriptLines(plan).some(line => {
     const need = new Set(words(line || '')); if (need.size < 3) return false;
     const both = [...need].filter(w => heard.has(w)).length;
     return both / need.size >= .6 && both / heard.size >= .6;

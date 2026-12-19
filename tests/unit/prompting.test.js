@@ -37,7 +37,7 @@ test('partial speech pops a card but is not logged (the final text will be)', ()
 test('if the best card was just shown, the next best one shows instead', () => {
   const M = meeting();
   M.shown['What are the tiers?'] = T0;
-  assert.equal(MC.checkObjections(M, PLAN, 'what packages have you got', true, T0 + 1000).title, 'What do I get?');
+  assert.equal(MC.checkObjections(M, PLAN, 'what packages do you have and what is included', true, T0 + 1000).title, 'What do I get?');
   assert.deepEqual(M.objHits.map(o => o.title), ['What are the tiers?'], 'the notes log the best fit, not the one shown');
 });
 

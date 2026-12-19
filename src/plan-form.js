@@ -1,6 +1,6 @@
 /* The plan editor as a plain form: no code, nothing to get wrong. Builds the form from a plan, and reads it back.
    Every value goes in through .value / .textContent, never as HTML, so a plan can't run anything. */
-import { arr } from './util.js?v=19';
+import { arr } from './util.js?v=20';
 
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
