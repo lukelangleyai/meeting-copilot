@@ -32,6 +32,27 @@ test('live screen starts listening in en-AU and shows the first item', async ({ 
   await expect(page.locator('#lvConfirm li')).toHaveCount(3);
 });
 
+test('speech missed it: one tap on "If they ask" shows the answer, and it goes in the notes', async ({ page }) => {
+  await startMeeting(page); await listening(page);
+  await page.locator('#lvQuick').getByRole('button', { name: 'How much?' }).click();
+  await expect(page.locator('#objCard')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#objTitle')).toHaveText('How much?');
+  await expect(page.locator('#objAnswer')).toContainText('check-up is free');
+  await expect(page.locator('#lvQuick')).not.toContainText(/watch-?out/i);
+  await endMeeting(page);
+  await expect(page.locator('#rvCards')).toContainText('How much?');
+});
+
+test('"Done, next" moves on when speech missed it, and goes away once all are covered', async ({ page }) => {
+  await startMeeting(page); await listening(page);
+  await page.locator('#lvNext').click();
+  await expect(page.locator('#lvStep')).toHaveText('2 of 5');
+  await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
+  for (let i = 0; i < 4; i++) await page.locator('#lvNext').click();
+  await expect(page.locator('#lvNow')).toHaveText('All covered — wrap up');
+  await expect(page.locator('#lvNext')).toBeHidden();
+});
+
 test('a client question pops the right answer card', async ({ page }) => {
   await startMeeting(page); await listening(page);
   await say(page, "So how much is it going to cost me?");

@@ -1,6 +1,6 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=17';
-import { elapsed } from './meeting.js?v=17';
+import { arr, esc, mmss } from './util.js?v=18';
+import { elapsed } from './meeting.js?v=18';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;

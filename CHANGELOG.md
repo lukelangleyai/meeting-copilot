@@ -2,6 +2,12 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **Cards pop in noisy rooms.** A misheard word ("packeges", "instagrem") or one word lost to background noise no longer stops the answer card or the checklist tick. Short phrases and anything with "not" still need every word, so cards don't pop by mistake.
+- **"If they ask" buttons.** Every prepared answer is one tap away on the meeting screen, for when listening misses the question. Tapped answers go in the notes too.
+- **"Done, next" button.** One tap on the question card moves to the next question when the answer wasn't picked up.
+
 ## 0.3.3
 
 - **Plan links can open the app straight away** once the site confirms the app (one file on GitHub Pages; until then, press and hold the link → Share → Meeting Copilot, which the web page now says too).

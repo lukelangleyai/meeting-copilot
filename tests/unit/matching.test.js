@@ -124,3 +124,41 @@ test('every sample checklist keyword is heard as itself', () => {
 test('Luke saying "I\'ll send it through tonight" does not pop "Send it in writing"', () => {
   assert.equal(topCard("I'll send it through tonight"), null);
 });
+
+/* ===================== noisy rooms: misheard and missed words ===================== */
+test('near: one letter out counts for longer words; short words and numbers stay exact', () => {
+  assert.ok(MC.near('packag', 'package'), 'a letter added');
+  assert.ok(MC.near('instagram', 'instagran'), 'a letter changed');
+  assert.ok(MC.near('underscor', 'undrscor'), 'a letter dropped');
+  assert.equal(MC.near('not', 'no'), false, 'short words exact');
+  assert.equal(MC.near('time', 'tame'), false, '4 letters: exact');
+  assert.equal(MC.near('12000', '1200'), false, 'numbers exact');
+  assert.equal(MC.near('includ', 'exclud'), false, 'two letters out');
+});
+
+test('a misheard word still pops the card', () => {
+  assert.equal(topCard('what packeges do you have'), 'What are the tiers?');
+  assert.equal(topCard('can you sent it thru'), null, 'two words wrong in a short trigger: no guess');
+});
+
+test('a 3+ word question with one word lost to noise still pops the card', () => {
+  assert.equal(topCard('what does it involved'), 'What do I get?', 'misheard ending');
+  assert.equal(topCard('what does the cost after'), 'What are the tiers?', '"it" lost in the noise');
+  assert.equal(topCard('walk me through'), 'What do I get?', '"it" dropped');
+});
+
+test('a full match beats a match with a word missed', () => {
+  const t = MC.words('what is the monthly cost');
+  assert.ok(MC.fit(t, 'what is the monthly cost') > MC.fit(MC.words('what is the monthly'), 'what is the monthly cost'));
+});
+
+test('one missed word never flips the meaning or rests on tiny words', () => {
+  assert.equal(topCard("it's not a bad time"), null, '"not a good time" needs every word');
+  assert.equal(topCard("I'll put it in writing"), null, '"what is in it" with "what" missing proves nothing');
+  assert.equal(topCard("I'm not busy at the moment"), null, 'negated start stays turned down');
+});
+
+test('checklist keywords forgive a misheard word too', () => {
+  assert.ok(MC.hits('can I grab a screnshot of your profile', ['screenshot']));
+  assert.ok(MC.hits('your instagrem handle', ['instagram']));
+});

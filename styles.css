@@ -136,6 +136,8 @@ textarea:focus, input[type=text]:focus { border-color: rgba(217, 119, 87, .55); 
 
 /* The one loud thing on the screen */
 .now { background: var(--surface-2); border-radius: var(--r-hero); padding: 22px 22px 24px; }
+.now-next { width: 100%; margin-top: 18px; background: var(--surface-3); }
+.now-next[hidden] { display: none; }
 .now-title { font-size: 1.75rem; font-weight: 650; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
 .now-say { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .say-label { font-size: var(--t-sm); font-weight: 600; color: var(--text-3); }
@@ -198,6 +200,10 @@ textarea:focus, input[type=text]:focus { border-color: rgba(217, 119, 87, .55); 
 .steps li.auto .box::after { border-color: var(--done); }
 
 /* Disclosure rows */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick button { min-height: 48px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: var(--surface-2);
+  color: var(--text); font-size: var(--t-body); font-weight: 600; cursor: pointer; text-align: left; }
+.quick button:active { background: var(--surface-3); }
 .facts { background: var(--surface-1); border-radius: var(--r-group); }
 .facts summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 14px 0 18px;
   color: var(--text-2); font-size: var(--t-md); font-weight: 500; cursor: pointer; list-style: none; }

@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=17';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=17';
+import { arr, esc, mmss, splitTitle } from './util.js?v=18';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=18';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout } from './meeting.js?v=17';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=17';
-import * as storage from './storage.js?v=17';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=17';
-import './native-speech.js?v=17';
-import { hasPlan, linkToPlan } from './planlink.js?v=17';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards } from './meeting.js?v=18';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=18';
+import * as storage from './storage.js?v=18';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=18';
+import './native-speech.js?v=18';
+import { hasPlan, linkToPlan } from './planlink.js?v=18';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -135,6 +135,7 @@ function renderLive() {
   $('#lvNow').textContent = cur ? cur.label : 'All covered — wrap up';
   $('#lvDots').innerHTML = mplan.checklist.map(c => `<i class="${M.done[c.id] ? 'done' : (c === cur ? 'cur' : '')}"></i>`).join('');
   $('#lvStep').textContent = cur ? `${mplan.checklist.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`;
+  $('#lvNext').hidden = !cur;
   $('#lvSay').textContent = cur ? cur.say : 'Recap what you agreed, confirm the next step, thank them.';
   $('#checklist').innerHTML = mplan.checklist.map(c =>
     `<li data-id="${esc(c.id)}" class="${M.done[c.id] ? 'done' + (M.done[c.id] === 'auto' ? ' auto' : '') : ''} ${c === cur ? 'cur' : ''}"><span class="box"></span><span>${esc(c.label)}</span></li>`).join('');
@@ -149,6 +150,12 @@ $('#checklist').addEventListener('click', e => {      // tap to tick / untick by
   const id = li.dataset.id;
   if (M.done[id]) delete M.done[id]; else M.done[id] = 'manual';
   M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
+  renderLive(); saveDraft();
+});
+// Done, next: tick the item on screen by hand (speech missed it) and move on. Same as tapping it in the list.
+$('#lvNext').addEventListener('click', () => {
+  const cur = curItem(); if (!cur) return;
+  M.done[cur.id] = 'manual'; M.manual[cur.id] = true; delete M.heard[cur.id];
   renderLive(); saveDraft();
 });
 function renderConfirm() {   // drawn once per meeting so typing isn't interrupted
@@ -187,6 +194,9 @@ function renderFacts() {
     const { label, value, icon: ic } = factParts(f);
     return `<li class="tile fact">${icon(ic)}${label ? `<span class="fact-label">${esc(label)}</span>` : ''}<span class="fact-value">${esc(value)}</span></li>`;
   };
+  const quick = quickCards(mplan);
+  $('#quickCard').hidden = !quick.length;
+  $('#lvQuick').innerHTML = quick.map((o, i) => `<button type="button" data-q="${i}">${esc(o.title)}</button>`).join('');
   $('#lvFacts').innerHTML = wide('i-alert', 'warn', 'Watch-outs', mplan.watchouts) + wide('i-diff', '', 'Mismatches', mplan.mismatches) +
     (arr(mplan.facts).length ? `<ul class="fact-grid">${arr(mplan.facts).map(fact).join('')}</ul>` : '');
 }
@@ -219,6 +229,11 @@ $('#objClose').addEventListener('click', e => { e.stopPropagation(); hideObjecti
   };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 })();
+
+$('#lvQuick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-q]'); if (!b) return;
+  const o = quickCards(mplan)[+b.dataset.q]; if (o) { showObjection(tapCard(M, o)); saveDraft(); }
+});
 
 // The decisions live in meeting.js; these apply them to the page.
 function checkObjections(text, final) { const o = decideCard(M, mplan, text, final); if (o) showObjection(o); }
