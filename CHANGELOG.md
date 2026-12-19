@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.10
 
 - **Answers to tap.** Each "still to confirm" question now shows its answers as big buttons, on the topic it belongs to and in the confirm list: "Right address: 31a or 31?" gives **31a** and **31**, "…correct?" gives **Yes** and **No**. One tap fills the answer and, once the topic's questions are answered, moves the meeting on. **Other…** opens the box to type. Speech can miss a reply; a tap never does. Agents can set the buttons themselves after ` | `, e.g. `Right address | 31 Example Ave / 31a Example Ave`.
 
