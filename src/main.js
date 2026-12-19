@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=20';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=20';
+import { arr, esc, mmss, splitTitle } from './util.js?v=21';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=21';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP } from './meeting.js?v=20';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=20';
-import * as storage from './storage.js?v=20';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=20';
-import './native-speech.js?v=20';
-import { hasPlan, linkToPlan } from './planlink.js?v=20';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand } from './meeting.js?v=21';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=21';
+import * as storage from './storage.js?v=21';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=21';
+import './native-speech.js?v=21';
+import { hasPlan, linkToPlan } from './planlink.js?v=21';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -148,14 +148,14 @@ function renderTail() {   // cheap: runs on every partial result, leaves the che
 $('#checklist').addEventListener('click', e => {      // tap to tick / untick by hand
   const li = e.target.closest('li'); if (!li) return;
   const id = li.dataset.id;
-  if (M.done[id]) delete M.done[id]; else M.done[id] = 'manual';
-  M.manual[id] = true; delete M.heard[id];   // your tap wins: auto-ticking leaves this item alone from now on
+  if (M.done[id]) { delete M.done[id]; delete M.awaiting[id]; M.manual[id] = true; delete M.heard[id]; }   // your tap wins
+  else for (const { item, reply } of tickByHand(M, mplan, id)) prefill(item, reply);
   renderLive(); saveDraft();
 });
 // Done, next: tick the item on screen by hand (speech missed it) and move on. Same as tapping it in the list.
 $('#lvNext').addEventListener('click', () => {
   const cur = curItem(); if (!cur) return;
-  M.done[cur.id] = 'manual'; M.manual[cur.id] = true; delete M.heard[cur.id];
+  for (const { item, reply } of tickByHand(M, mplan, cur.id)) prefill(item, reply);
   renderLive(); saveDraft();
 });
 function renderConfirm() {   // drawn once per meeting so typing isn't interrupted

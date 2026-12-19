@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=20';
-import { txt } from './plan.js?v=20';
-import { hits, rankObjections, tokens, words, offered, near, SERVICE } from './match.js?v=20';
+import { arr } from './util.js?v=21';
+import { txt } from './plan.js?v=21';
+import { hits, rankObjections, tokens, words, offered, near, SERVICE } from './match.js?v=21';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {} };
@@ -102,17 +102,20 @@ export function scripted(plan, text) {
 // not a question, not Luke offering something, not reading his script, not an objection,
 // and it carries the topic's words, a number, or an answer word (yes, no, closed, Saturday…).
 const QUESTION_START = new Set('is are am do does did can could would will what which where when how who whose why should shall'.split(' '));
+const LEAD_IN = new Set('so and ok okay um uh ah well just quick one but hey now look anyway'.split(' '));
 const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exactly sure definitely closed open shut both neither either ' +
   'two three four five six seven eight nine ten eleven twelve thirty half quarter noon midday ' +
   'monday tuesday wednesday thursday friday saturday sunday morning afternoon evening').split(' '));
 export function looksLikeAnswer(plan, text, item) {
   const raw = String(text).trim().toLowerCase();
-  if (!raw || raw.endsWith('?') || QUESTION_START.has(raw.split(/[^a-z0-9']+/)[0])) return false;
+  const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !LEAD_IN.has(w));   // "so which one is right" is a question
+  if (!raw || raw.endsWith('?') || QUESTION_START.has(first)) return false;
   const toks = tokens(text);
   if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
   if (scripted(plan, text)) return false;                                        // Luke reading his next prompt
   if (rankObjections(plan, text).length) return false;                           // "I'm flat out at the moment"
-  return hits(text, item.keywords) || toks.some(t => /\d/.test(t.w) || ANSWER_WORD.has(t.w) || ANSWER_WORD.has(t.w + 's'));
+  return hits(text, item.keywords) || toks.some(t => /\d/.test(t.w)) ||
+    raw.split(/[^a-z0-9']+/).some(w => ANSWER_WORD.has(w) || ANSWER_WORD.has(w.replace(/s$/, '')));   // raw words: "twelve" stems to "twelv"
 }
 // The reply comes in the next few lines after the question: the first of the next three that looks like an answer.
 // Lines that don't (Luke's "I'll send it through", a question back, an objection) are skipped; if none of the three
@@ -126,6 +129,16 @@ export function captureAnswers(M, plan) {
     if (reply || !item || typeof from !== 'number' || M.chunks.length >= from + 3) delete M.awaiting[id];
   }
   return found;
+}
+
+// Ticked by hand ("Done, next" or a tap): the reply may already have been said, or may come next. Look from just after
+// the topic's question was heard (or, if it wasn't, the last line only, so the previous topic's answer isn't grabbed)
+// up to three lines on, same as an item ticked by voice. Returns [{ item, reply }] like captureAnswers.
+export function tickByHand(M, plan, id) {
+  const from = M.heard[id] !== undefined ? M.heard[id] : Math.max(0, M.chunks.length - 1);
+  M.done[id] = 'manual'; M.manual[id] = true; delete M.heard[id];
+  M.awaiting[id] = from;
+  return captureAnswers(M, plan);
 }
 
 /* ===================== one heard line ===================== */

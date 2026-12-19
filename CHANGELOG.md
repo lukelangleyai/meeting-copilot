@@ -2,6 +2,12 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **Answer boxes fill themselves for plans sent as a message.** Plans from an assistant often have no "words that tick it off", so topics never ticked by voice and heard answers never reached the "Still to confirm" boxes. Topics now get those words from their own name ("Confirm address" → address), so the reply lands in the box.
+- **"Done, next" catches the answer too.** If you tap it, the answer just said (or said next) still goes in the box. It never grabs the previous topic's answer.
+- A question that starts "so which…" or "and what…" is no longer mistaken for an answer.
+
 ## 0.3.6
 
 - **Fewer wrong cards.** Short phrases like "have a think" or "what would you do" now need their words in order, so "I think the reviews are good" or "what time do you finish" no longer pop a card.

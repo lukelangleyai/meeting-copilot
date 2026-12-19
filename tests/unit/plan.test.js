@@ -39,8 +39,8 @@ test('fills in missing checklist ids, labels and say lines', () => {
   const c = MC.cleanPlan({ title: 'T', checklist: [{}, { label: 'Second' }, { id: 'x', label: 'Third', say: 'Ask it' }] });
   assert.deepEqual(c.checklist, [
     { id: 'item0', label: 'Item 1', keywords: [], say: '' },
-    { id: 'item1', label: 'Second', keywords: [], say: 'Second' },
-    { id: 'x', label: 'Third', keywords: [], say: 'Ask it' }
+    { id: 'item1', label: 'Second', keywords: ['second'], say: 'Second' },
+    { id: 'x', label: 'Third', keywords: ['third'], say: 'Ask it' }
   ]);
 });
 

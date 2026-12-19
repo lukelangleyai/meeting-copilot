@@ -113,6 +113,28 @@ A: It pays for itself.
   await expect(answers(page).first().getByLabel('Your answer')).toHaveValue('It pays for itself.');
 });
 
+test('a plan sent as a message: hearing the question and reply ticks the topic and fills the answer box', async ({ page }) => {
+  await page.locator('summary', { hasText: 'Paste a plan from a message' }).click();
+  await page.locator('#planText').fill(`With: Harbour Cafe — check-in
+Cover:
+- Confirm address | Is it 12a or 12 Example St?
+- Confirm Saturday hours | Are you open Saturdays?
+Confirm:
+- Right address: 12a or 12?
+- Saturday hours: which is right?`);
+  await page.locator('#btnUseText').click();
+  await page.locator('#btnSavePlan').click();
+  await startMeeting(page); await listening(page);
+  await say(page, 'Quick one, is your address 12a or just 12?');
+  await say(page, "It's 12a");
+  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 12a");
+  await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
+  await say(page, 'and Saturday, are you open?');
+  await page.locator('#lvNext').click();
+  await say(page, "No, we're closed Saturdays");
+  await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue("No, we're closed Saturdays");
+});
+
 test('HTML in a plan is shown as text, never run', async ({ page }) => {
   await page.getByLabel("Who it's with").fill('<img src=x onerror="window.__pwned=1"> — test');
   await topics(page).first().getByLabel('Topic').fill('<b>bold</b>');

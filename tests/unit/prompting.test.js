@@ -176,3 +176,51 @@ test('a tapped card is logged for the notes once, and rests like a heard one', (
   assert.equal(M.objHits.length, 1, 'tapping twice in a row logs it once');
   assert.equal(MC.checkObjections(M, PLAN, o.triggers[0] || o.title, true, T0 + 50000), null, 'speech catching up does not pop it again');
 });
+
+/* ---------- plans with no trigger words (sent as a message) ---------- */
+const TEXT_PLAN = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [
+  { id: 'a', label: 'Confirm address', say: 'Is it 12a or 12 Example St?' },
+  { id: 'b', label: 'Confirm Saturday hours', say: 'Are you open Saturdays?' },
+  { id: 'c', label: 'Baseline screenshot', say: 'Can I grab a screenshot of your Google profile?' }],
+  toConfirm: ['Right address: 12a or 12?', 'Saturday hours: which is right?', 'Baseline screenshot sent?'] });
+
+test('a topic with no trigger words gets them from its label (and house numbers in its prompt)', () => {
+  assert.deepEqual(MC.autoKeywords('Confirm address', 'Is it 31a or 31 Crombie Ave?'), ['address', '31a']);
+  assert.deepEqual(MC.autoKeywords('Confirm Saturday hours'), ['saturday', 'hours']);
+  assert.deepEqual(TEXT_PLAN.checklist[2].keywords, ['baseline', 'screenshot']);
+  assert.deepEqual(MC.cleanPlan(SAMPLE).checklist[0].keywords, SAMPLE.checklist[0].keywords, 'given words are kept as they are');
+});
+
+test('plan sent as a message: asking, then the reply, ticks the topic and fills its answer box', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'Quick one, is your address 12a or just 12?', T0 + 1000);
+  hear(TEXT_PLAN, M, "It's 12a", T0 + 4000);
+  assert.equal(M.done.a, 'auto');
+  assert.equal(M.answers[0], "It's 12a");
+  hear(TEXT_PLAN, M, 'And on Saturday, are you open?', T0 + 9000);
+  hear(TEXT_PLAN, M, "No, we're closed Saturdays", T0 + 12000);
+  assert.equal(M.answers[1], "No, we're closed Saturdays");
+});
+
+test('ticked by hand: a reply just heard, or the next line, still fills the box', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'so which one is right', T0 + 1000);
+  hear(TEXT_PLAN, M, 'twelve a, the website is wrong', T0 + 3000);
+  for (const { item, reply } of MC.tickByHand(M, TEXT_PLAN, 'a')) MC.prefillAnswers(M, TEXT_PLAN, item, reply);
+  assert.equal(M.answers[0], 'twelve a, the website is wrong', 'reply already said');
+  const M2 = meeting();
+  MC.tickByHand(M2, TEXT_PLAN, 'b');
+  hear(TEXT_PLAN, M2, 'closed on Saturdays', T0 + 5000);
+  assert.equal(M2.answers[1], 'closed on Saturdays', 'reply after the tap');
+});
+
+test('ticked by hand never grabs the previous topic\'s answer', () => {
+  const M = meeting();
+  hear(TEXT_PLAN, M, 'is your address 12a or 12?', T0 + 1000);
+  hear(TEXT_PLAN, M, "It's 12a", T0 + 3000);
+  hear(TEXT_PLAN, M, 'and Saturday, are you open?', T0 + 6000);
+  MC.tickByHand(M, TEXT_PLAN, 'b');
+  assert.equal(M.answers[1], undefined, 'not "It\'s 12a"');
+  hear(TEXT_PLAN, M, "No, we're closed Saturdays", T0 + 9000);
+  assert.equal(M.answers[1], "No, we're closed Saturdays");
+});
