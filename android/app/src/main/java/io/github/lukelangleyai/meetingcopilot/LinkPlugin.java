@@ -1,5 +1,6 @@
 package io.github.lukelangleyai.meetingcopilot;
 
+import android.content.ComponentName;
 import android.content.Intent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -47,6 +48,18 @@ public class LinkPlugin extends Plugin {
         else if (pendingText != null) ret.put("text", pendingText);
         pending = null; pendingText = null;
         call.resolve(ret);
+    }
+
+    /** Notes or a follow-up going out: Android's share sheet, so Luke picks the app and sends it himself. Leaves this app off the list. */
+    @PluginMethod
+    public void share(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text.isEmpty() || text.length() > 200000) { call.reject("nothing to share"); return; }
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        Intent chooser = Intent.createChooser(send, call.getString("title", "Share"));
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] { new ComponentName(getContext(), MainActivity.class) });
+        getActivity().startActivity(chooser);
+        call.resolve();
     }
 
     private static String sharedText(Intent intent) {

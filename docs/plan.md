@@ -90,7 +90,7 @@ Limits: plan JSON ≤ 200 KB (existing), library ≤ 50 plans, notes ≤ 200. On
 2. **Pre-flight (day before + in the car park):** Home → Dry run → checks go green (see §7) → optional 2-min rehearsal with typed lines.
 3. **Meeting:** Start → disclosure page → Live. Mic status shows Listening / Offline (type box opens) / Blocked. Objection cards, auto-tick, confirm answers as v1.
 4. **Crash/resume:** tab killed → Home shows Unfinished meeting → Resume uses the **plan snapshot**, not the current active plan.
-5. **Wrap-up:** End → notes/follow-up/transcript → Save / Copy for Claude / Discard. Saved note links to `planId`.
+5. **Wrap-up:** End → notes/follow-up/transcript → Save / Send to Claude (share sheet) / Send follow-up / Discard. Saved note links to `planId`.
 6. **Backup:** Library → Export all (plans + notes) as a `.json` download; Import merges by id, never silently overwrites.
 7. **Update:** new version deployed → SW installs in background → "Update ready" banner on Home only (never during Live) → tap to reload.
 

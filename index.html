@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=19">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -164,6 +164,7 @@
   <section class="tile tile-write">
     <h2 class="tile-head"><span class="chip"><svg class="ico"><use href="#i-mail"/></svg></span><label for="rvFollow">Follow-up message</label></h2>
     <textarea class="sheet sheet-short" id="rvFollow"></textarea>
+    <button class="btn btn-tonal" id="btnShareFollow">Send follow-up</button>
   </section>
   <details class="facts">
     <summary>Edit notes text<svg class="ico chev"><use href="#i-chev"/></svg></summary>
@@ -175,7 +176,7 @@
   </details>
   <div class="actions actions-sticky">
     <button class="btn btn-primary" id="btnSaveNotes">Save notes</button>
-    <button class="btn btn-tonal" id="btnCopyClaude">Copy for Claude</button>
+    <button class="btn btn-tonal" id="btnCopyClaude">Send to Claude</button>
   </div>
   <button class="btn btn-quiet btn-danger" id="btnDiscard">Discard notes</button>
   <p class="toast" id="rvMsg" role="status" aria-live="polite"></p>
@@ -197,6 +198,6 @@
   </div>
 </main>
 
-<script type="module" src="src/main.js?v=18"></script>
+<script type="module" src="src/main.js?v=19"></script>
 </body>
 </html>

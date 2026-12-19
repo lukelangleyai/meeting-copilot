@@ -2,6 +2,11 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **Notes out in one tap.** "Send to Claude" opens Android's share sheet with your notes and the instructions for Claude, so no more copy, switch apps, paste. Pick Claude, Muse or anything else.
+- **Send follow-up.** A button under the follow-up message opens the share sheet with just that message, ready for Messages, WhatsApp or email. You still pick who gets it and send it yourself.
+
 ## 0.3.4
 
 - **Cards pop in noisy rooms.** A misheard word ("packeges", "instagrem") or one word lost to background noise no longer stops the answer card or the checklist tick. Short phrases and anything with "not" still need every word, so cards don't pop by mistake.

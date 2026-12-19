@@ -1,6 +1,6 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=18';
-import { elapsed } from './meeting.js?v=18';
+import { arr, esc, mmss } from './util.js?v=19';
+import { elapsed } from './meeting.js?v=19';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -39,7 +39,7 @@ export function coverage(notes) {
   return { ok: lines.filter(l => /^✓ /.test(l)).length, all: lines.filter(l => /^[✓✗] /.test(l)).length };
 }
 export const fullText = (notes, follow, transcript) => `${notes}\n\nFOLLOW-UP DRAFT\n${follow}\n\nTRANSCRIPT (auto, no speaker labels)\n${transcript}`;
-// What "Copy for Claude" puts on the clipboard.
+// What "Send to Claude" sends (or copies, where there's no share sheet).
 export const claudePrompt = (watchouts, text) =>
   `Below are my auto-notes and a raw transcript from an in-person meeting (no speaker labels; speech-to-text, so expect errors). ` +
   `Write, in Australian English, short and plain: 1) a 3-line summary, 2) decisions, 3) action items with owners (me or them), ` +
