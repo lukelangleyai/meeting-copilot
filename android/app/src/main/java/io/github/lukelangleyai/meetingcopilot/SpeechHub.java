@@ -30,6 +30,8 @@ final class SpeechHub {
     /** Changes every time listening starts afresh, so the page can tell old line numbers from new ones. */
     static volatile String run = "";
     static volatile String lang = "en-AU";
+    /** Words from the meeting plan to listen out for (names, house numbers). Android 13+ recognisers may use them. */
+    static volatile java.util.ArrayList<String> hints = new java.util.ArrayList<>();
 
     private SpeechHub() {}
 

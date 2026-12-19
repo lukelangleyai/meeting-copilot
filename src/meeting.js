@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=24';
-import { txt, autoKeywords } from './plan.js?v=24';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=24';
+import { arr } from './util.js?v=25';
+import { txt, autoKeywords } from './plan.js?v=25';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=25';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {} };

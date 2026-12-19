@@ -29,6 +29,13 @@ public class SpeechPlugin extends Plugin implements SpeechHub.Listener {
     @PluginMethod
     public void start(PluginCall call) {
         SpeechHub.lang = call.getString("lang", "en-AU");
+        java.util.ArrayList<String> hints = new java.util.ArrayList<>();
+        com.getcapacitor.JSArray a = call.getArray("hints");
+        if (a != null) for (int k = 0; k < a.length() && hints.size() < 40; k++) {
+            String h = a.optString(k, "").trim();
+            if (!h.isEmpty() && h.length() <= 40) hints.add(h);
+        }
+        SpeechHub.hints = hints;
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             requestPermissionForAlias("microphone", call, "afterMic");
             return;

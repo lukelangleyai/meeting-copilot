@@ -2,6 +2,11 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+- **Hears the plan's names better (Android 13+, where the phone supports it).** When the meeting starts, the app gives the phone's speech service a short list of words from the plan to listen out for: names, street names and house numbers ("31a", "Example Ave", the business name), plus the answers to tap and the words that tick topics off. Speech services that don't use such a list just ignore it. Nothing else is sent.
+- **Fixed:** a question with its choice in brackets, like "The right address (12 or 12A)", now shows **12** and **12A** as buttons, not "The right address (12" and "12A)".
+
 ## 0.3.10
 
 - **Answers to tap.** Each "still to confirm" question now shows its answers as big buttons, on the topic it belongs to and in the confirm list: "Right address: 31a or 31?" gives **31a** and **31**, "…correct?" gives **Yes** and **No**. One tap fills the answer and, once the topic's questions are answered, moves the meeting on. **Other…** opens the box to type. Speech can miss a reply; a tap never does. Agents can set the buttons themselves after ` | `, e.g. `Right address | 31 Example Ave / 31a Example Ave`.

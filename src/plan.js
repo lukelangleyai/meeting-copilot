@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=24';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=24';
+import { arr } from './util.js?v=25';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=25';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -124,7 +124,8 @@ const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from 
 const upFirst = s => /^[a-z]+\b/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
 function guessOptions(text) {
   const t = text.replace(/\?\s*$/, '').trim();
-  const tail = (t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t).trim();
+  const br = t.match(/\(([^()]*\sor\s[^()]*)\)$/i);   // "The right address (12 or 12A)": the choice is in the brackets
+  const tail = br ? br[1].trim() : (t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t).trim();
   if (/\sor\s/i.test(tail)) {
     const parts = tail.replace(/^(is it|is that|are you|are they|do you|was it|which is it)\s+/i, '')
       .split(/\s*,\s*|\s+or\s+/i).map(x => x.replace(/^(just|the|either)\s+/i, '').trim()).filter(Boolean);
@@ -139,6 +140,49 @@ export function splitQuestion(q) {
   const text = (k >= 0 ? s.slice(0, k) : s).trim();
   const listed = k >= 0 ? s.slice(k + 3).split('/').map(x => x.trim()).filter(Boolean).slice(0, 5) : [];
   return { text, options: listed.length ? listed : guessOptions(text) };
+}
+
+/* Words to tell the phone's speech recogniser to listen out for: names and numbers from the plan that it has
+   never heard ("Example Ave", "31a", "Harbour Cafe"), plus the words that tick topics off. The Android app passes
+   them on; a recogniser that doesn't use them just ignores them. Most useful first, at most 40. */
+const HINT_SKIP = new Set('i a an is it if or and but so do does did can has have will was are any no yes ok okay'.split(' '));
+const NAME = /^\p{Lu}[\p{L}']+$/u, HOUSE = /^\d{1,4}[a-z]?$/i;   // "Example", "Café"; "31", "12a"
+function namePhrases(s) {   // runs of capitalised words, with house numbers: "The Harbour Cafe", "31 Example Ave"
+  const out = [];
+  for (const part of String(s || '').split(/[.!?:;,\n|/()"\u2014\u2013]+/)) {
+    const words = part.trim().split(/\s+/).filter(Boolean);
+    let run = [], first = true;
+    const flush = () => {
+      while (run.length && (HINT_SKIP.has(run[0].toLowerCase()) || PLAIN.has(run[0].toLowerCase()))) run.shift();
+      const named = run.filter(w => !HOUSE.test(w));
+      // a lone capitalised word that starts the line ("Saturday hours") is just a capital letter, not a name
+      if (named.length && !(first && run.length === 1)) out.push(run.join(' '));
+      run = [];
+    };
+    words.forEach((w, i) => {
+      const clean = w.replace(/^[^\p{L}\d]+|[^\p{L}\d']+$/gu, '');
+      if (!w.includes('@') && (NAME.test(clean) || HOUSE.test(clean))) { if (!run.length) first = i === 0; run.push(clean); }
+      else flush();
+    });
+    flush();
+  }
+  return out;
+}
+export function planHints(p) {
+  if (!p) return [];
+  const qs = arr(p.toConfirm).map(splitQuestion);
+  const phrases = [
+    ...qs.flatMap(q => q.options.filter(o => !/^(yes|no|\d+)$/i.test(o))),
+    ...[p.title, p.who, p.where, ...arr(p.facts), ...qs.map(q => q.text), ...arr(p.checklist).map(c => c.label)].flatMap(namePhrases),
+    ...arr(p.checklist).flatMap(c => arr(c.keywords)),
+    ...arr(p.objections).flatMap(o => arr(o.triggers)),
+  ];
+  const seen = new Set(), out = [];
+  for (const h of phrases.map(x => String(x).trim()).filter(x => x.length >= 2 && x.length <= 40)) {
+    const k = h.toLowerCase();
+    if (!seen.has(k)) { seen.add(k); out.push(h); }
+  }
+  return out.slice(0, 40);
 }
 
 // A plan with no follow-up (most plans sent as a message) still gets a draft to edit, not an empty box.

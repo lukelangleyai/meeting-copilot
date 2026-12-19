@@ -120,3 +120,33 @@ test('splitQuestion: answers to tap, listed by the agent or worked out from the 
   assert.deepEqual(o('Owner name'), []);
   assert.deepEqual(MC.splitQuestion('Right address: 31a or 31? | 31a / 31 Example Ave'), { text: 'Right address: 31a or 31?', options: ['31a', '31 Example Ave'] });
 });
+
+test('splitQuestion: a choice in brackets at the end gives those answers', () => {
+  assert.deepEqual(MC.splitQuestion('The right address (12 or 12A)').options, ['12', '12A']);
+});
+
+test('planHints: names, house numbers and answers from the plan, most useful first, no junk', () => {
+  const r = MC.parsePlanText(`Meeting: Harbour Cafe — friendly check-in
+With: Sam Nguyen, owner
+Where: 12 Example St, Burleigh Heads
+Cover: Reassure first; Confirm address; Confirm Saturday hours; Confirm Instagram
+Confirm:
+- Right address: 12a or 12 Example St?
+- Saturday hours which is right?
+- Instagram @harbourcafe__ correct?`);
+  const h = MC.planHints(r.plan);
+  assert.deepEqual(h.slice(0, 2), ['12a', '12 Example St'], 'the answers to tap come first');
+  assert.deepEqual(h.slice(2, 5).sort(), ['Burleigh Heads', 'Harbour Cafe', 'Sam Nguyen']);
+  assert.ok(h.includes('reassure') && h.includes('saturday'), 'the words that tick topics off');
+  for (const junk of ['Confirm Saturday', 'Saturday hours', 'Right address', 'Yes', 'No', '@harbourcafe__', 'harbourcafe__'])
+    assert.ok(!h.includes(junk), junk);
+  assert.equal(new Set(h.map(x => x.toLowerCase())).size, h.length, 'no repeats');
+});
+
+test('planHints: phone numbers, times and long lists stay out; at most 40', () => {
+  const h = MC.planHints(MC.cleanPlan(MC.SAMPLE));
+  assert.ok(h.includes('Demo Café') && h.includes('12A') && h.includes('12 Example St'), h.join(' | '));
+  assert.ok(!h.some(x => /0400|7am|\(|\)/.test(x)), h.join(' | '));
+  assert.ok(h.length <= 40 && h.every(x => x.length <= 40));
+  assert.deepEqual(MC.planHints(null), []);
+});

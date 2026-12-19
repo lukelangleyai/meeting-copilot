@@ -142,3 +142,12 @@ test('a new listening run starts its numbering again', async () => {
   b.emit('line', { run: 'r2', seq: 6, text: 'new meeting' }); await tick();
   assert.deepEqual(finals(ev2.at(-1)), ['new meeting']);
 });
+
+test('hints from the plan go to the service with start; none set, none sent', async () => {
+  const b = fakeBridge(); const SR = makeNativeSpeech(b, memStore());
+  const r = new SR(); r.hints = ['31a', '12 Example St']; r.start(); await tick();
+  assert.deepEqual(b.calls[0], ['start', { lang: 'en-AU', hints: ['31a', '12 Example St'] }]);
+  r.stop(); await tick();
+  const r2 = new SR(); r2.start(); await tick();
+  assert.deepEqual(b.calls.filter(c => c[0] === 'start')[1], ['start', { lang: 'en-AU' }]);
+});
