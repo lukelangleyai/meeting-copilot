@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=25';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=25';
+import { arr } from './util.js?v=26';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=26';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -121,6 +121,8 @@ const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from 
   'have make sure quick first then also just into over the and for get ask asks give send close wrap correct right which sent still').split(' '));
 /* "Still to confirm" questions can carry their answers to tap: "Right address: 31a or 31? | 31a / 31 Example Ave".
    With none listed they're worked out from the question: "A or B?" gives A and B, "…correct?" gives Yes and No. */
+// too common to tell topics apart: "thanks for making time" isn't the opening-time topic
+const VAGUE = new Set('nothing without something really going there these those would could should okay changes thing things time times today people stuff'.split(' '));
 const upFirst = s => /^[a-z]+\b/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
 function guessOptions(text) {
   const t = text.replace(/\?\s*$/, '').trim();
@@ -190,9 +192,13 @@ const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed
 export function autoKeywords(label, say = '') {
   if (/^item \d+$/i.test(label)) return [];                                 // a made-up label: nothing to go on
   const num = w => /\d/.test(w) && (/[a-z]/.test(w) || w.length >= 3);     // "12a", "2026"; not a lone "1"
-  const own = String(label).toLowerCase().split(/[^a-z0-9]+/).filter(w => (w.length >= 4 && !/\d/.test(w) && !PLAIN.has(w)) || num(w));
+  const own = String(label).toLowerCase().split(/[^a-z0-9]+/).filter(w => (w.length >= 4 && !/\d/.test(w) && !PLAIN.has(w) && !VAGUE.has(w)) || num(w));
   const nums = String(say).toLowerCase().split(/[^a-z0-9]+/).filter(w => /\d/.test(w) && /[a-z]/.test(w));
-  return [...new Set([...own, ...nums])].slice(0, 6);
+  // A label that says little ("Reassure first", "Close / park") also listens for the main words of what to say
+  // ("…you stay in control", "I'll send a recap"): the label's own words often never get said.
+  const fromSay = own.length + nums.length >= 2 ? [] : String(say).toLowerCase().split(/[^a-z']+/)
+    .filter(w => w.length >= 4 && !PLAIN.has(w) && !VAGUE.has(w) && !w.includes("'")).slice(0, 3);
+  return [...new Set([...own, ...nums, ...fromSay])].slice(0, 6);
 }
 // A usable plan, or null. Needs a title and at least one checklist item.
 export function cleanPlan(p) {

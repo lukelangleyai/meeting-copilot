@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=25';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan, splitQuestion, planHints } from './plan.js?v=25';
+import { arr, esc, mmss, splitTitle } from './util.js?v=26';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan, splitQuestion, planHints } from './plan.js?v=26';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand, pickAnswer, confirmIndexes } from './meeting.js?v=25';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=25';
-import * as storage from './storage.js?v=25';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=25';
-import './native-speech.js?v=25';
-import { hasPlan, linkToPlan } from './planlink.js?v=25';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards, WRAP_UP, tickByHand, pickAnswer, confirmIndexes } from './meeting.js?v=26';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=26';
+import * as storage from './storage.js?v=26';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=26';
+import './native-speech.js?v=26';
+import { hasPlan, linkToPlan } from './planlink.js?v=26';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.

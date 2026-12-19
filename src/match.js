@@ -1,5 +1,5 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=25';
+import { arr } from './util.js?v=26';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -36,6 +36,7 @@ export function tokens(s, swaps = true) {
     .replace(/(\d)[.](\d)/g, '$1:$2').replace(/(\d)\s?(am|pm)\b/g, '$1')
     .replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/'re\b/g, ' are').replace(/'ll\b/g, ' will').replace(/'ve\b/g, ' have')
     .replace(/'m\b/g, ' am').replace(/'d\b/g, ' would').replace(/'s\b/g, ' is').replace(/'/g, '')
+    .replace(/(?<!\d):|:(?!\d)/g, ' ')   // keep 6:30, not "weekdays:"
     .replace(/[^a-z0-9: ]+/g, ' ').split(' ').filter(Boolean)
     .flatMap(w => (SAY_AS[w] || w).split(' ')).map(w => FILLER.has(w) ? { w, f: true } : { w: stem(w, swaps) });
 }
@@ -177,7 +178,7 @@ export function isQuestion(text) {
   const raw = String(text).trim().toLowerCase();
   if (raw.endsWith('?')) return true;
   const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !QLEAD.has(w));
-  return QSTART.has(first) || /\b(can|could|will|would) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b/.test(raw);
+  return QSTART.has(first) || /\b(want|like) me to\b|\bhappy (for|if) (me|us)\b|\bshall i\b|\b(can|could|will|would) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b/.test(raw);
 }
 const cardWords = o => new Set(cardTriggers(o).flatMap(t => words(t)).filter(w => w.length >= 4 && !/\d/.test(w) && !PLAINQ.has(w)));
 export function looseFits(plan, text) {

@@ -56,9 +56,9 @@ Luke
 ## Rules
 
 - **With:** and at least one topic under **Cover:** are required. Everything else is optional.
-- **Cover:** one topic per line, in meeting order. Put what to say after ` | `. Without it, the app shows the topic itself.
+- **Cover:** one topic per line, in meeting order (or several on the heading line, split by `; `). Put what to say after ` | `. Without it, the app shows the topic itself.
 - **Answers:** each starts with `Q:` (what they might say). `A:` is the answer, `- ` lines are extra points, and `Also:` lists other ways they might say it, separated by commas. Use `Reminder:` instead of `A:` for a note to self.
-- **Confirm / Facts / Mismatches / Watch-outs:** one per line.
+- **Confirm / Facts / Mismatches / Watch-outs:** one per line (or split by `; ` on the heading line).
 - **Confirm questions get answers to tap** in the meeting. Word them as a choice and the app makes the buttons: `12 or 12A?` gives **12** and **12A**; `…correct?` or a yes/no question gives **Yes** and **No**. To set the buttons yourself, list them after ` | ` separated by `/`: `Right address | 12 Example St / 12A Example St`. Open questions ("Owner's mobile") get a box to type in.
 - **Follow-up:** goes last. Every line after it is the follow-up message, so add nothing after it. `{decisions}` and `{actions}` are filled in after the meeting.
 - Bold headings, numbered lists, emoji and a friendly line before the plan are fine. The app ignores anything before the first heading.

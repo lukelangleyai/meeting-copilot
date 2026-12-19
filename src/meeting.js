@@ -1,8 +1,8 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=25';
-import { txt, autoKeywords } from './plan.js?v=25';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=25';
+import { arr } from './util.js?v=26';
+import { txt, autoKeywords, splitQuestion } from './plan.js?v=26';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=26';
 
 export function newMeeting(now = Date.now()) {
   return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {} };
@@ -72,8 +72,18 @@ export function checkChecklist(M, plan, text) {
   const near2 = new Set(open.slice(0, 2)), ticked = [];
   const strong = c => near2.has(c) || isQuestion(text) || c.keywords.filter(k => hits(text, [k])).length >= 2 || looksLikeAnswer(plan, text, { keywords: [] });
   for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
-    M.done[c.id] = 'auto'; M.awaiting[c.id] = M.heard[c.id]; ticked.push({ item: c }); delete M.heard[c.id]; }
-  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && hits(text, c.keywords) && strong(c)) M.heard[c.id] = M.chunks.length;
+    // look for the reply from the line that was heard (if the question was misheard, that line can be the reply itself)
+    // unless it's a question, or the start of one ("and the address Google has 12" / "is that right?")
+    const at = M.heard[c.id] - 1, own = M.chunks[at], next = M.chunks[at + 1];
+    const asked = !own || isQuestion(own.text) || (next && isQuestion(next.text));
+    M.done[c.id] = 'auto'; M.awaiting[c.id] = asked ? M.heard[c.id] : at; ticked.push({ item: c }); delete M.heard[c.id]; }
+  // a line that clearly names one of the topic's answers ("12 Example Avenue") covers it too, words or not
+  const namesAnswer = c => confirmIndexes(plan, c).some(i => {
+    const opts = splitQuestion(plan.toConfirm[i]).options.filter(o => !/^(yes|no)$/i.test(o));
+    const b = opts.length && bestOption(opts, text);
+    return b && (b.got >= 2 || (b.all && /\d[a-z]/i.test(b.o)));
+  });
+  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && ((hits(text, c.keywords) && strong(c)) || namesAnswer(c))) M.heard[c.id] = M.chunks.length;
   return ticked;
 }
 
@@ -88,6 +98,20 @@ export function echoes(plan, text) {
   const heard = plainWords(text); if (heard.length < 3) return false;
   return scriptLines(plan).some(line => {
     const need = [...new Set(plainWords(line || ''))]; if (need.length < 4) return false;
+    return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
+  });
+}
+// Is this line Luke half-reading one of his prompts, even split in two or misheard ("nine till one" heard as "lying
+// to one")? Checks each sentence of each script line, number words as digits. Used to keep his prompts out of the
+// answer boxes; not for the actions, where reading a card's "I'll send a summary tonight" is still a promise.
+const NUM_WORD = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+  eleven: '11', twelve: '12', thirty: '30' };
+const echoWords = s => plainWords(s).map(w => NUM_WORD[w] || w);
+export function readsPrompt(plan, text) {
+  const heard = echoWords(text); if (heard.length < 3) return false;
+  const prompts = arr(plan.checklist).map(c => c.say).flatMap(line => [line, ...String(line || '').split(/[.?!]\s+/)]);
+  return prompts.some(line => {
+    const need = [...new Set(echoWords(line || ''))]; if (need.length < 4) return false;
     return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
   });
 }
@@ -106,13 +130,16 @@ export function scripted(plan, text) {
 // and it carries the topic's words, a number, or an answer word (yes, no, closed, Saturday…).
 const QUESTION_START = new Set('is are am do does did can could would will what which where when how who whose why should shall'.split(' '));
 const LEAD_IN = new Set('so and ok okay um uh ah well just quick one but hey now look anyway'.split(' '));
-const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exactly sure definitely closed open shut both neither either ' +
+const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exactly sure definitely absolutely great perfect fine happy keen closed open shut both neither either ' +
   'two three four five six seven eight nine ten eleven twelve thirty half quarter noon midday ' +
   'monday tuesday wednesday thursday friday saturday sunday morning afternoon evening').split(' '));
 export function looksLikeAnswer(plan, text, item) {
   const raw = String(text).trim().toLowerCase();
   const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !LEAD_IN.has(w));   // "so which one is right" is a question
   if (!raw || raw.endsWith('?') || QUESTION_START.has(first) || isQuestion(text)) return false;
+  // just the topic's own words ("and Saturdays") is Luke prompting, not a reply; a number ("12a") is a reply
+  const words = plainWords(text).filter(w => !LEAD_IN.has(w));
+  if (!words.some(w => /\d/.test(w)) && words.every(w => arr(item.keywords).some(k => plainWords(k).includes(w)))) return false;
   const toks = tokens(text);
   if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
   if (scripted(plan, text)) return false;                                        // Luke reading his next prompt
@@ -127,7 +154,11 @@ export function captureAnswers(M, plan) {
   const found = [];
   for (const id of Object.keys(M.awaiting)) {
     const from = M.awaiting[id], item = arr(plan.checklist).find(x => x.id === id);
-    const reply = item && M.chunks.slice(from, from + 3).find(ch => looksLikeAnswer(plan, ch.text, item));
+    // A line about another topic ("Google says Saturday…") isn't this topic's reply, even if it sounds like an answer.
+    const others = arr(plan.checklist).filter(c => c !== item);
+    const fits = ch => looksLikeAnswer(plan, ch.text, item) && !readsPrompt(plan, ch.text) &&   // not Luke half-reading his prompt
+      (hits(ch.text, item.keywords) || !others.some(c => hits(ch.text, c.keywords)));
+    const reply = item && M.chunks.slice(from, from + 3).find(fits);
     if (reply) found.push({ item, reply });
     if (reply || !item || typeof from !== 'number' || M.chunks.length >= from + 3) delete M.awaiting[id];
   }
@@ -191,11 +222,48 @@ export function hearLine(M, plan, text, src = 'speech', now = Date.now()) {
 }
 // Which "still to confirm" questions belong to a checklist item: the first item whose keywords the question contains.
 export const confirmIndexes = (plan, item) => arr(plan.toConfirm).map((q, i) => i).filter(i => plan.checklist.find(x => hits(plan.toConfirm[i], x.keywords)) === item);
-// Drop the reply into the item's empty answer boxes, marked "heard" so Luke checks it. Never overwrites anything typed.
-// busy(i) says Luke is typing in box i right now. Returns the boxes filled.
+// Which tap answer a reply names, or ''. Numbers must match exactly ("31" isn't "31a"), words loosely (a misheard
+// "Exampel" still counts as "Example"). The option with the most of its words heard wins; a tie names none.
+const joinHouse = s => String(s).toLowerCase().replace(/\b(\d{1,4}) ([a-d])\b/g, '$1$2');   // speech says "12 a" for "12a"
+const ABBR = { ave: 'avenu', st: 'street', rd: 'road', dr: 'drive', ct: 'court', pde: 'parad', cres: 'crescent', hwy: 'highway', blvd: 'boulevard', tce: 'terrac' };
+// Sound-alike for names speech gets wrong ("karawa" for "Kurrawa"): same first letter, same consonants in order.
+const skeleton = w => w.replace(/c/g, 'k').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
+const sameWord = (h, w) => near(h, w) || (w.length >= 5 && h.length >= 4 && h[0] === w[0] && skeleton(h) === skeleton(w));
+const optWords = s => plainWords(joinHouse(s)).flatMap(w => w.split(':')).map(w => ABBR[w] || w);   // 6:30 = "6 30"
+// How well a line names each option: the best { o, got, all } (words of it heard; all of them?), or null on a tie.
+export function bestOption(options, text) {
+  const heard = optWords(text);
+  const scored = options.map(o => {
+    const want = optWords(o);
+    const got = want.filter(w => /\d/.test(w) ? heard.includes(w) : heard.some(h => sameWord(h, w))).length;
+    return { o, got, all: got === want.length };
+  }).filter(x => x.got).sort((a, b) => b.got - a.got || b.all - a.all);
+  if (!scored.length || (scored[1] && scored[1].got === scored[0].got && scored[1].all === scored[0].all)) return null;
+  return scored[0];
+}
+export const matchOption = (options, text) => (bestOption(options, text) || {}).o || '';
+const YES_NO = /\b(yes|yeah|yep|yup|no|nope|nah|correct|right|that's it|exactly|sure|great|perfect|please|go ahead|go for it|sounds good|love that|not yet)\b/i;
+// Does a reply answer this question? A choice question needs one of its options named, or at least not a bare
+// yes or no (which can't answer "A or B?"); a yes/no question needs a yes or no, or its own words; an open
+// question takes any reply. Returns the reply as said (her words, "12a, the website's wrong"), or ''.
+export function fitAnswer(question, text) {
+  const { options } = splitQuestion(question);
+  const yesNo = options.length === 2 && options.every(o => /^(yes|no)$/i.test(o));
+  if (options.length && !yesNo) {
+    if (matchOption(options, text)) return text;
+    return /^\W*(yes|yeah|yep|yup|no|nope|nah)\b/i.test(text) ? '' : text;
+  }
+  if (yesNo) return YES_NO.test(text) || hits(text, autoKeywords(question)) ? text : '';
+  return text;
+}
+// Drop the reply into the first of the item's empty answer boxes it fits, marked "heard" so Luke checks it. One reply
+// fills one box. Never overwrites anything typed. busy(i) says Luke is typing in box i right now. Returns the boxes filled.
 export function prefillAnswers(M, plan, item, reply, busy = () => false) {
   if (!reply) return [];
-  return confirmIndexes(plan, item).filter(i => !M.answers[i] && !busy(i)).map(i => {
-    M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true; return i;
-  });
+  for (const i of confirmIndexes(plan, item)) {
+    if (M.answers[i] || busy(i)) continue;
+    const v = fitAnswer(plan.toConfirm[i], reply.text);
+    if (v) { M.answers[i] = v.slice(0, 200); M.prefill[i] = true; return [i]; }
+  }
+  return [];
 }

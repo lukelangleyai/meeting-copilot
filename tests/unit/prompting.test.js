@@ -186,7 +186,7 @@ const TEXT_PLAN = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [
   toConfirm: ['Right address: 12a or 12?', 'Saturday hours: which is right?', 'Baseline screenshot sent?'] });
 
 test('a topic with no trigger words gets them from its label (and house numbers in its prompt)', () => {
-  assert.deepEqual(MC.autoKeywords('Confirm address', 'Is it 31a or 31 Crombie Ave?'), ['address', '31a']);
+  assert.deepEqual(MC.autoKeywords('Confirm address', 'Is it 31a or 31 Example Ave?'), ['address', '31a']);
   assert.deepEqual(MC.autoKeywords('Confirm Saturday hours'), ['saturday', 'hours']);
   assert.deepEqual(TEXT_PLAN.checklist[2].keywords, ['baseline', 'screenshot']);
   assert.deepEqual(MC.cleanPlan(SAMPLE).checklist[0].keywords, SAMPLE.checklist[0].keywords, 'given words are kept as they are');
@@ -270,4 +270,140 @@ test('pickAnswer: a tapped answer fills the box and, once the topic is answered,
   assert.equal(MC.pickAnswer(M, TEXT_PLAN, 0, '12a').id, 'a');
   assert.equal(M.answers[0], '12a'); assert.equal(M.prefill[0], undefined); assert.equal(M.done.a, 'manual');
   assert.equal(MC.curItem(M, TEXT_PLAN).id, 'b');
+});
+
+test('one reply fills the one question it answers, not every empty box of the topic', () => {
+  const plan = MC.cleanPlan({ title: 'Check-in', checklist: [{ id: 'all', label: 'Confirm details', keywords: ['address', 'name', 'saturday'] }],
+    toConfirm: ['Right address: 12a or 12 Example Ave?', 'Business name still Harbour Cafe?', 'Saturday closed?'] });
+  const M = meeting(), item = plan.checklist[0];
+  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: 'yes harbour cafe' }), [1], 'a yes skips the A-or-B question');
+  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: 'yes closed on saturdays' }), [2]);
+  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: '12 example avenue' }), [0]);
+  assert.equal(M.answers[0], '12 example avenue', 'her words are kept');
+});
+
+test('matchOption: numbers exact, words loose, ties name nothing', () => {
+  const opts = ['31a', '31 Example Ave'];
+  assert.equal(MC.matchOption(opts, '31 exampel'), '31 Example Ave');
+  assert.equal(MC.matchOption(opts, 'it is 31 a'), '31a', 'speech splits "31a"');
+  assert.equal(MC.matchOption(opts, 'thirty something'), '');
+  assert.equal(MC.matchOption(['12', '12A'], '12'), '12');
+  assert.equal(MC.matchOption(['Monday', 'Tuesday'], 'monday or tuesday'), '');
+});
+
+test('fitAnswer: what kind of reply each kind of question takes', () => {
+  assert.equal(MC.fitAnswer('Right address: 12a or 12?', 'yes'), '');
+  assert.equal(MC.fitAnswer('Right address: 12a or 12?', 'the second one'), 'the second one');
+  assert.equal(MC.fitAnswer('Instagram correct?', 'yeah that one'), 'yeah that one');
+  assert.equal(MC.fitAnswer('Instagram correct?', 'we are closed sunday'), '');
+  assert.equal(MC.fitAnswer('Owner name', 'Sam'), 'Sam');
+});
+
+/* A real run through the Android speech service (emulator, two voices), names changed. The address question came out
+   misheard ("12 or 12 curve Avenue"), so the reply line is the first to name the topic. */
+const CHECKIN = `With: Harbour Lash Studio — friendly check-in
+Where: 12 Example Ave
+Cover:
+- Reassure first | Nothing changes without your OK, you stay in control.
+- Confirm address | Is it 12A or 12 Example Ave?
+- Confirm Saturday hours | Google says Sat 9–1, website says closed. Which is right?
+- Baseline screenshot | Screenshot of Google numbers, last 30 days
+- Confirm Instagram | Is Instagram still your main page?
+- Close / park | I'll send a recap.
+Answers:
+Q: How much is it?
+A: Nothing to start. It's a free pilot; you only pay after it's proven.
+Also: what does it cost, how much will this cost
+Q: Do you need my password?
+A: No password, ever. Manager access later, and only if you're happy.
+Also: password, login details
+Confirm:
+- Right address: 12a or 12 Example Ave?
+- Saturday hours: open or closed?
+- Baseline screenshot sent?
+- Instagram still the main page?`;
+function checkin(lines) {
+  const plan = MC.parsePlanText(CHECKIN).plan, M = meeting(), cards = [];
+  lines.forEach((t, i) => { const x = hear(plan, M, t, T0 + i * 5000); if (x.card) cards.push(x.card.title); });
+  return { plan, M, cards };
+}
+test('a whole check-in as the phone heard it: topics tick, each box gets its own reply, both cards pop', () => {
+  const lines = ['mind if I use my notes app while we chat', "it just prompts me so I don't forget anything", 'yeah no worries',
+    'nothing changes without your okay', 'you stay in control the whole time', 'okay good',
+    'is it 12 or 12 curve Avenue', '12A Avenue', 'the websites wrong',
+    'Google says Saturday lying to one but the website says closed', 'which is right', 'we are closed on Saturdays now',
+    'so how much is this going to cost me', 'nothing to start', "it's a free pilot and you only pay after its proven",
+    'could you send me a screenshot of your Google numbers for the last 30 days', 'yeah I can do that tonight',
+    'and is Instagram still your main page', "yes that's the main one",
+    'do you need my password for any of this', 'word ever', "manager access later and only if you're happy",
+    'great', "I'll send you a recap", 'thanks for your time'];
+  const { plan, M, cards } = checkin(lines);
+  assert.deepEqual(plan.checklist.filter(c => !M.done[c.id]).map(c => c.label), [], 'every topic ticked');
+  assert.deepEqual(Object.values(M.answers), ['12A Avenue', 'we are closed on Saturdays now', 'yeah I can do that tonight', "yes that's the main one"]);
+  assert.deepEqual(cards, ['How much is it?', 'Do you need my password?']);
+});
+
+test('the same check-in heard another way: the reply names the street but not the topic; the recap is the last line', () => {
+  const lines = ['mind if I use my notes app while we chat', 'yeah no worries', 'nothing changes without your okay',
+    'you stay in control the whole time', 'okay good', 'is it 12 or 12 currama Avenue', '12 karawa Avenue', 'the websites wrong',
+    'Google says Saturday nine to one but the website says closed', 'which is right', 'we are closed on Saturdays now',
+    'could you send me a screenshot of your Google numbers for the last 30 days', 'yeah I can do that tonight',
+    'and is Instagram still your main page', "yes that's the main one", 'great', "I'll send you a recap"];
+  const { plan, M } = checkin(lines);
+  assert.equal(M.answers[0], '12 karawa Avenue');
+  assert.equal(M.answers[1], 'we are closed on Saturdays now');
+  const notes = MC.buildNotes(M, plan, T0 + 120000);
+  assert.ok(!/✗/.test(notes.notes || notes), 'every topic counts as covered once the meeting ends:\n' + (notes.notes || notes));
+});
+
+test('bestOption: street abbreviations and sound-alike names', () => {
+  assert.equal(MC.matchOption(['12a', '12 Example Ave'], '12 exampel avenue'), '12 Example Ave');
+  assert.equal(MC.bestOption(['12a', '12 Kurrawa Ave'], '12 karawa avenue').got, 3);
+  assert.equal(MC.matchOption(['Kurrawa', 'Burleigh'], 'currama'), '', 'a different consonant is a different word');
+});
+
+test('the same check-in, messier: topics out of order, short prompts of mine are not her replies', () => {
+  const lines = ['mind if I use my notes app while we chat', 'sure go for it', 'just so you know nothing changes unless you say so',
+    'your in control', 'good to know', "so what's the damage", 'what does all this cost', 'nothing to stop',
+    "it's a free pilot and you only pay after its proven", 'oh nice', "by the way we've moved out Instagram the old ones did",
+    'ah so is Instagram still your main page', 'no we use the new one now', 'got it', 'and the address Google has 12', 'is that right',
+    "no it's just 12 not 12 though", 'and Saturdays', "we don't open Saturdays anymore",
+    'could you send me a screenshot of your Google numbers when you get a chance', "I'm flat out this week maybe next week",
+    'no stress we can park it', "I'll send you a recap"];
+  const { M, cards } = checkin(lines);
+  assert.deepEqual(M.answers, { 0: "no it's just 12 not 12 though", 1: "we don't open Saturdays anymore", 3: 'no we use the new one now' });
+  assert.deepEqual(cards, ['How much is it?']);
+});
+
+test('a different plan and conversation (café follow-up): common words tick nothing, times and "want me to…" work', () => {
+  const plan = MC.parsePlanText(`With: Harbour Cafe — follow-up visit
+Cover:
+- Confirm phone number | Google's number ends in 412. Still the best one?
+- Weekday opening time | 6:30 or 7?
+- Review replies | Offer to draft replies for her to approve
+- Agree next step | Drafts by Friday
+Answers:
+Q: How long does it take?
+A: About two weeks to see the first changes.
+Also: how long, how quickly, when will I see
+Q: Is there a contract?
+A: No contract. Free pilot, stop any time.
+Also: sign anything, lock in, contract
+Confirm:
+- Best phone number?
+- Weekdays: 6:30 or 7?
+- Happy for us to draft review replies?`).plan;
+  const M = meeting(), cards = [];
+  ['thanks for making time', "I'll keep it quick", "no worries it's quiet this arvo", 'your phone number on Google ends in 412',
+    'is that still the best number', 'actually thats the old landline', 'use the mobile it ends in h89',
+    'and weak days do you open at 6:30 or 7', '6 30 Monday to Friday', 'how long does all of this take roughly',
+    'about two weeks to see the first changes', "you've got a few reviews with no reply", 'want me to draft replies for you to approve',
+    'you that should be great', 'do I have to sign anything like a contract', 'no contract', "it's a free pilot you can stop any time",
+    "so next step I'll send the drafts by Friday", 'thanks']
+    .forEach((t, i) => { const x = hear(plan, M, t, T0 + i * 5000); if (x.card) cards.push(x.card.title); });
+  assert.equal(M.answers[1], '6 30 Monday to Friday');
+  assert.equal(M.answers[2], 'you that should be great');
+  assert.ok(/mobile/.test(M.answers[0]), M.answers[0]);
+  assert.deepEqual(cards, ['How long does it take?', 'Is there a contract?']);
+  assert.deepEqual(plan.checklist.filter(c => !M.done[c.id]).map(c => c.label), []);
 });

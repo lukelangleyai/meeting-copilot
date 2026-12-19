@@ -207,3 +207,11 @@ test('echoes: most of a script line heard counts; a line sharing a few words doe
   assert.ok(MC.echoes(PLAN, 'recap what we agreed confirm the next step thanks'));
   assert.equal(MC.echoes(PLAN, 'we agreed on the price'), false);
 });
+
+test('"I\'ll keep it quick" is small talk, not an action', () => {
+  const M = Object.assign(MC.newMeeting(1.7e12), { consent: true });
+  M.chunks.push({ t: 4, text: "I'll keep it quick" }, { t: 90, text: "I'll send the drafts by Friday" });
+  const n = MC.buildNotes(M, MC.cleanPlan(MC.SAMPLE), 1.7e12 + 120000);
+  const text = n.notes || n;
+  assert.ok(!/keep it quick/.test(text) && /send the drafts by Friday/.test(text), text);
+});

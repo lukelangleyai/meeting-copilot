@@ -85,8 +85,10 @@ export function textToPlan(text) {
       if (ONE_LINE.has(h.key)) { if (h.rest) plan[h.key] = h.rest; }
       else if (h.key === 'followUp') follow = h.rest ? [h.rest] : [];
       else if (h.rest) {   // "Confirm: Saturday hours" on one line
-        if (LISTS.has(h.key)) plan[h.key].push(h.rest);
-        else if (h.key === 'checklist') plan.checklist.push(topic(h.rest));
+        // several on one line, split by semicolons: "Cover: Reassure first; Confirm address; Close"
+        const many = h.rest.split(/\s*;\s+/).filter(Boolean);
+        if (LISTS.has(h.key)) plan[h.key].push(...many);
+        else if (h.key === 'checklist') plan.checklist.push(...many.map(topic));
         else if (h.key === 'objections') card = { title: h.rest, triggers: [], answer: '', points: [] };
       }
       continue;
