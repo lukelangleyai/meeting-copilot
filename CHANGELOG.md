@@ -2,6 +2,18 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+Tested with real speech: three recorded two-person conversations (Australian voices, topics out of order, misheard names) played through the Android speech service. All topics tick, every answer box gets the right reply, and every FAQ card pops.
+
+- **A heard reply goes in the right box.** One reply fills one question: the one it answers. A "yes" no longer lands in an "A or B?" question, a line about another topic ("Google says Saturday…") isn't taken as the address reply, and your own short prompts ("and Saturdays", "and the address Google has 12A, is that right?") aren't taken as her answers. Her words are kept as said.
+- **Misheard questions still count.** If your question comes out garbled, the reply that names one of its answers ("12 karawa Avenue" for "12 Kurrawa Ave", "6 30" for "6:30") still covers the topic and fills its box. Street abbreviations (Ave, St, Rd…) and sound-alike names are understood.
+- **Topics tick on what you say, not just their name.** A topic like "Reassure first" or "Close / park" also listens for the main words of its prompt ("…you stay in control", "I'll send a recap"). Common words like "time" no longer tick topics by accident ("thanks for making time").
+- **The last topic counts.** A topic covered in the very last line of the meeting is ticked in the notes.
+- **More questions recognised:** "Want me to…", "Happy for us to…", "Shall I…". More ways to say yes: "great", "perfect", "sounds good".
+- **Plans with topics on one line.** `Cover: Reassure first; Confirm address; Close` gives three topics. Same for Confirm and the other lists. A heading like "Weekdays:" inside a question is read properly.
+- **Notes:** "I'll keep it quick" is no longer listed as a promise.
+
 ## 0.3.11
 
 - **Hears the plan's names better (Android 13+, where the phone supports it).** When the meeting starts, the app gives the phone's speech service a short list of words from the plan to listen out for: names, street names and house numbers ("31a", "Example Ave", the business name), plus the answers to tap and the words that tick topics off. Speech services that don't use such a list just ignore it. Nothing else is sent.

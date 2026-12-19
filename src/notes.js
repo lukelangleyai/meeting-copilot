@@ -1,7 +1,7 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=25';
-import { elapsed, echoes } from './meeting.js?v=25';
-import { splitQuestion } from './plan.js?v=25';
+import { arr, esc, mmss } from './util.js?v=26';
+import { elapsed, echoes } from './meeting.js?v=26';
+import { splitQuestion } from './plan.js?v=26';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -17,9 +17,13 @@ export function buildNotes(M, plan, now = Date.now()) {
   const own = c => echoes(plan, c.text);
   const decisions = M.chunks.filter(c => DECIDE.test(c.text) && !own(c)).map(c => `- ${c.text} (${mmss(c.t)})`);
   // no speaker labels, so owners are a best guess for Luke to check
-  const actions = M.chunks.filter(c => (ME.test(c.text) || YOU.test(c.text)) && !own(c))
+  // "I'll keep it quick" is small talk, not a promise
+  const chat = c => /\b(i'll|i will|we'll) (keep it|be) (quick|short|brief)\b/i.test(c.text);
+  const actions = M.chunks.filter(c => (ME.test(c.text) || YOU.test(c.text)) && !own(c) && !chat(c))
     .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Me?'}] ${c.text} (${mmss(c.t)})`);
-  const covered = plan.checklist.map(c => `${M.done[c.id] ? '✓' : '✗'} ${c.label}${M.done[c.id] === 'auto' ? ' (heard)' : ''}`);
+  // a topic heard in the last line (it would have ticked on the next one) counts: the meeting's over
+  const done = c => M.done[c.id] || (M.heard && M.heard[c.id] !== undefined ? 'auto' : '');
+  const covered = plan.checklist.map(c => `${done(c) ? '✓' : '✗'} ${c.label}${done(c) === 'auto' ? ' (heard)' : ''}`);
   const objs = M.objHits.map(o => `- ${o.title} (${mmss(o.t)})`);
   const notes = [
     plan.title.toUpperCase(),

@@ -103,3 +103,9 @@ test('a plan with no follow-up still gets a draft to edit', () => {
   const p = cleanPlan(textToPlan('With: Harbour Cafe\nCover:\n- Confirm address'));
   assert.match(p.followUp, /thanks for your time today/);
 });
+
+test('several topics or questions on one line, split by semicolons', () => {
+  const r = parsePlanText('With: Harbour Cafe\nCover: Reassure first; Confirm address; Close / park\nConfirm: Saturday closed?; Right address: 12a or 12?');
+  assert.deepEqual(r.plan.checklist.map(c => c.label), ['Reassure first', 'Confirm address', 'Close / park']);
+  assert.deepEqual(r.plan.toConfirm, ['Saturday closed?', 'Right address: 12a or 12?']);
+});
