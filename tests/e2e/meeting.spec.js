@@ -272,3 +272,30 @@ test('discarding unsaved notes clears the backup', async ({ page }) => {
   await expect(page.locator('#resumeCard')).toBeHidden();
   await expect(page.locator('#savedCard')).toBeHidden();
 });
+
+test('notes and the follow-up go out through the share sheet in one tap', async ({ page }) => {
+  await page.addInitScript(() => { window.__shared = []; navigator.share = async d => { window.__shared.push(d.text); }; });
+  await page.goto('./');
+  await startMeeting(page); await listening(page);
+  await say(page, 'So how much is it going to cost me?');
+  await endMeeting(page);
+  await page.locator('#rvFollow').fill('Thanks for today, chat soon.');
+  await page.locator('#btnShareFollow').click();
+  await page.getByRole('button', { name: 'Send to Claude' }).click();
+  const shared = await page.evaluate(() => window.__shared);
+  expect(shared[0]).toBe('Thanks for today, chat soon.');
+  expect(shared[1]).toContain('3-line summary');
+  expect(shared[1]).toContain('how much is it going to cost me');
+});
+
+test('no share sheet: falls back to copying', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => { delete Navigator.prototype.share; });
+  await page.goto('./');
+  await startMeeting(page); await listening(page);
+  await endMeeting(page);
+  await page.locator('#rvFollow').fill('See you Friday.');
+  await page.locator('#btnShareFollow').click();
+  await expect(page.locator('#rvMsg')).toHaveText('Follow-up copied. Paste it into your message.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('See you Friday.');
+});

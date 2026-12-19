@@ -2,15 +2,15 @@
    Screens, speech and timers. The logic (plan checks, trigger matching, checklist, notes) lives in the other
    modules as plain functions with no DOM, so it can be tested without a browser. No build step: the browser
    loads these files as they are. Keep every ?v= the same, and bump them all together (a test checks). */
-import { arr, esc, mmss, splitTitle } from './util.js?v=18';
-import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=18';
+import { arr, esc, mmss, splitTitle } from './util.js?v=19';
+import { SAMPLE, BLANK, parsePlanText, cleanPlan } from './plan.js?v=19';
 import { newMeeting, elapsed as elapsedOf, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards } from './meeting.js?v=18';
-import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=18';
-import * as storage from './storage.js?v=18';
-import { buildForm, readForm, formProblem } from './plan-form.js?v=18';
-import './native-speech.js?v=18';
-import { hasPlan, linkToPlan } from './planlink.js?v=18';   // Android app: native background listening, looks like Chrome's speech to the code below
+  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, restartDelay, cardTimeout, tapCard, quickCards } from './meeting.js?v=19';
+import { buildNotes as notesFor, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts } from './notes.js?v=19';
+import * as storage from './storage.js?v=19';
+import { buildForm, readForm, formProblem } from './plan-form.js?v=19';
+import './native-speech.js?v=19';
+import { hasPlan, linkToPlan } from './planlink.js?v=19';   // Android app: native background listening, looks like Chrome's speech to the code below
 
 /* ===================== safety ===================== */
 // Never run inside another site's frame: a hostile page could wrap this one and borrow its mic permission.
@@ -387,7 +387,18 @@ let toastTimer = null;
 function toast(msg, where = '#rvMsg') { const el = $(where); el.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.textContent = '', 2600); }
 async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast('Couldn\'t copy. Select the text and copy it by hand.'); } }
 
-$('#btnCopyClaude').onclick = () => copy(claudePrompt(reviewWatch, fullText()), 'Copied. Paste it into Claude.');
+// Out of the app in one tap: Android's share sheet (pick Claude, Muse, Messages…). The web version uses the phone's
+// share sheet where there is one, otherwise the clipboard. Luke always picks who gets it and sends it himself.
+async function share(text, title, copied) {
+  text = String(text || '').trim(); if (!text) return toast('Nothing to send yet.');
+  try {
+    if (isApp) return await window.Capacitor.nativePromise('Link', 'share', { text, title });
+    if (navigator.share) return await navigator.share({ text });
+  } catch (e) { if (e && e.name === 'AbortError') return; }   // closed the share sheet: nothing to do
+  copy(text, copied);
+}
+$('#btnCopyClaude').onclick = () => share(claudePrompt(reviewWatch, fullText()), 'Send notes to', 'Copied. Paste it into Claude.');
+$('#btnShareFollow').onclick = () => share($('#rvFollow').value, 'Send follow-up with', 'Follow-up copied. Paste it into your message.');
 $('#btnSaveNotes').onclick = () => {
   const list = savedNotes();
   const item = { title: $('#rvTitle').textContent, date: new Date().toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value, watchouts: reviewWatch };
