@@ -264,3 +264,10 @@ test('a passing mention doesn\'t tick a topic further ahead; an answer or a ques
   hear(PLAN, M, 'sure', T0 + 6000);
   assert.equal(M.done.numbers, 'auto', 'item 4, asked about');
 });
+
+test('pickAnswer: a tapped answer fills the box and, once the topic is answered, ticks it', () => {
+  const M = meeting();
+  assert.equal(MC.pickAnswer(M, TEXT_PLAN, 0, '12a').id, 'a');
+  assert.equal(M.answers[0], '12a'); assert.equal(M.prefill[0], undefined); assert.equal(M.done.a, 'manual');
+  assert.equal(MC.curItem(M, TEXT_PLAN).id, 'b');
+});

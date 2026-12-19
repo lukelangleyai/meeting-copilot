@@ -137,6 +137,17 @@ textarea:focus, input[type=text]:focus { border-color: rgba(217, 119, 87, .55); 
 /* The one loud thing on the screen */
 .now { background: var(--surface-2); border-radius: var(--r-hero); padding: 22px 22px 24px; }
 .now-next { width: 100%; margin-top: 18px; background: var(--surface-3); }
+/* answers to tap: from the plan's "still to confirm" questions */
+.now-choices:empty { display: none; }
+.now-choices { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.choice-label { margin: 0 0 8px; color: var(--text-2); font-size: 15px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { min-height: 52px; min-width: 72px; padding: 0 20px; border: 0; border-radius: var(--r-pill); background: var(--surface-3);
+  color: var(--text); font: inherit; font-size: 18px; font-weight: 600; }
+.choices button:active { background: var(--accent); color: var(--on-accent, #111); }
+.choices button.other { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); font-weight: 500; }
+#lvConfirm .choices { margin-top: 10px; }
+#lvConfirm li.answered .choices, #lvConfirm li.upcoming .choices { display: none; }
 .now-next[hidden] { display: none; }
 .now-title { font-size: 1.75rem; font-weight: 650; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
 .now-say { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hair); }

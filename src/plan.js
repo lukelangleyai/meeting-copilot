@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=23';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=23';
+import { arr } from './util.js?v=24';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=24';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -119,6 +119,28 @@ export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolea
 // confirm" question can't catch the reply. Doing words like "confirm" or "check" are left out: they say nothing about the topic.
 const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from their your them they what when where that this ' +
   'have make sure quick first then also just into over the and for get ask asks give send close wrap correct right which sent still').split(' '));
+/* "Still to confirm" questions can carry their answers to tap: "Right address: 31a or 31? | 31a / 31 Example Ave".
+   With none listed they're worked out from the question: "A or B?" gives A and B, "…correct?" gives Yes and No. */
+const upFirst = s => /^[a-z]+\b/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
+function guessOptions(text) {
+  const t = text.replace(/\?\s*$/, '').trim();
+  const tail = (t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t).trim();
+  if (/\sor\s/i.test(tail)) {
+    const parts = tail.replace(/^(is it|is that|are you|are they|do you|was it|which is it)\s+/i, '')
+      .split(/\s*,\s*|\s+or\s+/i).map(x => x.replace(/^(just|the|either)\s+/i, '').trim()).filter(Boolean);
+    if (parts.length >= 2 && parts.length <= 4 && parts.every(p => p.split(/\s+/).length <= 4)) return parts.map(upFirst);
+  }
+  if (/\b(which|what|who|when|where|how)\b/i.test(t)) return [];
+  if (/\b(correct|right|ok|okay|still current|still the same|sent|done|happy|keen)$/i.test(t) || /^(is|are|do|does|did|can|has|have|will)\b/i.test(t)) return ['Yes', 'No'];
+  return [];
+}
+export function splitQuestion(q) {
+  const s = String(q || ''), k = s.indexOf(' | ');
+  const text = (k >= 0 ? s.slice(0, k) : s).trim();
+  const listed = k >= 0 ? s.slice(k + 3).split('/').map(x => x.trim()).filter(Boolean).slice(0, 5) : [];
+  return { text, options: listed.length ? listed : guessOptions(text) };
+}
+
 // A plan with no follow-up (most plans sent as a message) still gets a draft to edit, not an empty box.
 const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]";
 export function autoKeywords(label, say = '') {
