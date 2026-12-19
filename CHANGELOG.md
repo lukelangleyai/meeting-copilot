@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.4
 
 - **Cards pop in noisy rooms.** A misheard word ("packeges", "instagrem") or one word lost to background noise no longer stops the answer card or the checklist tick. Short phrases and anything with "not" still need every word, so cards don't pop by mistake.
 - **"If they ask" buttons.** Every prepared answer is one tap away on the meeting screen, for when listening misses the question. Tapped answers go in the notes too.
