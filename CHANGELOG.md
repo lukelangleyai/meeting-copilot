@@ -2,6 +2,17 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## Unreleased
+
+Tested on three new two-voice meetings played through the Android speech service. 15 of 15 objections popped the right card on her line, and nothing popped on your own lines. Also checked against 150+ everyday wordings, including a set written blind.
+
+- **Hears common objections in everyday words.** A card now recognises the objection it answers, not just the phrases in the plan. "How much is it?" also pops for "what's this going to set me back", "what am I up for cost-wise" or "money's a bit tight". "Do you need my password?" also pops for "would you need to log into my Google account". The same goes for being too busy, needing to talk to a partner, contracts and lock-in, "send it in writing", recording, "what if it doesn't work", how long it takes, "what's the catch", "we've been burnt before", "we already have someone" and privacy. It works with short plans that list a question and an answer with no other wordings.
+- **The right card for the line.** When two cards could fit, the more specific wins: "how much of my time" pops "How long does it take?", not the price card; "what's the cost after the pilot" pops the tiers card. Half-heard speech waits a moment: "so how much…" might turn into "how much time".
+- **Your own lines pop nothing.** Reassurance ("there's no lock-in", "no password ever, you stay the owner", "it won't cost you anything"), offers ("want me to email it?", "I'll put it in writing") and asking her for something ("could you send me a screenshot?") don't pop her cards. A card pops on her line, not a line later while you're answering.
+- **Fixed: "Saturday closed" wasn't caught** when "closed" was one of the topic's own words.
+- **Fixed: one "Yes" filled two boxes.** One reply now fills one box, so a parked screenshot stays empty.
+- **Fixed: topics ticking early on another topic's words.** A topic no longer listens for words from another topic's prompt (like "screenshots" or "Google"), so it waits for its own question and gets its own reply.
+
 ## 0.3.12
 
 Tested with real speech: three recorded two-person conversations (Australian voices, topics out of order, misheard names) played through the Android speech service. All topics tick, every answer box gets the right reply, and every FAQ card pops.

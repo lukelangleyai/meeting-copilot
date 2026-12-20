@@ -1,5 +1,6 @@
 /* Trigger phrase matching. No DOM, no state. */
-import { arr } from './util.js?v=26';
+import { arr } from './util.js?v=27';
+import { cardFamilies, familyFit, reassures } from './objections.js?v=27';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -151,6 +152,9 @@ export function fit(text, trigger, guard = false) {
   return 0;
 }
 export const best = (text, triggers, guard = false) => { const t = tokens(text); return Math.max(0, ...arr(triggers).map(w => w ? fit(t, w, guard) : 0)); };
+// Like best(), for the everyday wordings: every word has to be heard (they're many and short, so one missed word lets
+// "what's your favourite cafe" pass for "what are your rates"), and the client guards apply.
+export const bestWhole = (text, triggers) => { const t = tokens(text); return Math.max(0, ...arr(triggers).map(w => { const f = fit(t, w, true); return f >= new Set(words(w)).size ? f : 0; })); };
 export const hits = (text, triggers) => best(text, triggers) > 0;
 
 /* ===================== answer cards: which ones fit ===================== */
@@ -173,7 +177,8 @@ const PLAINQ = new Set(('about thing stuff would could should really actual ther
   'talk talking speak speaking check checking under over between around through again back front behind along ' +
   'long much many free give need take look make good time want know come said like well last next best same done part kind ' +
   'sort mean help keep find feel tell show call move live real easy hard okay also only even more most some such very away ' +
-  'year days hour hours line page name card fine nice cool love hate stay left full half each both whole lots busy').split(' ').map(stem));
+  'year days hour hours line page name card fine nice cool love hate stay left full half each both whole lots busy ' +
+  'what when your with that this does will have from them then than send google').split(' ').map(stem));
 export function isQuestion(text) {
   const raw = String(text).trim().toLowerCase();
   if (raw.endsWith('?')) return true;
@@ -192,8 +197,14 @@ export function looseFits(plan, text) {
   return out;
 }
 // Every card that fits the text, best first. Objection cards ignore Luke's own offers and negatives (see the guards). A watch-out wins a tie: "put prices on the website" beats a loose "price" match.
-export function rankObjections(plan, text) {
-  const loose = looseFits(plan, text);
-  return arr(plan.objections).map(o => { const f = best(text, cardTriggers(o), !o.watch) || loose.get(o) || 0; return { o, score: f && f + (o.watch ? .3 : 0) }; })
+// A card also hears the everyday wordings of the objection it answers (objections.js); the more specific match wins.
+const families = new WeakMap();
+const famOf = plan => { if (!families.has(plan)) families.set(plan, cardFamilies(plan)); return families.get(plan); };
+export function rankObjections(plan, text, partial = false) {
+  const loose = looseFits(plan, text), fam = famOf(plan), held = [...fam.values()].flat(), luke = reassures(text);
+  return arr(plan.objections).filter(o => o.watch || !luke).map(o => {
+    const f = Math.max(best(text, cardTriggers(o), !o.watch), familyFit(fam.get(o), text, partial, held)) || loose.get(o) || 0;
+    return { o, score: f && f + (o.watch ? .3 : 0) };
+  })
     .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
 }

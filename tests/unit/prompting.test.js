@@ -356,6 +356,51 @@ test('the same check-in heard another way: the reply names the street but not th
   assert.ok(!/✗/.test(notes.notes || notes), 'every topic counts as covered once the meeting ends:\n' + (notes.notes || notes));
 });
 
+// Today's real check-in (names changed), as the phone heard it. Two misses fixed: "Saturday closed" is her reply even
+// when "closed" is one of the topic's words, and a topic no longer listens for another topic's words ("Google",
+// "screenshots"), so the parked screenshot box stays empty and her Instagram "Yes" lands in the Instagram box only.
+const CHECKIN2 = `With: Harbour Lash Studio — friendly check-in
+Cover:
+- Reassure first | Nothing scary, no changes without your OK. You're in control the whole time.
+- Baseline screenshot | Screenshot of Google numbers, last 30 days, so we can prove the fixes helped. Screenshot first, fixes second.
+- Confirm address | Is it 12a or 12 Example Ave?
+- Confirm Saturday hours | Google says Saturday 7:30–11:30, website says closed. Which is right?
+- Confirm Instagram | Google links the wrong Instagram. Is @harbourlash__ the right one?
+- Close / park | If screenshots feel too much today, no stress, we can park it.
+Confirm:
+- Right address: 12a or 12 Example Ave?
+- Saturday hours — which is right?
+- Instagram @harbourlash__ correct?
+- Baseline screenshot sent?`;
+const CHECKIN2_HEARD = ["Okay so nothing scary no changes today without using the first you're in control the whole time",
+  "Baseline screenshots of Google novels so it's the last 30 days so we can prove if fix this help screenshots first fix this second",
+  'Is it 12a or 12 Exam B have', '12 Exampy Ave', 'Google says Saturday 7 30 till 11 30 websites has closed which is right', 'Saturday closed',
+  'Google links the wrong Instagram is at the harbour lash underscore underscore the right one yes it is', 'Yes',
+  "Okay your screenshots feel too much today no stress we can park it", "That's fine"];
+const runCheckin = (plan, lines) => { const M = meeting(); lines.forEach((t, i) => hear(plan, M, t, T0 + i * 5000)); return M; };
+test('real check-in: Saturday "closed" is caught, the parked screenshot stays empty, one "Yes" fills one box', () => {
+  const plan = MC.parsePlanText(CHECKIN2).plan;
+  assert.ok(!plan.checklist.find(c => c.label === 'Confirm Instagram').keywords.includes('google'), 'no other topic\'s words');
+  assert.ok(!plan.checklist.find(c => c.label === 'Close / park').keywords.includes('screenshots'));
+  const M = runCheckin(plan, CHECKIN2_HEARD);
+  assert.deepEqual(M.answers, { 0: '12 Exampy Ave', 1: 'Saturday closed', 2: 'Yes' });
+  assert.deepEqual(plan.checklist.filter(c => !M.done[c.id]).map(c => c.label), []);
+});
+test('real check-in, the same with keywords set by the assistant: "closed" as a keyword still lets "Saturday closed" in', () => {
+  const plan = MC.parsePlanText(CHECKIN2).plan;
+  plan.checklist.find(c => c.label === 'Confirm Saturday hours').keywords = ['saturday', 'closed', '7:30', 'hours'];
+  assert.equal(runCheckin(plan, CHECKIN2_HEARD).answers[1], 'Saturday closed');
+  assert.equal(MC.looksLikeAnswer(plan, 'and saturdays', { keywords: ['saturday', 'closed'] }), false, 'still: just the topic word is my prompt');
+});
+test('the emulator replay of that check-in, spoken by two voices', () => {
+  const M = runCheckin(MC.parsePlanText(CHECKIN2).plan, ['ok so nothing scary', 'no changes to day without your ok', 'your in control the whole time',
+    'baseline screenshot of your Google numbers the last 30 days so we can prove the fixes helped', 'screenshot first fix a second',
+    'is it 12A or 12 example Avenue', '12 example Avenue', 'Google says Saturday 7:30 till 11:30 the website says closed', 'which is right',
+    'Saturday closed', 'Google links the wrong Instagram', 'is at Harbor lash_underscore the right one', 'yes',
+    'ok if screenshots feel too much today no stress we can park it', "that's fine"]);
+  assert.deepEqual(M.answers, { 0: '12 example Avenue', 1: 'Saturday closed', 2: 'yes' });
+});
+
 test('bestOption: street abbreviations and sound-alike names', () => {
   assert.equal(MC.matchOption(['12a', '12 Example Ave'], '12 exampel avenue'), '12 Example Ave');
   assert.equal(MC.bestOption(['12a', '12 Kurrawa Ave'], '12 karawa avenue').got, 3);

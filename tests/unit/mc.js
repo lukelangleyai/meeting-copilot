@@ -4,3 +4,4 @@ export * from '../../src/plan.js';
 export * from '../../src/match.js';
 export * from '../../src/meeting.js';
 export * from '../../src/notes.js';
+export * from '../../src/objections.js';

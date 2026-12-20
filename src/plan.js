@@ -1,6 +1,6 @@
 /* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=26';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=26';
+import { arr } from './util.js?v=27';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=27';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
@@ -123,6 +123,8 @@ const PLAIN = new Set(('conf' + 'irm check show agree tell talk about with from 
    With none listed they're worked out from the question: "A or B?" gives A and B, "…correct?" gives Yes and No. */
 // too common to tell topics apart: "thanks for making time" isn't the opening-time topic
 const VAGUE = new Set('nothing without something really going there these those would could should okay changes thing things time times today people stuff'.split(' '));
+// Said in passing about any topic, so no use for telling them apart when picked from a "say" line.
+const SAY_VAGUE = new Set('google website wrong right links link says feel much which first second last proper correct'.split(' '));
 const upFirst = s => /^[a-z]+\b/.test(s) ? s[0].toUpperCase() + s.slice(1) : s;
 function guessOptions(text) {
   const t = text.replace(/\?\s*$/, '').trim();
@@ -189,7 +191,9 @@ export function planHints(p) {
 
 // A plan with no follow-up (most plans sent as a message) still gets a draft to edit, not an empty box.
 const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]";
-export function autoKeywords(label, say = '') {
+// avoid: words of the other topics. A topic doesn't listen for another topic's words from its "say" line
+// ("If screenshots feel too much, we can park it" mustn't tick "Close / park" when the screenshot topic comes up).
+export function autoKeywords(label, say = '', avoid = new Set()) {
   if (/^item \d+$/i.test(label)) return [];                                 // a made-up label: nothing to go on
   const num = w => /\d/.test(w) && (/[a-z]/.test(w) || w.length >= 3);     // "12a", "2026"; not a lone "1"
   const own = String(label).toLowerCase().split(/[^a-z0-9]+/).filter(w => (w.length >= 4 && !/\d/.test(w) && !PLAIN.has(w) && !VAGUE.has(w)) || num(w));
@@ -197,16 +201,17 @@ export function autoKeywords(label, say = '') {
   // A label that says little ("Reassure first", "Close / park") also listens for the main words of what to say
   // ("…you stay in control", "I'll send a recap"): the label's own words often never get said.
   const fromSay = own.length + nums.length >= 2 ? [] : String(say).toLowerCase().split(/[^a-z']+/)
-    .filter(w => w.length >= 4 && !PLAIN.has(w) && !VAGUE.has(w) && !w.includes("'")).slice(0, 3);
+    .filter(w => w.length >= 4 && !PLAIN.has(w) && !VAGUE.has(w) && !SAY_VAGUE.has(w) && !w.includes("'") && !avoid.has(w.replace(/s$/, ''))).slice(0, 3);
   return [...new Set([...own, ...nums, ...fromSay])].slice(0, 6);
 }
+const otherWords = (all, i) => new Set(all.filter((x, j) => j !== i).flatMap(x => (x.label + ' ' + (x.say === x.label ? '' : x.say)).toLowerCase().split(/[^a-z]+/)).map(w => w.replace(/s$/, '')));
 // A usable plan, or null. Needs a title and at least one checklist item.
 export function cleanPlan(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
     id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
     keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }))
-    .map(c => c.keywords.length ? c : { ...c, keywords: autoKeywords(c.label, c.say) });
+    .map((c, i, all) => c.keywords.length ? c : { ...c, keywords: autoKeywords(c.label, c.say, otherWords(all, i)) });
   if (!txt(p.title) || !checklist.length) return null;
   return {
     title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
