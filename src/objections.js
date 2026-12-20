@@ -105,7 +105,7 @@ export const FAMILIES = [
 export const plainLine = t => plainText(t).replace(/\bgonna\b/g, 'going to').replace(/\bwanna\b/g, 'want to').replace(/\bya\b/g, 'you')
   .replace(/\bim\b/g, 'i am')
   .replace(/\bwhats\b/g, 'what is').replace(/\bits\b/g, 'it is').replace(/\bthats\b/g, 'that is').replace(/\bdont\b/g, 'do not')
-  .replace(/\bcannot\b/g, 'can not').replace(/\s+\/\s+/g, '\u0001').replace(/[^a-z0-9 \u0001]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/ ?\u0001 ?/g, ' / ');
+  .replace(/\bcannot\b/g, 'can not').replace(/\s+\/\s+/g, ' zzlinebreakzz ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/ ?zzlinebreakzz ?/g, ' / ');
 const NEGS = /\b(no|not|never|without|nothing|nobody)\b/;
 // Objections that are said in the negative ("I can't afford it", "I'm not handing over my login", "not sure yet"):
 // a "no" before the match doesn't cancel them, unless it's said to "you" in a statement (Luke: "it won't cost you").
