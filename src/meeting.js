@@ -1,11 +1,11 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=26';
-import { txt, autoKeywords, splitQuestion } from './plan.js?v=26';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=26';
+import { arr } from './util.js?v=27';
+import { txt, autoKeywords, splitQuestion } from './plan.js?v=27';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=27';
 
 export function newMeeting(now = Date.now()) {
-  return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {} };
+  return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {}, used: {} };
 }
 export const elapsed = (M, now = Date.now()) => Math.floor(((M.end || now) - M.start) / 1000);
 // Worth backing up? Only once something has been said, ticked or typed.
@@ -17,7 +17,7 @@ export function parseDraft(d) {
     start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
     chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
   });
-  for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting', 'qAwait']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+  for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting', 'qAwait', 'used']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
@@ -41,7 +41,7 @@ export const CARD_COOLDOWN = 45000;   // ms before the same card can pop (or be 
 // Heard some text: log the top card for the notes (final text only) and return the card to show, or null.
 // Updates M.logged / M.objHits / M.shown so a card doesn't pop again for 45 seconds.
 export function checkObjections(M, plan, text, final, now = Date.now()) {
-  const found = rankObjections(plan, text);
+  const found = rankObjections(plan, text, !final);
   if (!found.length) return null;
   const top = found[0].o;
   if (final && now - (M.logged[top.title] || 0) > CARD_COOLDOWN) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed(M, now) }); }
@@ -133,13 +133,15 @@ const LEAD_IN = new Set('so and ok okay um uh ah well just quick one but hey now
 const ANSWER_WORD = new Set(('yes yeah yep yup yea no nope nah correct right exactly sure definitely absolutely great perfect fine happy keen closed open shut both neither either ' +
   'two three four five six seven eight nine ten eleven twelve thirty half quarter noon midday ' +
   'monday tuesday wednesday thursday friday saturday sunday morning afternoon evening').split(' '));
+const STATE = new Set('yes yeah yep no nope nah closed clos open shut correct right both neither none'.split(' '));
 export function looksLikeAnswer(plan, text, item) {
   const raw = String(text).trim().toLowerCase();
   const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !LEAD_IN.has(w));   // "so which one is right" is a question
   if (!raw || raw.endsWith('?') || QUESTION_START.has(first) || isQuestion(text)) return false;
-  // just the topic's own words ("and Saturdays") is Luke prompting, not a reply; a number ("12a") is a reply
+  // just the topic's own words ("and Saturdays") is Luke prompting, not a reply; a number ("12a") or a state
+  // ("Saturday closed", even when "closed" is one of the topic's words) is a reply
   const words = plainWords(text).filter(w => !LEAD_IN.has(w));
-  if (!words.some(w => /\d/.test(w)) && words.every(w => arr(item.keywords).some(k => plainWords(k).includes(w)))) return false;
+  if (!words.some(w => /\d/.test(w) || STATE.has(w)) && words.every(w => arr(item.keywords).some(k => plainWords(k).includes(w)))) return false;
   const toks = tokens(text);
   if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
   if (scripted(plan, text)) return false;                                        // Luke reading his next prompt
@@ -178,8 +180,8 @@ export function captureQuestions(M, plan, win) {
     if (M.answers[i] || !kw.length) continue;
     if (M.qAwait[i] === undefined && hits(win, kw)) M.qAwait[i] = isQuestion(M.chunks[last].text) ? last + 1 : last;
     const from = M.qAwait[i]; if (from === undefined) continue;
-    const reply = M.chunks.slice(from, from + 3).find(ch => looksLikeAnswer(plan, ch.text, { keywords: kw }));
-    if (reply) found.push({ i, reply });
+    const reply = M.chunks.slice(from, from + 3).find(ch => !lineUsed(M, ch) && looksLikeAnswer(plan, ch.text, { keywords: kw }));
+    if (reply) { found.push({ i, reply }); useLine(M, reply); }
     if (reply || M.chunks.length >= from + 3) delete M.qAwait[i];
   }
   return found;
@@ -217,7 +219,7 @@ export function hearLine(M, plan, text, src = 'speech', now = Date.now()) {
   const ticked = checkChecklist(M, plan, win);
   const replies = captureAnswers(M, plan);
   const filled = captureQuestions(M, plan, win);
-  const card = scripted(plan, text) ? null : checkObjections(M, plan, scripted(plan, prev) ? text : win, true, now);
+  const card = scripted(plan, text) ? null : checkObjections(M, plan, scripted(plan, prev) || !prev ? text : prev + ' / ' + text, true, now);
   return { ticked, replies, card, filled };
 }
 // Which "still to confirm" questions belong to a checklist item: the first item whose keywords the question contains.
@@ -258,12 +260,15 @@ export function fitAnswer(question, text) {
 }
 // Drop the reply into the first of the item's empty answer boxes it fits, marked "heard" so Luke checks it. One reply
 // fills one box. Never overwrites anything typed. busy(i) says Luke is typing in box i right now. Returns the boxes filled.
+// One line answers one question: a "Yes" that filled the Instagram box doesn't also fill the screenshot box.
+const lineUsed = (M, ch) => !!(M.used || {})[M.chunks.indexOf(ch)];
+const useLine = (M, ch) => { M.used = M.used || {}; const at = M.chunks.indexOf(ch); if (at >= 0) M.used[at] = true; };
 export function prefillAnswers(M, plan, item, reply, busy = () => false) {
-  if (!reply) return [];
+  if (!reply || lineUsed(M, reply)) return [];
   for (const i of confirmIndexes(plan, item)) {
     if (M.answers[i] || busy(i)) continue;
     const v = fitAnswer(plan.toConfirm[i], reply.text);
-    if (v) { M.answers[i] = v.slice(0, 200); M.prefill[i] = true; return [i]; }
+    if (v) { M.answers[i] = v.slice(0, 200); M.prefill[i] = true; useLine(M, reply); return [i]; }
   }
   return [];
 }
