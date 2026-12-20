@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.3.13
 
 Tested on three new two-voice meetings played through the Android speech service. 15 of 15 objections popped the right card on her line, and nothing popped on your own lines. Also checked against 150+ everyday wordings, including a set written blind.
 
