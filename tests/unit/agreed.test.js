@@ -46,6 +46,8 @@ test('decisions: a time to meet, settled the way people say it', () => {
     assert.deepEqual(decided(t), [t], t);
   for (const [ask, t] of [['when can we catch up again', 'okay so Thursday the 28th half one again'], ['what day suits for the next one', "Monday week that's the 1st of Feb 9 o'clock"], ['I could drop in one morning next week', 'yeah Tuesday 9am'], ['when are you coming back', 'Perfect, Tuesday at ten.']])
     assert.deepEqual(decided(ask, t), [t], t);
+  assert.deepEqual(decided("I'll make the fixes this week", 'sounds good same time next month works'), ['sounds good same time next month works'], 'it stands by itself');
+  assert.deepEqual(decided('I could do Tuesday or Wednesday at ten', "Wednesday's good"), ["I could do Tuesday or Wednesday at ten — Wednesday's good"], 'the line with the time comes with it');
   for (const t of ['just the enquiry one do that now and leave the rest', 'do that one first and leave the others'])
     assert.deepEqual(decided(t), [t], t);
 });

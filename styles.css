@@ -550,3 +550,13 @@ details[open] > summary .chev { transform: rotate(90deg); }
   .steps li.done .box, .note-items .mk.ok, .segs i.done, .mic i { background: Highlight; forced-color-adjust: none; }
   .segs i { border: 1px solid; }
 }
+/* On paper, or saved as a PDF: the notes and the follow-up, black on white. */
+@media print {
+  :root { --bg: #fff; --surface-1: #fff; --surface-2: #fff; --surface-3: #eee; --hair: #ccc; --text: #111; --text-2: #333; --text-3: #555; --accent: #a8431f; --accent-soft: #a8431f; }
+  button:not(.tag), .actions, #rvLede, #rvSaved, #review details, .toast { display: none !important; }
+  .screen.on, #review.on { display: block; max-width: none; min-height: 0; padding: 0; }
+  .rv-side { position: static; }
+  .note-cards { columns: 1; }
+  .tile { break-inside: avoid; margin-top: 12px; box-shadow: none; border: 1px solid #ccc; }
+  .note-items .mk.ok { print-color-adjust: exact; }
+}

@@ -61,3 +61,13 @@ test.describe('on a laptop', () => {
     expect(hits).toEqual([]);
   });
 });
+
+test('printed (or saved as a PDF): black on white, the notes and the follow-up, none of the buttons', async ({ page }) => {
+  await meeting(page); await page.emulateMedia({ media: 'print' });
+  for (const id of ['#btnDone', '#btnCopyClaude', '#btnRename', '#btnShareFollow', '#btnDiscard', '#rvLede', '#rvSaved']) await expect(page.locator(id), id).toBeHidden();
+  await expect(page.locator('.cut').first()).toBeHidden();
+  await expect(page.locator('#rvTitle')).toBeVisible(); await expect(page.locator('#rvCards')).toContainText('I\'ll fix the Instagram link tonight'); await expect(page.locator('#rvFollow')).toBeVisible();
+  await expect(page.locator('#rvCards .tag').first()).toBeVisible();   // whose job it is
+  const [bg, inks] = await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, [...document.querySelectorAll('#rvTitle, #rvCards li, #rvCards .tag, #rvFollow')].map(e => getComputedStyle(e).color.match(/\d+/g).map(Number))]);
+  expect(bg).toBe('rgb(255, 255, 255)'); for (const c of inks) expect(Math.max(...c)).toBeLessThanOrEqual(85);
+});

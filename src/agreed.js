@@ -64,6 +64,7 @@ const setsTime = (M, i) => {
   return M.chunks.slice(Math.max(0, i - 10), i).some(c => M.chunks[i].t - c.t <= 60 && MEETING_UP.test(low(c.text)));
 };
 const whole = t => HAS_DAY.test(low(t)) && HAS_CLOCK.test(low(t));   // both the day and the time
+const MEETS = new RegExp(`\\b(?:${MEET_AT})`);
 const SEE_YOU = /\bsee you\b/, dayIn = t => (low(t).match(new RegExp(DAYS)) || [])[0];
 // [{ i, t, text }]: the lines that settle something. One that only points back ("let's lock that in") brings the line it's
 // about with it; if that's in the list already, it adds nothing and is left out.
@@ -79,8 +80,9 @@ export function decisions(M, plan) {
     const okay = said.every(p => GO.test(p.text)), day = dayIn(c.text);
     if (okay && NOTES.test(c.text)) return;
     if (day && said.every(p => SEE_YOU.test(low(p.text))) && M.chunks.slice(0, i).some((x, j) => dayIn(x.text) === day && (out.some(d => d.i === j) || promises(x.text)))) return;   // goodbye: the day's already down
-    if (!okay && about(c.text).length) return out.push({ i, t: c.t, text: c.text });
-    let k = i - 1; while (k >= i - 2 && k >= 0 && !about(M.chunks[k].text).length) k--;
+    const meets = said.some(p => MEETS.test(low(p.text)));   // a time stands by itself, unless the hour was in the line before: "Tuesday or Wednesday at ten?" "Wednesday's good"
+    if (meets ? /same time/i.test(c.text) || HAS_CLOCK.test(low(c.text)) || !(i && HAS_CLOCK.test(low(M.chunks[i - 1].text))) : !okay && about(c.text).length) return out.push({ i, t: c.t, text: c.text });
+    let k = i - 1; while (!meets && k >= i - 2 && k >= 0 && !about(M.chunks[k].text).length) k--;
     const from = k >= i - 2 && k >= 0 && c.t - M.chunks[k].t <= BACK ? M.chunks[k] : null;
     if (from && (out.some(d => d.i === k) || (okay && NOTES.test(from.text)))) return;
     out.push({ i, t: c.t, text: from ? from.text + ' — ' + c.text : c.text });
