@@ -62,7 +62,7 @@ Use the Android app (link at the top). The web version is at https://lukelangley
    - **Still to confirm:** the answer is filled in when it's heard, marked *heard, check it*. Tap to fix it. If it isn't clear, the box stays empty.
    - **Pause** turns the mic off. **Mark** notes the time of something worth coming back to. **Type** adds what the mic missed.
    - On a computer there are keyboard shortcuts: tap **Keys** to see them.
-4. **End meeting** makes the notes and saves them: what was covered, the answers, decisions, promises, questions that came up, a follow-up message to send, and the transcript. Tap × to take out a line that's wrong, and **Me** or **Them** to swap whose job it is. **Send to Claude** shares (or copies) the notes with a ready-made prompt, for a tidier write-up in your own chat.
+4. **End meeting** makes the notes and saves them: what was covered, the answers, decisions, promises, questions that came up, a follow-up message to send, and the transcript. Tap × to take out a line that's wrong, and **Me** or **Them** to swap whose job it is. **Send follow-up** first lists the lines it picked up by ear, and only the ones you tick go in the message. **Send to Claude** shares (or copies) the notes with a ready-made prompt, for a tidier write-up in your own chat.
 
 If the app closes mid-meeting, Home offers the meeting back: carry on, or make the notes from what was heard.
 
