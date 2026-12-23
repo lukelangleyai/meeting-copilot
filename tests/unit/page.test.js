@@ -33,6 +33,11 @@ test('one ?v= everywhere, so a phone never mixes old and new modules after an up
   assert.match(html, /<link rel="stylesheet" href="styles\.css\?v=\d+">/);
 });
 
+test('the page lists every module up front, so a slow connection fetches them together, not one after another', () => {
+  const listed = [...html.matchAll(/<link rel="modulepreload" href="src\/([\w-]+\.js)\?v=(\d+)">/g)], v = html.match(/main\.js\?v=(\d+)/)[1];
+  assert.deepEqual(listed.map(m => m[1]).sort(), modules.filter(f => f !== 'main.js').sort()); assert.ok(listed.every(m => m[2] === v), 'same ?v=');
+});
+
 test('pure modules never touch the page, storage or the network', () => {
   for (const f of PURE) {
     const src = read('src/' + f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');   // comments and plan text may mention them
