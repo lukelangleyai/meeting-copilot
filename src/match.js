@@ -1,6 +1,6 @@
 /* Trigger phrase matching. No DOM, no state. */
 import { arr } from './util.js?v=28';
-import { cardFamilies, familyFit, reassures } from './objections.js?v=28';
+import { cardFamilies, familyFit, plainLine, reassures } from './objections.js?v=28';
 
 // Loose on purpose: speech-to-text is rough and people word things differently. A trigger matches when all its
 // meaningful words turn up close together, in any order. Plurals and endings (price/prices/pricing), contractions
@@ -161,11 +161,12 @@ export const hits = (text, triggers) => best(text, triggers) > 0;
 // A card's own title counts as a trigger too ("What are the tiers?"), so a new card works before any triggers are added.
 // Watch-out titles don't: they're notes to Luke, not things the client says.
 export const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers), String(o.title || '').replace(/^watch-?out:?/i, '')];
-// Questions worded in a way no trigger expects ("will you need my google login?" for a card "Do you need my password?"
-// with "login details" as a trigger). If the line is a question and has a word only one card uses (in its title or
-// triggers, 4+ letters, not an everyday word), that card fits, scoring below any trigger match. Statements don't use this:
-// "I think the reviews are good" mustn't pop "Let me think about it".
-const QSTART = new Set('is are am do does did can could would will what which where when how who whose why should shall any'.split(' '));
+// A title made only of everyday words ("How long?") would fire on "how long have you been here", so it's left to the
+// everyday wordings of the objection it answers, when it answers one (objections.js).
+const plainTitle = o => plainWords(o.title).every(w => isEveryday(w) || w.length < 4);
+const bare = s => { const w = String(s).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(' ').filter(Boolean); while (w.length > 1 && QLEAD.has(w[0])) w.shift(); return w.join(' '); };
+const firing = (o, fams, text) => arr(fams).length && !o.watch && plainTitle(o) && bare(text) !== bare(o.title) ? arr(o.triggers) : cardTriggers(o);
+const QSTART = new Set('is are am do does did can could would will what whats which where wheres when how hows who whos whose why should shall any'.split(' '));
 const QLEAD = new Set('so and ok okay um uh ah oh hmm mm ha well just but hey now wait sorry yeah right then cool great alright awesome'.split(' '));
 // Everyday words say nothing about which card: only rarer words ("login", "password", "contract", "refund") count here.
 const PLAINQ = new Set(('about thing stuff would could should really actual there their where which whose while always maybe again ' +
@@ -237,26 +238,54 @@ export function turns(text) {
   }
   return out.filter(Boolean).map(t => ({ text: t, asks: isQuestion(t) || REQUEST.test(t) || TAGGED.test(t) }));
 }
-const cardWords = o => new Set(cardTriggers(o).flatMap(t => words(t)).filter(w => w.length >= 4 && !/\d/.test(w) && !PLAINQ.has(w)));
+// A heard line as its sentences in plain words, for the everyday wordings: [{ line, asks }].
+const heardParts = text => turns(text).map(t => ({ line: plainLine(t.text), asks: t.asks }));
+// Questions worded in a way no trigger expects ("could you do up a new website for me" for "Can you build me a new
+// website?"). If the line asks something and has a word only one card uses (in its title or triggers, 4+ letters), that
+// card fits, scoring below any trigger match. Not an everyday word, and not one the topics or boxes use too: those are
+// what the whole meeting is about ("online bookings"), so Luke says them himself. A card that answers a common
+// objection hears its everyday wordings instead, and only gets this with two such words. Statements don't use this.
+const cardWords = o => new Set(cardTriggers(o).flatMap(plainWords).filter(w => w.length >= 4 && !/\d/.test(w) && !PLAINQ.has(w) && !isEveryday(w)));
+const MINE = /\b(?:i|me|my|mine|we|us|our)\b/i, YOURS = /\byou(?:r|rs)?\b/i;
+const ownWords = new WeakMap();
+function cardOwn(plan) {
+  if (ownWords.has(plan)) return ownWords.get(plan);
+  const cards = arr(plan.objections).filter(o => !o.watch), bags = cards.map(cardWords);
+  const topics = new Set([...arr(plan.checklist).flatMap(c => [c.label, ...arr(c.keywords)]), ...arr(plan.toConfirm)].flatMap(plainWords));
+  const own = new Map(cards.map((o, i) => [o, [...bags[i]].filter(w => !topics.has(w) && bags.every((b, j) => j === i || !b.has(w)))]));
+  ownWords.set(plan, own); return own;
+}
 export function looseFits(plan, text) {
-  if (!isQuestion(text)) return new Map();
-  const heard = words(text), cards = arr(plan.objections).filter(o => !o.watch), bags = cards.map(cardWords), out = new Map();
-  cards.forEach((o, i) => {
-    const own = [...bags[i]].filter(w => bags.every((b, j) => j === i || !b.has(w)));   // only this card uses it
-    const hit = own.filter(w => heard.includes(w)).length;
-    if (hit) out.set(o, .5 + hit * .2);
-  });
+  const out = new Map(), asked = turns(text).filter(t => t.asks).map(t => t.text); if (!asked.length) return out;
+  const fams = famOf(plan);
+  for (const line of asked) {
+    const heard = plainWords(line), yours = YOURS.test(line) && !MINE.test(line);
+    for (const [o, own] of cardOwn(plan)) {
+      if (yours && MINE.test(o.title) && !YOURS.test(o.title)) continue;   // "what system do you use?" is Luke; the card is about "our system"
+      const hit = own.filter(w => heard.some(h => near(h, w))).length;
+      if (hit >= (arr(fams.get(o)).length ? 2 : 1)) out.set(o, Math.max(out.get(o) || 0, .5 + Math.min(hit, 2) * .2));
+    }
+  }
   return out;
 }
 // Every card that fits the text, best first. Objection cards ignore Luke's own offers and negatives (see the guards). A watch-out wins a tie: "put prices on the website" beats a loose "price" match.
 // A card also hears the everyday wordings of the objection it answers (objections.js); the more specific match wins.
 const families = new WeakMap();
 const famOf = plan => { if (!families.has(plan)) families.set(plan, cardFamilies(plan)); return families.get(plan); };
-export function rankObjections(plan, text, partial = false) {
-  const loose = looseFits(plan, text), fam = famOf(plan), held = [...fam.values()].flat(), luke = reassures(text);
+function rank(plan, text, partial) {
+  const loose = looseFits(plan, text), fam = famOf(plan), held = [...fam.values()].flat(), luke = reassures(text), parts = heardParts(text);
   return arr(plan.objections).filter(o => o.watch || !luke).map(o => {
-    const f = Math.max(best(text, cardTriggers(o), !o.watch), familyFit(fam.get(o), text, partial, held)) || loose.get(o) || 0;
+    const f = Math.max(best(text, firing(o, fam.get(o), text), !o.watch), familyFit(fam.get(o), parts, partial, held)) || loose.get(o) || 0;
     return { o, score: f && f + (o.watch ? .3 : 0) };
-  })
-    .filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  }).filter(x => x.score > 0);
+}
+// prev: the line before, when this one may carry on from it ("what would that" / "cost me"). It only adds a card that
+// neither line raises by itself: the line before has had its turn.
+export function rankObjections(plan, text, partial = false, prev = '') {
+  const found = rank(plan, text, partial);
+  if (prev) {
+    const had = rank(plan, prev, false);
+    for (const x of rank(plan, prev + ' ' + text, partial)) if (x.score >= 1 && ![...had, ...found].some(y => y.o === x.o)) found.push(x);
+  }
+  return found.sort((a, b) => b.score - a.score);
 }

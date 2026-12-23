@@ -78,14 +78,17 @@ export const restartDelay = fails => [250, 1000, 3000][Math.min(Math.max(fails, 
 
 /* ===================== answer cards ===================== */
 export const CARD_COOLDOWN = 45000;   // ms before the same card can pop (or be logged) again
+const CARRY = 8;   // seconds: speech cuts a sentence in two at a breath, not after a long pause
 // Heard some text: log the top card for the notes (final text only) and return the card to show, or null.
 // Updates M.logged / M.objHits / M.shown so a card doesn't pop again for 45 seconds.
-export function checkObjections(M, plan, text, final, now = Date.now()) {
-  const found = rankObjections(plan, text, !final);
+// prev: the line before, when this one carries on from it.
+export function checkObjections(M, plan, text, final, now = Date.now(), prev = '') {
+  const found = rankObjections(plan, text, !final, prev);
   if (!found.length) return null;
   const top = found[0].o;
   if (final && now - (M.logged[top.title] || 0) > CARD_COOLDOWN) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed(M, now) }); }
-  for (const { o } of found) {   // show the best one that hasn't just been shown
+  for (const { o, score } of found) {   // show the best one that hasn't just been shown (never a loose fit as runner-up)
+    if (o !== top && score < 1) break;
     if (now - (M.shown[o.title] || 0) > CARD_COOLDOWN) { M.shown[o.title] = now; return o; }
   }
   return null;
@@ -190,10 +193,12 @@ export function tickByHand(M, plan, id, busy) {
 // Returns { ticked, filled: [{ i, value }], card } for the page to show, or null for an empty line.
 export function hearLine(M, plan, text, src = 'speech', now = Date.now(), busy) {
   text = String(text || '').trim(); if (!text) return null;
-  const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
-  M.chunks.push({ t: elapsed(M, now), text, src });
+  const last = M.chunks[M.chunks.length - 1], prev = last ? last.text : '', t = elapsed(M, now);
+  // does it carry on from the line before? Not after a full stop, a long pause, or a line of Luke's from the plan
+  const carriesOn = prev && !/[.?!]$/.test(prev) && t - last.t <= CARRY && !scripted(plan, prev);
+  M.chunks.push({ t, text, src });
   const ticked = checkChecklist(M, plan, text, prev);
   const filled = hearAnswers(M, plan, busy); ticked.push(...tickAnswered(M, plan, filled));
-  const card = scripted(plan, text) ? null : checkObjections(M, plan, scripted(plan, prev) || !prev ? text : prev + ' / ' + text, true, now);
+  const card = scripted(plan, text) ? null : checkObjections(M, plan, text, true, now, carriesOn ? prev : '');
   return { ticked, filled, card };
 }

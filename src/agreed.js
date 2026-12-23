@@ -40,13 +40,15 @@ const COMMIT = new Set("agre deal lock book pencil sign count work suit happy ke
 const about = text => plainWords(text).filter(w => !isEveryday(w) && !COMMIT.has(w));   // the words that say what it's about
 const THEIRS = /^\W*(?:(?:oh|um|well|so|and|look)\W+)*(?:yeah|yep|yes|yup|no|okay|ok|alright|i|we)\b/i;   // "yeah, I'm happy to start with…" answers the prompt; it isn't you reading it
 const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes
+// a quick look before the careful one: most lines of a long meeting have none of these words
+const HINT = /\b(?:let.?s|(?:we|i).?ll|will|go|agreed|i.?m in|you.?re on|deal|in|works?|suits|happy|keen|want|like|love|well|please|it is|do)\b/i, HINT2 = /\b(?:(?:i|we|you).?ll|will|gonna|going to|you)\b/i;
 const BACK = 25;   // seconds: how far back "let's lock that in" can point
 // [{ i, t, text }]: the lines that settle something. One that only points back ("let's lock that in") brings the line it's
 // about with it; if that's in the list already, it adds nothing and is left out.
 export function decisions(M, plan) {
   const out = [];
   M.chunks.forEach((c, i) => {
-    if (echoes(plan, c.text, { answers: false }) && !THEIRS.test(c.text)) return;
+    if (!HINT.test(c.text) || (echoes(plan, c.text, { answers: false }) && !THEIRS.test(c.text))) return;
     const said = turns(c.text).filter(p => !p.asks && decides(p.text)); if (!said.length) return;
     const okay = said.every(p => GO.test(p.text));
     if (!okay && about(c.text).length) return out.push({ i, t: c.t, text: c.text });
@@ -100,7 +102,7 @@ const YES = /^\W*(?:(?:oh|um|well|ok|okay)\W+)*(?:yes|yeah|yep|yup|sure|no (?:wo
 export function actions(M, plan, decided = decisions(M, plan)) {
   const out = [], settled = new Set(decided.map(d => d.i));
   M.chunks.forEach((c, i) => {
-    if (echoes(plan, c.text, { answers: false, says: false })) return;
+    if (!HINT2.test(c.text) || echoes(plan, c.text, { answers: false, says: false })) return;
     const said = turns(c.text).filter(p => promises(p.text) && !(settled.has(i) && decides(p.text)));
     if (said.length) return out.push({ i, t: c.t, text: c.text, who: whose(c.text) });
     if (!requests(c.text)) return;
