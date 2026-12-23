@@ -12,11 +12,11 @@ const html = read('index.html');
 const modules = fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'));
 const PURE = ['kinds.js', 'asks.js', 'objections.js', 'plantext.js', 'planlink.js', 'util.js', 'plan.js', 'match.js', 'script.js', 'replies.js', 'answers.js', 'agreed.js', 'meeting.js', 'notes.js'];
 const DATA = ['subjects.js', 'kinds-data.js', 'asks-data.js'];   // word lists and learned weights: nothing in them runs
-const IMPURE = ['main.js', 'storage.js', 'disk.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js'];
+const IMPURE = ['main.js', 'storage.js', 'disk.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js', 'boot.js'];
 
-test('the page loads one module script, src/main.js, at the end of the body', () => {
+test('the page loads one module script, src/main.js, at the end of the body, after the one that notices if it fails', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)><\/script>/g)].map(m => m[1].trim());
-  assert.deepEqual(scripts, ['type="module" src="src/main.js?v=' + html.match(/main\.js\?v=(\d+)/)[1] + '"']);
+  const v = html.match(/main\.js\?v=(\d+)/)[1]; assert.deepEqual(scripts, [`defer src="src/boot.js?v=${v}"`, `type="module" src="src/main.js?v=${v}"`]);
   assert.ok(html.lastIndexOf('<script') > html.indexOf('id="consent"'), 'after the last screen');
 });
 
@@ -35,7 +35,7 @@ test('one ?v= everywhere, so a phone never mixes old and new modules after an up
 
 test('the page lists every module up front, so a slow connection fetches them together, not one after another', () => {
   const listed = [...html.matchAll(/<link rel="modulepreload" href="src\/([\w-]+\.js)\?v=(\d+)">/g)], v = html.match(/main\.js\?v=(\d+)/)[1];
-  assert.deepEqual(listed.map(m => m[1]).sort(), modules.filter(f => f !== 'main.js').sort()); assert.ok(listed.every(m => m[2] === v), 'same ?v=');
+  assert.deepEqual(listed.map(m => m[1]).sort(), modules.filter(f => f !== 'main.js' && f !== 'boot.js').sort()); assert.ok(listed.every(m => m[2] === v), 'same ?v=');
 });
 
 test('pure modules never touch the page, storage or the network', () => {

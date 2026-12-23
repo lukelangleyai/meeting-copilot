@@ -34,6 +34,7 @@ The app is `index.html` (the page), `styles.css` (the look) and the code in `src
 | `src/kinds.js`, `objections.js`, `match.js` | Which answer card fits what was said |
 | `src/asks.js`, `replies.js`, `answers.js` | Which *Still to confirm* question was asked, and whether a line answers it |
 | `src/script.js` | Knowing your own lines (the plan read out loud) from theirs |
+| `src/boot.js` | Notices when a file of the page didn't load: tries once more, then says so |
 | `src/agreed.js`, `notes.js` | Decisions and promises, then the notes, the follow-up draft and the transcript |
 | `src/subjects.js`, `kinds-data.js`, `asks-data.js` | Word lists, and the weights `npm run train` makes from [training/](training/README.md) |
 | `src/storage.js`, `disk.js` | Saving on the phone, in a way that survives a crash, a flat battery or full storage |

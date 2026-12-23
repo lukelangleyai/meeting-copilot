@@ -12,6 +12,7 @@ A full check of the whole app: every screen, every button, whole meetings from s
 - **Fixed: a failed save could write over another meeting's notes.** Two windows open at once can't undo each other either, and finishing one meeting's notes never touches another's.
 - **Undo** after deleting notes, a plan or a line. The last few plans you used are kept.
 - The notes say when it wasn't listening, and for how long.
+- **Web version:** if part of the page doesn't load, it tries again by itself, then says so. Before, it looked ready but no button worked.
 - A new plan waits while notes aren't saved yet, and an update waits until the meeting's over.
 - **Keep listening** long after a meeting ended tells everyone again before the mic goes on.
 
