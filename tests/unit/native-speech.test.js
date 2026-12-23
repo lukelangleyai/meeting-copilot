@@ -3,9 +3,8 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 // Just enough browser for the shim
-const winEvents = [], docListeners = {};
-globalThis.window = { dispatchEvent: e => winEvents.push(e), addEventListener() {} };
-globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
+const docListeners = {};
+globalThis.window = { addEventListener() {} };
 globalThis.document = { visibilityState: 'visible', addEventListener: (t, f) => { docListeners[t] = f; } };
 
 const { makeNativeSpeech, isNative } = await import('../../src/native-speech.js');
@@ -26,7 +25,7 @@ function fakeBridge() {
   };
 }
 let bridgeDenies = false, bridgeRun = 'r1';
-beforeEach(() => { bridgeDenies = false; bridgeRun = 'r1'; winEvents.length = 0; });
+beforeEach(() => { bridgeDenies = false; bridgeRun = 'r1'; });
 function memStore() { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; }
 
 function finals(e) { return Array.from(e.results).filter(r => r.isFinal).map(r => r[0].transcript); }
@@ -113,10 +112,21 @@ test('network trouble is reported the way Chrome reports it', async () => {
   assert.deepEqual(errs, ['network']);
 });
 
-test('voice level is passed on for the bubble', async () => {
-  const b = fakeBridge(); makeNativeSpeech(b, memStore());
-  b.emit('level', { rms: 6.5 });
-  assert.equal(winEvents.at(-1).type, 'mc-level'); assert.equal(winEvents.at(-1).detail, 6.5);
+test('the service recovering by itself is passed on, and a call taking the mic says so', async () => {
+  const b = fakeBridge(); const SR = makeNativeSpeech(b, memStore()); const r = new SR(); const errs = []; let back = 0;
+  r.onerror = e => errs.push(e.error); r.onback = () => back++; r.start(); await tick();
+  b.emit('state', { state: 'error', detail: 'busy' });
+  b.emit('state', { state: 'error', detail: 'something new' });
+  b.emit('state', { state: 'listening' });
+  assert.deepEqual(errs, ['busy', 'audio-capture']); assert.equal(back, 1);
+});
+
+test('lines fetched later keep the time they were said', async () => {
+  const b = fakeBridge(); const SR = makeNativeSpeech(b, memStore()); const r = new SR(); const events = [];
+  r.onresult = e => events.push(e); r.start(); await tick();
+  b.store.push({ seq: 1, text: 'said earlier', at: 1234 });
+  docListeners.visibilitychange(); await tick();
+  assert.equal(events.at(-1).results[0].saidAt, 1234);
 });
 
 test('reopening the app mid-meeting picks up only lines it has not had', async () => {

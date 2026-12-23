@@ -11,6 +11,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('index.html');
 const modules = fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'));
 const PURE = ['objections.js', 'plantext.js', 'planlink.js', 'util.js', 'plan.js', 'match.js', 'meeting.js', 'notes.js'];
+const IMPURE = ['main.js', 'storage.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js'];
 
 test('the page loads one module script, src/main.js, at the end of the body', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)><\/script>/g)].map(m => m[1].trim());
@@ -36,7 +37,7 @@ test('pure modules never touch the page, storage or the network', () => {
     const src = read('src/' + f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');   // comments and plan text may mention them
     assert.doesNotMatch(src, /\b(document|window|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|alert|confirm|setTimeout|setInterval)\b/, f);
   }
-  assert.deepEqual(modules.sort(), [...PURE, 'main.js', 'storage.js', 'native-speech.js', 'plan-form.js'].sort(), 'a new module is listed here as pure or not');
+  assert.deepEqual(modules.sort(), [...PURE, ...IMPURE].sort(), 'a new module is listed here as pure or not');
 });
 
 test('the frame guard runs before any page work in main.js', () => {
@@ -61,11 +62,21 @@ test('the content security policy still blocks the network and outside scripts',
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|https?:/);
 });
 
-test('every element id main.js looks up exists in the page', () => {
-  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
-  const used = new Set([...read('src/main.js').matchAll(/\$\('#([A-Za-z][\w-]*)'\)/g)].map(m => m[1]));
-  assert.ok(used.size > 30);
-  for (const id of used) assert.ok(ids.has(id), `#${id} is used in main.js but missing from index.html`);
+test('every element id the code looks up exists in the page, once', () => {
+  const all = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]), ids = new Set(all);
+  assert.deepEqual(all.filter((x, i) => all.indexOf(x) !== i), [], 'no id twice');
+  const used = IMPURE.flatMap(f => [...read('src/' + f).matchAll(/['`]#([A-Za-z][\w-]*)['` ]/g)].map(m => [f, m[1]]));
+  assert.ok(used.length > 100);
+  for (const [f, id] of used) assert.ok(ids.has(id), `#${id} is used in ${f} but missing from index.html`);
+});
+
+test('every button and box in the page has a name a screen reader can say', () => {
+  for (const [tag] of html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)) {
+    const text = tag.replace(/<svg[\s\S]*?<\/svg>|<span aria-hidden="true">[\s\S]*?<\/span>|<[^>]+>/g, '').trim();
+    const filled = /id="(askNo|askYes|toastAct|btnRetry|btnSavedAll)"/.test(tag);   // named by the code when shown
+    assert.ok(text || /aria-label="[^"]+"/.test(tag) || filled, tag);
+  }
+  for (const [tag, id] of html.matchAll(/<(?:input|textarea)\b[^>]*\bid="([^"]+)"[^>]*>/g)) assert.ok(/aria-label(ledby)?="/.test(tag) || html.includes(`for="${id}"`), tag);
 });
 
 test('the app manifest is valid and its icons exist', () => {

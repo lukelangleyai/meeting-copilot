@@ -1,6 +1,7 @@
 // Fake Web Speech API, injected before the page loads (page.addInitScript).
 // Headless Chromium crashes on the real SpeechRecognition, and a test can't talk into a mic anyway.
-// It behaves like Chrome's continuous recogniser: one results list per session, interim results replaced by their final.
+// It behaves like Chrome's continuous recogniser: one results list per session, interim results replaced by their final,
+// and a half-heard phrase still arrives as a final result a moment after stop().
 //
 // Drive it from a test with:
 //   window.__speech.say('how much is it')            final result
@@ -21,7 +22,11 @@
       this.running = true; this.results = []; ctl.starts++;
       setTimeout(() => this.onstart && this.onstart(new Event('start')), 0);
     }
-    stop() { this._end(); }
+    stop() {
+      const last = this.results[this.results.length - 1];
+      if (this.running && last && !last.isFinal) setTimeout(() => this._push(last[0].transcript, true), 0);
+      this._end();
+    }
     abort() { this._end(); }
     _end() {
       if (!this.running) return;
@@ -41,7 +46,7 @@
     return r;
   };
   ctl.say = (text, opts = {}) => live()._push(text, opts.final !== false);
-  ctl.error = code => { const r = live(); r.onerror && r.onerror({ error: code }); if (code === 'not-allowed') r._end(); };
+  ctl.error = code => { const r = live(); r.onerror && r.onerror({ error: code }); if (code === 'not-allowed' || code === 'network') r._end(); };
   ctl.silence = () => live()._end();
   ctl.listening = () => ctl.instances.some(x => x.running);
   window.__speech = ctl;

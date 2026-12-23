@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as MC from './mc.js';
-import { SAMPLE, BLANK } from '../../src/plan.js';
+import { SAMPLE, QUICK, STARTER } from '../../src/plan.js';
 
-test('the sample and blank plans are already clean (cleaning changes nothing that matters)', () => {
-  for (const p of [SAMPLE, BLANK]) {
+test('the sample and quick-meeting plans are already clean (cleaning changes nothing that matters)', () => {
+  for (const p of [SAMPLE, { objections: [], followUp: STARTER.followUp, ...QUICK }]) {
     const c = MC.cleanPlan(p);
     assert.ok(c, p.title);
     assert.equal(c.title, p.title);
@@ -70,7 +70,7 @@ test('caps sizes so a bad paste cannot bloat the phone storage', () => {
   assert.equal(c.checklist[0].keywords[0].length, 60);
   assert.equal(c.objections.length, 30);
   assert.equal(c.objections[0].title.length, 80);
-  assert.equal(c.objections[0].answer.length, 300);
+  assert.equal(c.objections[0].answer.length, 500);
   assert.equal(c.objections[0].points.length, 8);
 });
 
@@ -149,4 +149,22 @@ test('planHints: phone numbers, times and long lists stay out; at most 40', () =
   assert.ok(!h.some(x => /0400|7am|\(|\)/.test(x)), h.join(' | '));
   assert.ok(h.length <= 40 && h.every(x => x.length <= 40));
   assert.deepEqual(MC.planHints(null), []);
+});
+
+test('a sent plan that had to be cut says so in plain words; one that fits says nothing', () => {
+  const long = n => 'x'.repeat(n);
+  assert.equal(MC.planCuts(MC.SAMPLE), '');
+  assert.equal(MC.planCuts(null), '');
+  assert.equal(MC.planCuts({ title: 'a', checklist: [{ label: 'b' }], objections: [{ title: 'q', answer: long(501) }] }), '1 answer was too long and got shortened');
+  assert.equal(MC.planCuts({ checklist: [{ label: long(200) }, { label: long(200) }], facts: [long(401)] }), '2 topics were too long, 1 note was too long and got shortened');
+  assert.equal(MC.planCuts({ checklist: Array(23).fill({ label: 'a' }), objections: Array(31).fill({ title: 'a' }) }), "the last 3 topics didn't fit; the last answer didn't fit");
+  const r = MC.parsePlanText(JSON.stringify({ title: 'a', checklist: [{ label: 'b' }], objections: [{ title: 'q', answer: long(600) }] }));
+  assert.equal(r.plan.objections[0].answer.length, 500);
+  assert.match(r.cuts, /1 answer was too long/);
+});
+
+test('two topics with the same id get different ones, so ticking one never ticks the other', () => {
+  const c = MC.cleanPlan({ title: 't', checklist: [{ id: 'a', label: 'One' }, { id: 'a', label: 'Two' }, { id: 'a', label: 'Three' }, { id: '__proto__', label: 'Four' }] });
+  assert.equal(new Set(c.checklist.map(x => x.id)).size, 4);
+  assert.ok(!c.checklist.some(x => x.id === '__proto__'));
 });

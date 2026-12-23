@@ -6,7 +6,7 @@ import { test as base, expect } from '@playwright/test';
 const FAKE_SPEECH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-speech.js');
 
 export const test = base.extend({
-  // Every page: fake speech, confirm() dialogs accepted, and any console error, page error or CSP violation fails the test.
+  // Every page: fake speech, "Leave site?" accepted, and any console error, page error or CSP violation fails the test.
   page: async ({ page }, use, testInfo) => {
     const problems = [];
     page.on('pageerror', e => problems.push('pageerror: ' + e.message));
@@ -26,9 +26,18 @@ export async function startMeeting(page) {
 }
 export const say = (page, text, final = true) => page.evaluate(([t, f]) => window.__speech.say(t, { final: f }), [text, final]);
 export const listening = page => expect.poll(() => page.evaluate(() => window.__speech.listening())).toBe(true);
+// The app's own questions ("Delete these notes?"): the button that does it, and the one that doesn't.
+export const yes = page => page.locator('dialog[open] .btn-go').click();
+export const no = page => page.locator('dialog[open] #askNo').click();
+export const on = /\bon\b/;
 export async function endMeeting(page) {
-  await page.locator('#btnEnd').click();
+  await page.locator('#btnEnd').click(); await yes(page);
   await expect(page.locator('#review')).toHaveClass(/\bon\b/);
+}
+// Type a line into the meeting, for tests that don't need speech.
+export async function type(page, text) {
+  if (!await page.locator('#typeIn').isVisible()) await page.locator('#btnType').click();
+  await page.locator('#typeIn').fill(text); await page.locator('#typeIn').press('Enter');
 }
 
 export { expect };

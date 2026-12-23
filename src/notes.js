@@ -1,7 +1,7 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
-import { arr, esc, mmss } from './util.js?v=27';
-import { elapsed, echoes } from './meeting.js?v=27';
-import { splitQuestion } from './plan.js?v=27';
+import { arr, esc, mmss } from './util.js?v=28';
+import { elapsed, echoes } from './meeting.js?v=28';
+import { splitQuestion } from './plan.js?v=28';
 
 export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
 export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
@@ -40,6 +40,8 @@ export function buildNotes(M, plan, now = Date.now()) {
   const transcript = M.chunks.map(c => `[${mmss(c.t)}] ${c.text}`).join('\n');
   return { notes, follow, transcript };
 }
+// What's still to fill in before a message can go: "[Your name]", "[add]". Each once, in order.
+export const placeholders = text => [...new Set(String(text).match(/\[[a-z][^\]\n]{0,40}\]/gi) || [])];
 // "✓ / ✗" lines in saved notes → how many must-cover items were covered.
 export function coverage(notes) {
   const lines = String(notes || '').split('\n');

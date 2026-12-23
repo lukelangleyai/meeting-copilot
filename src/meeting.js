@@ -1,28 +1,60 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
-import { arr } from './util.js?v=27';
-import { txt, autoKeywords, splitQuestion } from './plan.js?v=27';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=27';
+import { arr } from './util.js?v=28';
+import { txt, autoKeywords, splitQuestion } from './plan.js?v=28';
+import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=28';
 
+const newId = now => 'm' + now.toString(36) + Math.random().toString(36).slice(2, 8);
 export function newMeeting(now = Date.now()) {
-  return { start: now, chunks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', saved: false, answers: {}, prefill: {}, awaiting: {}, qAwait: {}, used: {} };
+  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, awaiting: {}, qAwait: {}, used: {} };
 }
-export const elapsed = (M, now = Date.now()) => Math.floor(((M.end || now) - M.start) / 1000);
-// Worth backing up? Only once something has been said, ticked or typed.
-export const hasContent = M => !!(M.chunks.length || Object.keys(M.done).length || M.interim || Object.values(M.answers).some(Boolean));
-// A stored backup ({ title, ended, m }) → a clean one, or null if it's missing or mangled. Never trusts the stored shape.
+// Seconds of meeting so far. Time the app was closed (away) doesn't count.
+export const elapsed = (M, now = Date.now()) => Math.max(0, Math.floor(((M.end || now) - M.start - (M.away || 0)) / 1000));
+// Worth backing up? Only once something has been said, ticked, marked, typed, or an answer opened.
+export const hasContent = M => !!(M.chunks.length || Object.keys(M.done).length || M.interim || M.objHits.length || (M.marks || []).some(k => k.kind === 'flag') || Object.values(M.answers).some(Boolean));
+// Coming back to a meeting that was cut off (tab closed, phone restarted): the time in between wasn't the meeting.
+export function resumeMeeting(M, seen, now = Date.now()) {
+  M.end = 0;
+  if (seen > M.start && now - seen > 5000) {
+    M.marks.push({ kind: 'away', t: elapsed(M, seen), i: M.chunks.length, n: Math.round((now - seen) / 1000) });
+    M.away = (M.away || 0) + (now - seen);
+  }
+  return M;
+}
+const MAX_CHUNKS = 10000;   // about a day of talking
+// A stored backup ({ title, ended, seen, m }) → a clean one, or null if it's missing or mangled. Never trusts the stored shape.
 export function parseDraft(d) {
   if (!d || typeof d !== 'object' || !d.m || typeof d.m.start !== 'number' || !Array.isArray(d.m.chunks)) return null;
   const m = Object.assign(newMeeting(), {
     start: d.m.start, end: d.ended && typeof d.m.end === 'number' ? d.m.end : 0, consent: true, interim: txt(d.m.interim, 2000),
-    chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(0, 5000)
+    chunks: d.m.chunks.filter(c => c && typeof c.text === 'string').map(c => ({ t: +c.t || 0, text: c.text.slice(0, 2000), src: txt(c.src, 10) })).slice(-MAX_CHUNKS),   // the newest: the end of a meeting is where things get agreed
+    away: Math.max(0, +d.m.away || 0),
+    marks: arr(d.m.marks).filter(k => k && typeof k.kind === 'string').map(k => ({ kind: txt(k.kind, 10), t: +k.t || 0, i: +k.i || 0, ...(k.kind === 'away' ? { n: +k.n || 0 } : {}) }))
   });
-  for (const k of ['done', 'manual', 'heard', 'shown', 'logged', 'awaiting', 'qAwait', 'used']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+  if (typeof d.m.id === 'string' && d.m.id) m.id = d.m.id.slice(0, 40);
+  // these three point at lines by number, so they only make sense if no line was dropped
+  const whole = m.chunks.length === d.m.chunks.length;
+  for (const k of ['done', 'manual', 'shown', 'logged', ...(whole ? ['heard', 'awaiting', 'qAwait', 'used'] : [])]) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
-  return { title: txt(d.title) || 'Meeting', ended: !!d.ended, m };
+  const last = m.chunks.length ? m.start + m.away + m.chunks[m.chunks.length - 1].t * 1000 : m.start;
+  return { title: txt(d.title) || 'Meeting', ended: !!d.ended, seen: Math.max(+d.seen || 0, last), m };   // seen: when it was last running
 }
+// One tap, no typing: remember this moment. The notes quote what was being said (see buildNotes).
+export function markMoment(M, now = Date.now()) {
+  const last = M.marks[M.marks.length - 1], t = elapsed(M, now);
+  if (last && last.kind === 'flag' && t - last.t < 3) return false;   // a double tap is one mark
+  M.marks.push({ kind: 'flag', t, i: M.chunks.length }); return true;
+}
+// Stopped or started hearing (paused, no internet, a call): kept so the transcript can show the gap. "On" only counts
+// after an "off".
+export function markPause(M, on, now = Date.now()) {
+  const last = M.marks.filter(k => k.kind === 'on' || k.kind === 'off').pop(), kind = on ? 'on' : 'off';
+  if ((last ? last.kind : 'on') !== kind) M.marks.push({ kind, t: elapsed(M, now), i: M.chunks.length });
+}
+// "Still to confirm" questions with no answer yet, as indexes.
+export const openQuestions = (M, plan) => arr(plan.toConfirm).map((q, i) => i).filter(i => !String(M.answers[i] || '').trim());
 export const curItem = (M, plan) => plan.checklist.find(c => !M.done[c.id]);
 
 /* ===================== speech results ===================== */
@@ -30,7 +62,9 @@ export const curItem = (M, plan) => plan.checklist.find(c => !M.done[c.id]);
 // 'skip' = exact repeat, 'replace' = the same phrase resent with more words (Android Chrome does this), 'add' = new line.
 export function mergeFinal(last, lastFinal, text) {
   if (last && last.src === 'speech' && last.text.toLowerCase() === text.toLowerCase()) return 'skip';
-  if (last && last.src === 'speech' && lastFinal && text.toLowerCase().startsWith(lastFinal.toLowerCase())) return 'replace';
+  // more of the same phrase, not a new one that starts with the same letters: "No" then "Now, let me show you" is two lines
+  const old = (lastFinal || '').toLowerCase();
+  if (last && last.src === 'speech' && old && text.toLowerCase().startsWith(old) && !/^[\p{L}\p{N}]/u.test(text.slice(old.length))) return 'replace';
   return 'add';
 }
 // Chrome stops after silence: wait a bit longer before each restart while it keeps failing.

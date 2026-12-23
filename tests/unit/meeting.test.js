@@ -1,0 +1,74 @@
+// The meeting's own record: time away, marks, what's still unanswered, and very long meetings.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as MC from './mc.js';
+
+const T0 = 1.7e12;
+const plan = MC.cleanPlan({ title: 'Harbour Cafe — check-in', checklist: [{ id: 'a', label: 'Confirm address' }], toConfirm: ['Right address: 12a or 12?', 'Best phone number'] });
+const meeting = () => Object.assign(MC.newMeeting(T0), { consent: true });
+
+test('every meeting has its own id, kept through a backup', () => {
+  const a = meeting(), b = meeting();
+  assert.notEqual(a.id, b.id);
+  assert.equal(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: a }))).m.id, a.id);
+});
+
+test('time the app was closed is not meeting time', () => {
+  const M = meeting();
+  MC.hearLine(M, plan, 'hello there', 'speech', T0 + 60e3);
+  const d = MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', seen: T0 + 90e3, m: M })));   // last running at 1:30
+  assert.equal(d.seen, T0 + 90e3);
+  const back = T0 + 90e3 + 3600e3;                                                                // opened again an hour later
+  MC.resumeMeeting(d.m, d.seen, back);
+  assert.equal(MC.elapsed(d.m, back), 90);
+  MC.hearLine(d.m, plan, 'where were we', 'speech', back + 10e3);
+  assert.equal(d.m.chunks.at(-1).t, 100);
+  // a second gap adds to the first
+  MC.resumeMeeting(d.m, back + 20e3, back + 620e3);
+  assert.equal(MC.elapsed(d.m, back + 620e3), 110);
+});
+
+test('a quick reload is not a gap, and a backup with no last-seen time uses its last line', () => {
+  const M = MC.resumeMeeting(meeting(), T0 + 60e3, T0 + 63e3);
+  assert.equal(MC.elapsed(M, T0 + 63e3), 63);
+  const old = meeting(); MC.hearLine(old, plan, 'last thing said', 'speech', T0 + 300e3);
+  assert.equal(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: old }))).seen, T0 + 300e3);
+});
+
+test('mark a moment: where in the meeting, and a double tap is one mark', () => {
+  const M = meeting();
+  assert.equal(MC.hasContent(M), false);
+  MC.hearLine(M, plan, 'we miss ten calls a week', 'speech', T0 + 30e3);
+  assert.equal(MC.markMoment(M, T0 + 31e3), true);
+  assert.equal(MC.markMoment(M, T0 + 32e3), false);
+  assert.equal(MC.markMoment(M, T0 + 90e3), true);
+  assert.deepEqual(M.marks, [{ kind: 'flag', t: 31, i: 1 }, { kind: 'flag', t: 90, i: 1 }]);
+  assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m.marks, M.marks);
+  const only = meeting(); MC.markMoment(only, T0 + 1e3); assert.equal(MC.hasContent(only), true, 'a mark alone is worth keeping');
+  const paused = meeting(); MC.markPause(paused, false, T0 + 1e3); assert.equal(MC.hasContent(paused), false, 'pausing alone is not');
+});
+
+test('pauses are kept in pairs: "on" only counts after an "off", and twice is once', () => {
+  const M = meeting();
+  MC.markPause(M, true, T0 + 1e3);                                             // first start, or "Try again" after a blocked mic
+  assert.deepEqual(M.marks, []);
+  MC.markPause(M, false, T0 + 5e3); MC.markPause(M, false, T0 + 6e3); MC.markMoment(M, T0 + 7e3); MC.markPause(M, true, T0 + 9e3);
+  assert.deepEqual(M.marks.map(k => [k.kind, k.t]), [['off', 5], ['flag', 7], ['on', 9]]);
+});
+
+test('what is still unanswered', () => {
+  const M = meeting();
+  assert.deepEqual(MC.openQuestions(M, plan), [0, 1]);
+  M.answers[0] = '12a'; M.answers[1] = '  ';
+  assert.deepEqual(MC.openQuestions(M, plan), [1]);
+});
+
+test('a backup longer than the limit keeps the end of the meeting, and drops line numbers that no longer match', () => {
+  const M = meeting();
+  M.chunks = Array.from({ length: 10050 }, (_, i) => ({ t: i, text: 'line ' + i, src: 'speech' }));
+  M.awaiting = { a: 10049 }; M.done = { a: 'auto' };
+  const d = MC.parseDraft({ title: 't', m: M });
+  assert.equal(d.m.chunks.length, 10000);
+  assert.equal(d.m.chunks.at(-1).text, 'line 10049');
+  assert.deepEqual(d.m.awaiting, {}); assert.deepEqual(d.m.done, { a: 'auto' });
+});

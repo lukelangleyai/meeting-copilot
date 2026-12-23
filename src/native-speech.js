@@ -8,9 +8,9 @@
 const cap = typeof window !== 'undefined' ? window.Capacitor : undefined;
 export const isNative = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
 
-function result(text, isFinal) {
+function result(text, isFinal, saidAt) {
   const alt = { transcript: text, confidence: 1 };
-  return Object.assign([alt], { isFinal });
+  return Object.assign([alt], { isFinal, saidAt });   // saidAt: for lines fetched later (not "at": arrays have one of those)
 }
 
 export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
@@ -24,13 +24,13 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
 
   const call = (method, opts = {}) => bridge.nativePromise('Speech', method, opts);
 
-  function take(run, lines) {   // [{ seq, text }] from run → new finals, in order, each once
+  function take(run, lines) {   // [{ seq, text, at }] from run → new finals, in order, each once
     if (run !== pos.run) pos = { run, seq: 0 };
     let added = false;
     for (const l of lines.slice().sort((a, b) => a.seq - b.seq)) {
       if (l.seq <= pos.seq) continue;
       pos.seq = l.seq;
-      if (current) { current._finals.push(String(l.text)); added = true; }
+      if (current) { current._finals.push(result(String(l.text), true, l.at)); added = true; }
     }
     keep();
     if (added) { current._partial = ''; current._emit(); }
@@ -46,20 +46,20 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
     else take(d.run, [d]);
   });
   bridge.addListener('Speech', 'partial', d => { if (current) { current._partial = String(d.text || ''); current._emit(); } });
-  bridge.addListener('Speech', 'level', d => window.dispatchEvent(new CustomEvent('mc-level', { detail: Number(d.rms) || 0 })));
   bridge.addListener('Speech', 'state', d => {
-    window.dispatchEvent(new CustomEvent('mc-speech-state', { detail: d }));
     if (!current) return;
-    if (d.state === 'error') current._error(d.detail === 'not-allowed' ? 'not-allowed' : d.detail === 'network' ? 'network' : 'audio-capture');
+    if (d.state === 'listening' && current.onback) current.onback();   // the service got going again by itself
+    if (d.state === 'error') current._error(['not-allowed', 'network', 'busy'].includes(d.detail) ? d.detail : 'audio-capture');
     if (d.state === 'stopped' && d.detail === 'notification') { current._error('stopped'); current._end(false); }
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUp(); });
 
   return class NativeSpeechRecognition {
+    static native = true;
     constructor() {
       this.lang = 'en-AU'; this.continuous = true; this.interimResults = true;
       this.hints = [];   // words to listen out for (names, house numbers): passed to Android's recogniser
-      this.onstart = this.onresult = this.onerror = this.onend = null;
+      this.onstart = this.onresult = this.onerror = this.onend = this.onback = null;
       this._on = false; this._finals = []; this._partial = '';
     }
     start() {
@@ -77,7 +77,7 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
     abort() { this._end(true); }
     _emit() {
       if (!this.onresult) return;
-      const results = this._finals.map(t => result(t, true));
+      const results = this._finals.slice();
       if (this._partial) results.push(result(this._partial, false));
       this.onresult({ results });
     }
@@ -93,3 +93,6 @@ export function makeNativeSpeech(bridge, store = globalThis.localStorage) {
 }
 
 if (isNative) window.SpeechRecognition = makeNativeSpeech(cap);
+// Is the service listening right now? (It can outlive the page.) And: turn it off.
+export const nativeRunning = () => cap.nativePromise('Speech', 'since', { run: '', seq: 0 }).then(r => !!(r && r.running)).catch(() => false);
+export const stopNative = () => cap.nativePromise('Speech', 'stop', {}).catch(() => {});

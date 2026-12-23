@@ -1,5 +1,5 @@
 // Editing the meeting plan: a plain form anyone can fill in. No code to type.
-import { test, expect, startMeeting, say, listening } from './helpers.js';
+import { test, expect, startMeeting, say, listening, yes } from './helpers.js';
 
 const topics = page => page.locator('[data-kind="topic"]');
 const answers = page => page.locator('[data-kind="answer"]');
@@ -75,7 +75,7 @@ test('remove, move up, and the reminder tick box', async ({ page }) => {
 
 test('cancel keeps the old plan', async ({ page }) => {
   await page.getByLabel("Who it's with").fill('Changed — nope');
-  await page.locator('#btnCancelPlan').click();
+  await page.locator('#btnCancelPlan').click(); await yes(page);
   await expect(page.locator('.hero-title')).toHaveText('Demo Café');
 });
 
@@ -127,12 +127,12 @@ Confirm:
   await startMeeting(page); await listening(page);
   await say(page, 'Quick one, is your address 12a or just 12?');
   await say(page, "It's 12a");
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 12a");
+  await expect(page.locator('#lvConfirm [data-i="0"]')).toHaveValue("It's 12a");
   await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
   await say(page, 'and Saturday, are you open?');
   await page.locator('#lvNext').click();
   await say(page, "No, we're closed Saturdays");
-  await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue("No, we're closed Saturdays");
+  await expect(page.locator('#lvConfirm [data-i="1"]')).toHaveValue("No, we're closed Saturdays");
 });
 
 test('HTML in a plan is shown as text, never run', async ({ page }) => {

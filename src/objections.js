@@ -3,7 +3,7 @@
    say "what's the damage", "what's this going to set me back" or "money's a bit tight". So each card is matched to
    the common objection it answers, by its title and its own phrases, and then also listens for that objection's
    everyday wordings below. The card's own phrases still come first; these only add to them. */
-import { arr } from './util.js?v=27';
+import { arr } from './util.js?v=28';
 
 // Each family: `card` spots a card that answers it (its title and phrases); `hear` spots the objection in what's said,
 // whatever the wording: what it's about (money, a password, no time) in the shapes people use. Lines are lower case

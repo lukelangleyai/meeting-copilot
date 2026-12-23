@@ -29,7 +29,7 @@ The app is `index.html` (the page), `styles.css` (the look) and the code in `src
 
 | File | What's in it |
 |---|---|
-| `src/plan.js` | The sample (made-up Demo Café) and blank plans, and the checks a pasted plan goes through |
+| `src/plan.js` | The sample (made-up Demo Café), the ones to start from, and the checks a pasted plan goes through |
 | `src/match.js` | Trigger phrase matching, and which answer card fits what was said |
 | `src/meeting.js` | The meeting as it runs: cooldowns, checklist auto-ticks, answer boxes, the backup |
 | `src/notes.js` | Notes, follow-up draft and transcript, and the notes shown as cards |

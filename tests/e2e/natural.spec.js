@@ -43,7 +43,7 @@ test('a question in plain speech, no question mark, pops the card', async ({ pag
 test('a "still to confirm" question with no topic fills from the reply', async ({ page }) => {
   await say(page, 'and your instagram, is it harbourcafe with two underscores');
   await say(page, "yep that's the one");
-  await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue("yep that's the one");
+  await expect(page.locator('#lvConfirm [data-i="1"]')).toHaveValue("yep that's the one");
 });
 
 test('handles keep their underscores, and the notes have a follow-up draft to edit', async ({ page }) => {
@@ -56,11 +56,11 @@ test('answers to tap: one tap fills the box, ticks the topic and moves on; Other
   const choices = page.locator('#lvChoices');
   await expect(choices).toContainText('Right address: 12a or 12?');
   await choices.getByRole('button', { name: '12a', exact: true }).click();
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue('12a');
+  await expect(page.locator('#lvConfirm [data-i="0"]')).toHaveValue('12a');
   await expect(page.locator('#lvNow')).toHaveText('Baseline screenshot');
   await expect(choices).toBeEmpty();
   // the Instagram question has no topic: its Yes / No sit in the confirm list
   await page.locator('#lvConfirm li').nth(1).getByRole('button', { name: 'Yes' }).click();
-  await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue('Yes');
+  await expect(page.locator('#lvConfirm [data-i="1"]')).toHaveValue('Yes');
   await expect(page.locator('#confirmCount')).toHaveText('2 of 2');
 });
