@@ -12,14 +12,22 @@ const WHEN = new RegExp(`\\b(?:tonight|today|tomorrow|this (?:arvo|afternoon|eve
   `end of (?:the )?(?:day|week|month)|in (?:a|two|three|\\d+) (?:days?|weeks?|couple of)|before (?:i|we|you|she|he|they|the)|\\d+(?:st|nd|rd|th)|${MONTHS})\\b`);
 
 /* ===================== decisions ===================== */
+// The next time you'll meet: "Wednesday's good, come at half six", "same time next month works", "see you Thursday at ten".
+const NUM = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d{1,2})';
+const CLOCK = `(?:half (?:past )?${NUM}|quarter (?:past|to) ${NUM}|${NUM}(?:[:.]\\d\\d)? ?(?:o.?clock|am|pm|thirty|fifteen)|\\d{1,2}[:.]\\d\\d|at ${NUM}|midday|lunch ?time)`;
+const DAY = `(?:${DAYS}|tomorrow|the \\d{1,2}(?:st|nd|rd|th)|(?:next|this) (?:week|month)|same time)`;
+const MEET_AT = [`(?:${DAY}|${CLOCK})(?: (?:morning|afternoon|arvo|evening|night|week))?(?:.?s| is| would be| will be)? (?:good|fine|great|perfect|easy|ideal|best)(?=\\W*$|[,.!;]| for (?:me|us)| then| come| see you)`,
+  `see you (?:(?:all|both|guys|again|back here|then|on|at|next|in) )*(?:${DAY}|${CLOCK}|\\d)`, 'same time (?:next|this|on|tomorrow)\\b'].join('|');
 const LET = "let's (?:(?:just|maybe|also|definitely|probably|all) )*(?:" + [
   'try', 'swap', 'switch', 'book', 'lock', 'drop', 'skip', 'park', 'add', 'use', 'stick', 'aim', 'plan', 'cancel', 'update', 'remove', 'fix', 'sort', 'trial',
   'do(?! this\\W*$)', 'go (?:with|ahead|for(?! a\\b))', 'make(?! (?:a start|sure))', 'put(?! it (?:this|that|like))', 'change(?! the (?:subject|topic))', 'move(?! (?:on|along|past|to the next))',
-  'set', 'keep(?! (?:it )?(?:quick|short|brief|moving|going|rolling))', 'turn(?! (?:back )?to)', 'pick(?! up)', 'stop(?! (?:there|here|for))', 'push(?! (?:on|through))',
+  'set', 'keep(?! (?:it )?(?:quick|short|brief|moving|going|rolling))', 'turn(?! (?:back )?to)', 'pick(?! (?:up|a (?:day|date|time))\\b)', 'stop(?! (?:there|here|for))', 'push(?! (?:on|through))',
   'give (?:it|that|this|them)', 'take(?! (?:a|your|it (?:slow|easy|from|one)|that as)\\b)', 'leave(?! (?:it (?:there|at that)|you)\\b)',
   'start(?! (?:by|off|with (?:what|where|how|your|you|the basics))\\b)', 'get (?:it|that|this|them|those) (?:done|sorted|fixed|going|set up|started|live|up|moving|booked)',
   `say (?=(?:next |this |the |on |first )*(?:${DAYS}|\\d|week|month|first|second|third|${MONTHS}))`].join('|') + ')\\b';
+const NOT_ORDERED = "(?<!\\b(?:i|we|you|they|he|she|to|can|could|would|will|ll|don.t|always|usually|who|that|what) )";   // "we do that first" describes; "do that one first" decides
 const YES_TO = [
+  MEET_AT, `${NOT_ORDERED}do (?:it|that|this|those|them|both)(?: one)? (?:now|first|today)\\b`, `${NOT_ORDERED}leave (?:the (?:rest|others?)|everything else)\\b`,
   LET, "we(?:'ll| will) (?:just )?(?:go (?:with|ahead|for)|stick with|start(?! (?:by|off))|change|switch|swap|drop|skip|leave(?! you)|make it)\\b",
   "i(?:'ll| will) (?:just )?(?:go (?:with|ahead|for it)|stick with)\\b", '(?:go with (?:that|it|this|the|those)|go ahead|go for it)\\b',
   "(?<!\\b(?:we|as|i|had|they|you|he|she|already|what was) )agreed\\b", "i'm in(?=\\W*$|[,.!]| let's)", "you're on\\W*$", '^(?:\\W*(?:ok|okay|alright|yeah|yep|yes|done|right|righto))*\\W*deal\\W*$',
@@ -41,16 +49,36 @@ const about = text => plainWords(text).filter(w => !isEveryday(w) && !COMMIT.has
 const THEIRS = /^\W*(?:(?:oh|um|well|so|and|look)\W+)*(?:yeah|yep|yes|yup|no|okay|ok|alright|i|we)\b/i;   // "yeah, I'm happy to start with…" answers the prompt; it isn't you reading it
 const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes
 // a quick look before the careful one: most lines of a long meeting have none of these words
-const HINT = /\b(?:let.?s|(?:we|i).?ll|will|go|agreed|i.?m in|you.?re on|deal|in|works?|suits|happy|keen|want|like|love|well|please|it is|do)\b/i, HINT2 = /\b(?:(?:i|we|you).?ll|will|gonna|going to|you)\b/i;
+const HINT = /\b(?:let.?s|(?:we|i).?ll|will|go|agreed|i.?m in|you.?re on|deal|in|works?|suits|happy|keen|want|like|love|well|please|it is|do|leave|good|fine|great|perfect|easy|ideal|best|see you|same time)\b/i, HINT2 = /\b(?:(?:i|we|you).?ll|will|gonna|going to|you)\b/i;
 const BACK = 25;   // seconds: how far back "let's lock that in" can point
+// A line that's nothing but a day and a time ("okay so Thursday the 28th half one"), while you're working out when to meet.
+// Anywhere else it's as likely to be their opening hours.
+const JUST_TIME = new Set((`monday tuesday wednesday thursday friday saturday sunday ${MONTHS.replace(/\|/g, ' ')} may jan feb mar apr jun jul aug sep sept oct nov dec one two three four five six seven eight nine ten eleven twelve half past ` +
+  'quarter to oclock am pm thirty fifteen midday lunchtime the of at on about around week next this morning afternoon arvo evening tomorrow again then that thats it its is same time lets say ' +
+  'ok okay so yeah yep yes alright right righto great perfect lovely beauty beautiful cool done good sounds sweet no worries well').split(' '));
+const HAS_DAY = new RegExp(`\\b(?:${DAYS}|tomorrow|\\d{1,2}(?:st|nd|rd|th))\\b`), HAS_CLOCK = new RegExp(`\\b${CLOCK}\\b`), SPAN = new RegExp(`\\b(?:till?|until)\\b|\\b(?<!quarter |${DAYS} )${NUM}(?:am|pm)? to ${NUM}`);
+const MEETING_UP = /\b(?:catch(?:ing)? up|(?:come|coming|pop|popping|drop|dropping|swing|call|calling|be) (?:back|in|by|past|round|around|over|out)|meet(?:ing)?|see (?:you|each other)|next (?:step|one|visit|chat|catch-?up|call|time)|suits?|works for|diary|calendar|check-?in|(?:call|ring) you|same (?:sort of )?time|we(?:'d| would|'ll) start)\b/;
+const setsTime = (M, i) => {
+  const t = low(M.chunks[i].text); if (!HAS_DAY.test(t) || !HAS_CLOCK.test(t) || SPAN.test(t)) return false;
+  if (!t.replace(/'s\b/g, '').replace(/'/g, '').split(/[^a-z0-9]+/).every(w => !w || JUST_TIME.has(w) || /^\d{1,2}(?:st|nd|rd|th|am|pm)?$/.test(w))) return false;
+  return M.chunks.slice(Math.max(0, i - 10), i).some(c => M.chunks[i].t - c.t <= 60 && MEETING_UP.test(low(c.text)));
+};
+const whole = t => HAS_DAY.test(low(t)) && HAS_CLOCK.test(low(t));   // both the day and the time
+const SEE_YOU = /\bsee you\b/, dayIn = t => (low(t).match(new RegExp(DAYS)) || [])[0];
 // [{ i, t, text }]: the lines that settle something. One that only points back ("let's lock that in") brings the line it's
 // about with it; if that's in the list already, it adds nothing and is left out.
 export function decisions(M, plan) {
   const out = [];
   M.chunks.forEach((c, i) => {
+    if (setsTime(M, i)) {   // said twice, once each: one line will do
+      const last = out[out.length - 1]; if (last && whole(last.text) && c.t - last.t <= BACK) return;
+      return out.push({ i, t: c.t, text: c.text });
+    }
     if (!HINT.test(c.text) || (echoes(plan, c.text, { answers: false }) && !THEIRS.test(c.text))) return;
     const said = turns(c.text).filter(p => !p.asks && decides(p.text)); if (!said.length) return;
-    const okay = said.every(p => GO.test(p.text));
+    const okay = said.every(p => GO.test(p.text)), day = dayIn(c.text);
+    if (okay && NOTES.test(c.text)) return;
+    if (day && said.every(p => SEE_YOU.test(low(p.text))) && M.chunks.slice(0, i).some((x, j) => dayIn(x.text) === day && (out.some(d => d.i === j) || promises(x.text)))) return;   // goodbye: the day's already down
     if (!okay && about(c.text).length) return out.push({ i, t: c.t, text: c.text });
     let k = i - 1; while (k >= i - 2 && k >= 0 && !about(M.chunks[k].text).length) k--;
     const from = k >= i - 2 && k >= 0 && c.t - M.chunks[k].t <= BACK ? M.chunks[k] : null;
@@ -67,12 +95,12 @@ const HAND = 'send|e-?mail|text|shoot|flick|forward|share|bring|give|pop|drop|ad
 // "I'll …" that nobody will hold you to, unless a day or a time comes with it ("I'll have a look tonight").
 const IDLE = new RegExp('^(?:' + [
   'be(?! (?:in touch|sending|doing|bringing|fixing)\\b)', 'see', 'have (?:a|an|another|some|the|one|it|that)', 'let (?!(?:you|them|him|her|everyone) know)', 'think', 'say', 'admit', 'bet', 'guess', 'pass', 'stop', 'wait', 'manage', 'survive', 'cope',
-  'know', 'remember', 'forget', 'miss', 'love', 'hate', 'want', 'like', 'worry', 'regret', 'believe', 'need', 'lose', 'die', 'kill', 'end up', 'move on', 'leave (?:you to|it|that)', 'start', 'explain', 'cover', 'touch on', 'come (?:to|back to) (?:that|it)',
+  'know', 'remember', 'forget', 'miss', 'love', 'hate', 'want', 'like', 'worry', 'regret', 'believe', 'need', 'lose', 'die', 'kill', 'end up', 'move on', 'park', 'leave (?:you to|it|that)', 'start', 'explain', 'cover', 'touch on', 'come (?:to|back to) (?:that|it)',
   'tell you', 'ask you', 'show (?:you|myself)', '(?:run|walk|talk|take) you through', 'go through', 'go (?:over|back)', 'talk about', 'look at', 'look into it', 'give you (?:that|a (?:tip|hint|minute|sec)|an (?:idea|example))',
   'grab (?:a|my|the|another|us|you)', 'get (?:a|an|some|another|out|going|off|there|over|used|to|back to (?!you|them|him|her)|in trouble|into|on with)', 'do my best', 'do what', 'take (?!care|the photos|some photos)', 'keep (?!you|them|an eye)', 'find (?!out)', 'work (?:it|something|that) out', 'pay'
 ].join('|') + ')\\b');
 const NEVER = /^(?:never|always|not|probably never)\b/;
-const REPORTED = /(?:\b(?:i|he|she|they|you|we|and) (?:go|goes|went|said|says|say|was like|were like)|\bi mean|\bor|\botherwise)\W*$|\b(?:every (?:week|time|day|month|night)|usually|sometimes|half the time|most (?:days|weeks|nights))\b/;   // "every week I go I'll do it Sunday"
+const REPORTED = /(?:\b(?:i|he|she|they|you|we|and) (?:go|goes|went|said|says|say|was like|were like)|\bi mean|\bor|\botherwise|\b(?:worried|scared|afraid|nervous|doubt|hope|hoping|bet|thought)(?: that)?)\W*$|\b(?:every (?:week|time|day|month|night)|usually|sometimes|half the time|most (?:days|weeks|nights))\b/;   // "every week I go I'll do it Sunday"
 function willDo(text) {
   const t = low(text), m = t.match(WILL); if (!m) return false;
   if (REPORTED.test(t.slice(0, m.index)) || NEVER.test(m[1])) return false;

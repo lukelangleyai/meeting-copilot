@@ -20,5 +20,5 @@ test('small talk pops (almost) nothing', () => {
 
 test('isQuestion: plain speech with no question mark', () => {
   for (const t of ['so is it free', 'can you email me', 'wait are you recording', 'what if it looks worse']) assert.ok(MC.isQuestion(t), t);
-  for (const t of ['we are closed on saturday', 'I think the reviews are good', 'yeah that sounds fine']) assert.ok(!MC.isQuestion(t), t);
+  for (const t of ['do that one first', 'okay do it now', 'we are closed on saturday', 'I think the reviews are good', 'yeah that sounds fine']) assert.ok(!MC.isQuestion(t), t);
 });

@@ -40,6 +40,26 @@ test('decisions: reading out your own prompt isn\'t one', () => {
   assert.deepEqual(decided('recap what we agreed check the next step thank them'), []);
 });
 
+test('decisions: a time to meet, settled the way people say it', () => {
+  for (const t of ["Wednesday's good. Come at half six, before it gets silly.", 'sounds good same time next month works', "yeah Thursday's fine for me", 'see you Thursday at ten', "I'll see you on the 14th then",
+    'two o\'clock\'s perfect', 'tomorrow arvo is easy for me', 'same time next week', "Friday suits, come after nine", "yep let's do Monday week"])
+    assert.deepEqual(decided(t), [t], t);
+  for (const [ask, t] of [['when can we catch up again', 'okay so Thursday the 28th half one again'], ['what day suits for the next one', "Monday week that's the 1st of Feb 9 o'clock"], ['I could drop in one morning next week', 'yeah Tuesday 9am'], ['when are you coming back', 'Perfect, Tuesday at ten.']])
+    assert.deepEqual(decided(ask, t), [t], t);
+  for (const t of ['just the enquiry one do that now and leave the rest', 'do that one first and leave the others'])
+    assert.deepEqual(decided(t), [t], t);
+});
+test('decisions: a day or a time that isn\'t one', () => {
+  for (const t of ['nine till five Monday to Friday', 'Saturday 8 o\'clock', "Monday's good for walk-ins", "Fridays are good for us", 'she comes in Tuesdays at ten', "Thursday's our late night we go till nine", 'is Wednesday good for you', 'what about Tuesday at ten',
+    "Monday's not good for me", 'we got back on the 28th', 'the 14th was perfect weather for it', "see you've got a new sign", "I'll see you out", "last Wednesday was good", "it's the same time every week", 'we do that first and then the colour', 'you could do that now if you wanted',
+    "so let's pick a date", 'Sunday is great for the markets'])
+    assert.deepEqual(decided(t), [], t);
+  assert.deepEqual(decided('what time do you open Saturdays', 'Saturday 8 o\'clock'), [], 'opening hours');
+  assert.deepEqual(decided("Go for it. I've got the phone taking notes again, same as last time."), [], 'about the notes, with nothing before it');
+  assert.deepEqual(decided('come in out of the rain', "Go for it. I've got the phone taking notes again."), [], 'or with something else before it');
+  assert.deepEqual(decided("let's say Wednesday at ten then", 'I can bring the flyers', 'Good luck. See you Wednesday.'), ["let's say Wednesday at ten then"], 'saying goodbye isn\'t settling it again');
+});
+
 test('promises: things somebody said they would do', () => {
   assert.deepEqual(jobs("I'll send you a one page summary tonight", "I'll find out and tell you straight", "I'll have the two messages written up by Wednesday", "I'm going to call Google in the morning",
     "I'll have a look at it tonight", "I'll let you know by Friday").map(x => x.slice(0, 3)), ['Me:', 'Me:', 'Me:', 'Me:', 'Me:', 'Me:']);
@@ -48,7 +68,8 @@ test('promises: things somebody said they would do', () => {
 test('promises: "I\'ll…" that nobody means as one', () => {
   for (const t of ["I'll be honest with you money's a bit tight", "I'll have a water thanks", "we'll see how we go", "I'll let you get back to it", "I'll get out of your hair", "I'll be back in a sec", "I'll think about it",
     "I'll let that one slide", "I'll never complain about that", "I'll see myself out", "every week I go I'll do it Sunday", "nobody really I mean I'll ring the big ones", "we'll look at deposits later on",
-    "you'll see that drop pretty quickly", "you'll get a text", "I'll show you on my phone", "I'll keep it quick", "I'll start with the address"])
+    "you'll see that drop pretty quickly", "you'll get a text", "I'll show you on my phone", "I'll keep it quick", "I'll start with the address",
+    "I'm just worried I'll stuff it up", "I'm scared that I'll send the wrong one", "no worries we'll park it", "I doubt I'll send any more flyers"])
     assert.deepEqual(jobs(t), [], t);
   assert.deepEqual(jobs("I'll take a few notes on my phone alright"), [], 'the opening line');
 });

@@ -199,7 +199,7 @@ export function isQuestion(text) {
   const raw = String(text).trim().toLowerCase().replace(/[’‘]/g, "'");
   if (raw.endsWith('?')) return true;
   const said = raw.split(/[^a-z0-9']+/).filter(Boolean), at = said.findIndex(w => !QLEAD.has(w)), rest = said.slice(Math.max(at, 0)).join(' ');
-  return (QSTART.has((said[at] || '').replace(/'\w+$/, '')) && !TELLS.test(rest) && !HEDGES.test(rest)) || /\b(want|like) me to\b|\bhappy (for|if) (me|us)\b|\bshall i\b|\b(can|could|will|would|have|did|were) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b|\b(does|did|is|was|has) (he|she)\b|\b(do|did|are|were) they\b|\bwhich (one )?(is|one's) (right|correct|it)\b/.test(raw);
+  return (QSTART.has((said[at] || '').replace(/'\w+$/, '')) && !/^do (?:it|this|that|them)\b/.test(rest) && !TELLS.test(rest) && !HEDGES.test(rest)) || /\b(want|like) me to\b|\bhappy (for|if) (me|us)\b|\bshall i\b|\b(can|could|will|would|have|did|were) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b|\b(does|did|is|was|has) (he|she)\b|\b(do|did|are|were) they\b|\bwhich (one )?(is|one's) (right|correct|it)\b/.test(raw);
 }
 // The words of small talk: they turn up whatever the subject is, so one of them never says what a line is about. Words a
 // local business does talk about (hours, booking, price, reviews, address…) are left out on purpose.
