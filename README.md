@@ -29,13 +29,17 @@ The app is `index.html` (the page), `styles.css` (the look) and the code in `src
 
 | File | What's in it |
 |---|---|
-| `src/plan.js` | The sample (made-up Demo Café) and blank plans, and the checks a pasted plan goes through |
-| `src/match.js` | Trigger phrase matching, and which answer card fits what was said |
-| `src/meeting.js` | The meeting as it runs: cooldowns, checklist auto-ticks, answer boxes, the backup |
-| `src/notes.js` | Notes, follow-up draft and transcript, and the notes shown as cards |
-| `src/storage.js` | Saving on the phone (survives full or blocked storage) |
-| `src/main.js` | Screens, speech and timers: wires the rest to the page |
-| `src/util.js` | Small shared helpers |
+| `src/plan.js`, `plantext.js`, `planlink.js` | The plan: the made-up Demo Café, the checks a plan goes through, plans written as a message, plans in a link |
+| `src/meeting.js` | The meeting as it runs: one heard line from start to finish, ticks, pauses, the backup |
+| `src/kinds.js`, `objections.js`, `match.js` | Which answer card fits what was said |
+| `src/asks.js`, `replies.js`, `answers.js` | Which *Still to confirm* question was asked, and whether a line answers it |
+| `src/script.js` | Knowing your own lines (the plan read out loud) from theirs |
+| `src/boot.js` | Notices when a file of the page didn't load: tries once more, then says so |
+| `src/agreed.js`, `notes.js` | Decisions and promises, then the notes, the follow-up draft and the transcript |
+| `src/subjects.js`, `kinds-data.js`, `asks-data.js` | Word lists, and the weights `npm run train` makes from [training/](training/README.md) |
+| `src/storage.js`, `disk.js` | Saving on the phone, in a way that survives a crash, a flat battery or full storage |
+| `src/listen.js`, `native-speech.js` | Keeping the mic going, and the Android app's own speech service |
+| `src/main.js`, `card.js`, `dialog.js`, `plan-form.js`, `updates.js`, `util.js` | The screens, and small helpers |
 
 No account, no install, no sync. Added to the home screen, it opens full screen like an installed app.
 
@@ -43,30 +47,27 @@ No account, no install, no sync. Added to the home screen, it opens full screen 
 
 ## Run it on your phone
 
-Chrome only allows the mic on a **secure (https) page**, so the file has to be hosted somewhere. Options, cheapest first:
+Use the Android app (link at the top). The web version is at https://lukelangleyai.github.io/meeting-copilot/: open it in Chrome, or run it on a computer with `npm run serve` and open http://127.0.0.1:8765.
 
-1. **GitHub Pages (free).** Put `index.html` in a repo, then go to Settings → Pages → deploy from the main branch. Open the `https://…github.io/…` link in Chrome on the S26. This needs a GitHub account. Your call.
-2. **Any static host you already have.** Upload `index.html`; that's it.
-3. **Test on the laptop first:** `python -m http.server 8765 --directory meeting-copilot`, then open `http://localhost:8765` in Chrome. The mic works on localhost.
-
-Once it's open on the phone: Chrome menu → **Add to Home screen**, so it opens like an app.
-
-**Before the meeting:** turn on Do Not Disturb, drop the brightness, set screen timeout to anything (the app keeps the screen awake itself), and turn the **media volume down**. Chrome on Android can make a small sound when the mic restarts.
+**Before the meeting:** turn on Do Not Disturb. On the web version, also turn the **media volume down** (Chrome can make a small sound when the mic restarts) and stay on the page: it stops listening when the screen locks or you switch apps.
 
 ## Using it
 
-1. **Home** shows the loaded plan (a made-up Demo Café plan comes pre-loaded).
-2. **Start meeting** asks you to say the disclosure line out loud: *"I take AI notes — alright?"* Tap start once they're fine with it.
-3. **During the meeting**, the screen shows:
-   - **Top (the anchor):** what this meeting is for, **Now:** the current item, and progress bars. One glance tells you where you are.
-   - **SAY NEXT:** one line to say or ask.
-   - **Objection card:** pops up when they say a trigger phrase ("how much", "send it in writing", "not now", "let me think about it"). Tap to dismiss; it also clears itself after 30 seconds.
-     The phone can't tell who's talking, so it ignores the usual ways *you* say the same words: offers like "I'll send it through", "I can email it", "happy to put it in writing", "I'm taking notes"; negatives like "I don't need it in writing" or "it's not a bad time"; and you reading your own lines from the plan (the disclosure, a SAY NEXT prompt, a card's answer). Their "I'll have a think" or "can you send it through?" still pops the card.
-   - **Checklist:** ticks itself (dim green) once the topic has come up **and** someone has replied, so asking the question doesn't tick it. A tap ticks it bright green. Tapping an item hands it to you: it won't auto-tick again. Its reply goes into the matching "still to confirm" box (marked *heard — check*), but only a line from the next three that looks like an answer: a question back, an objection, or your own "I'll send it through" is skipped, and if none fits the box stays empty for you to type.
-   - **Facts & watch-outs:** tap to open the mismatches, the things to confirm, and the don'ts.
-   - **⌨:** type something in by hand if the mic missed it.
-4. **End** builds your notes: what was covered, what's still to confirm, decisions, promises/actions, objections that came up, a follow-up message draft, and the transcript as text.
-   - **Save** keeps them on this phone. **Copy** copies a ready-made prompt plus the notes and transcript, to paste into your Claude Pro chat for polished notes and a better follow-up (costs nothing extra). **Discard** deletes them.
+1. **Home** shows the meeting you're walking into (a made-up Demo Café comes loaded). *Look over the plan* shows all of it.
+2. **Start meeting** gives you a line to say out loud first: *"I take AI notes — alright?"* The mic only goes on after you tap that they're fine with it.
+3. **During the meeting:**
+   - **Top left** always says what the mic is doing: *Listening*, *Paused*, *No internet*, *Mic in use* and so on. If it can't hear, a line under it says what to do.
+   - **Now:** the topic you're on and a line to say. *Done, next* moves on.
+   - **If they ask:** your ready answers as buttons. When one of those questions is heard, its card pops up, even if they put it their own way. When the app isn't sure, the button lights up instead. A tap shows the card, × hides it, and it hides itself after 30 seconds (a minute for longer ones).
+   - **The list** ticks itself once a topic has come up **and** been replied to. Tap to tick or untick. Once you've tapped an item it's yours, and it won't tick by itself.
+   - **Still to confirm:** the answer is filled in when it's heard, marked *heard, check it*. Tap to fix it. If it isn't clear, the box stays empty.
+   - **Pause** turns the mic off. **Mark** notes the time of something worth coming back to. **Type** adds what the mic missed.
+   - On a computer there are keyboard shortcuts: tap **Keys** to see them.
+4. **End meeting** makes the notes and saves them: what was covered, the answers, decisions, promises, questions that came up, a follow-up message to send, and the transcript. Tap × to take out a line that's wrong, and **Me** or **Them** to swap whose job it is. **Send follow-up** first lists the lines it picked up by ear, and only the ones you tick go in the message. **Send to Claude** shares (or copies) the notes with a ready-made prompt, for a tidier write-up in your own chat.
+
+If the app closes mid-meeting, Home offers the meeting back: carry on, or make the notes from what was heard.
+
+It can't tell voices apart, so it skips the usual ways *you* say the same words: "I'll send it through", "there's no lock-in", or a line read from your plan.
 
 ## Loading your own meeting plan
 
@@ -104,26 +105,26 @@ Upgrade paths, only if v1 isn't good enough (none of these are built, and all ne
 
 | | Where | How long |
 |---|---|---|
-| Audio | **Never saved.** The app never records audio. | — |
-| Live transcript text | This phone's browser storage, as a backup while the meeting runs | If the tab closes mid-meeting, Home shows **Unfinished meeting → Resume**. Deleted when you save the notes, tap Discard, delete it on Home, or start a new meeting |
-| Saved notes | This phone's browser storage (localStorage) | Until you delete them (Home → Delete), or clear Chrome's site data |
-| Meeting plan | This phone's browser storage | Until you change it |
+| Audio | **Never saved** | — |
+| The meeting as it runs (text) | This phone | Until its notes are saved, or you delete it |
+| Saved notes, with the transcript | This phone | Until you delete them |
+| Plans, and the last few you used | This phone | Until you change or delete them |
 
-**What leaves the phone:** the speech itself, for transcription. Chrome on Android hands it to the phone's speech service (Google's), which normally does the recognition on Google's servers and sends back text. The app never gets or keeps the audio, but the speech does pass through Google to be turned into text. Chrome's "process on this device" option is desktop-only for now, so it isn't available on the S26. (The mic indicator tells you which mode it's in.) Nothing else leaves the phone unless you copy, download or paste it somewhere.
+Everything is kept twice on the phone (the browser's local storage and its IndexedDB), so a crash or a flat battery doesn't lose the last few minutes. Deleting removes both. Clearing the app's data, or uninstalling it, removes everything.
 
-**Recording law (QLD), in short, and not legal advice:** under the *Invasion of Privacy Act 1971* (Qld), a person who is a party to a conversation may record it (s43(2)(a)). But passing on that recording, or what was said in it, to other people is an offence unless an exception applies (s45). v1 goes further than the law requires anyway: no audio is kept at all, you say the disclosure line before starting, and the notes are text for your own use. Be careful who you share a full transcript with.
+**What leaves the phone:** the speech itself, if the phone can't turn it into text on its own. The Android app asks the phone to do it on the device first and falls back to Google's speech service. Chrome's version normally uses Google's servers. The app never keeps the audio. Nothing else leaves the phone unless you copy or share it.
+
+**Recording law (QLD), in short, and not legal advice:** under the *Invasion of Privacy Act 1971* (Qld), a person who is a party to a conversation may record it (s43(2)(a)). But passing on that recording, or what was said in it, to other people is an offence unless an exception applies (s45). The app keeps no audio, asks you to say the disclosure line first, and the notes are text for your own use. Be careful who you share a full transcript with.
 
 ## Honest limits
 
-- **Noisy room:** browser speech recognition is fine one-on-one at a quiet table. It gets worse with a hair dryer, music, a busy café or people talking over each other. Put the phone between you, mic end towards her. Expect missed and misheard words; the checklist and type box are there for when it misses.
-- **No speaker labels:** it can't tell your voice from hers. That's why actions say "Owner: Luke/them?" for you to fix.
-- **Keyword ticking is rough:** an item ticks after its words come up and another sentence follows. That usually means she answered, but it can't tell what she said. Only the current item and the one after can auto-tick. Dim green means "came up"; bright green means you tapped it. Tap to fix.
-- **Stops on silence:** Chrome on Android ends listening after a pause, and the app restarts it straight away. Each restart may make a small system sound, so keep media volume down. Words spoken in the half-second gap can be lost.
-- **Needs internet:** recognition runs on Google's servers. Weak signal means delays or gaps (the mic indicator turns red). Wi-Fi at the venue helps.
-- **Prompt latency:** objection cards fire on partial speech, usually 1–2 seconds after the phrase. Checklist ticks wait for the end of a sentence (2–4 seconds). Next-line prompts come from your plan's checklist order, not from understanding the conversation. Prompts that follow the conversation would need the paid AI upgrade above.
-- **Screen must stay on:** if the phone locks, Chrome stops listening. The app asks the phone to keep the screen awake. Don't switch apps mid-meeting.
-- **Won't run inside a claude.ai artifact preview:** the mic is blocked in embedded viewers. Host it on its own https page (see Run it on your phone).
-- **Untested on the S26 itself:** the flow was tested on a laptop with typed input, so do a 5-minute dry run with someone before Friday.
+- **It won't catch everything.** Cards and answer boxes work from patterns learned from made-up lines, not from understanding the conversation. Everyday wording mostly works; roundabout wording is often missed. It's set up to miss rather than guess wrong, so keep an eye on the buttons.
+- **Check the notes before you send anything.** Answers, decisions and promises are picked out by rules. They're marked *check* for a reason.
+- **No speaker labels.** It guesses whose promise it was from the words. Fix it with a tap.
+- **Noisy rooms:** fine one-on-one at a quiet table, worse with a hair dryer, music or people talking over each other. Put the phone between you.
+- **Internet:** needed when the phone can't turn speech into text by itself. Without it the app says *No internet*, carries on by itself when it's back, and the notes show the gap. Typing always works.
+- **A phone call, or another app using the mic,** pauses the listening. The app says *Mic in use* and picks up again afterwards.
+- **The web version** loses the page if you refresh it with no internet. The meeting is still saved: open it again when you're back online.
 
 ## Security
 
@@ -132,6 +133,7 @@ What's been done to keep it solid:
 - **No third-party code at all.** No libraries, no trackers, no fonts or images from anywhere else. Nothing to be infected through a dependency.
 - **Locked-down page (Content Security Policy).** The browser will only run this app's own scripts (the files in `src/`). Injected scripts are blocked, and the page is **blocked from sending data anywhere**: even if something went wrong, your notes can't be sent off the phone by the page.
 - **Everything shown is treated as text.** A booby-trapped meeting plan or a weird transcript can't run code. Tested with attack strings.
+- **What's said in a meeting isn't an instruction.** *Send to Claude* fences the transcript off and tells the AI to treat it as notes, not orders.
 - **Plan checking.** Pasted plans are cut down to the known fields, as plain text, with size limits.
 - **Won't run inside another website.** That stops a hostile site wrapping it and borrowing the mic permission.
 - **HTTPS forced** by GitHub Pages. No forms, no logins, no server, so there's nothing to break into on the app's side.
@@ -140,7 +142,7 @@ What's been done to keep it solid:
 What only you can protect:
 
 1. **Your GitHub account is the key to the app.** Anyone who gets into it could change the code. Turn on **two-factor authentication** (github.com → Settings → Password and authentication) if it isn't already on.
-2. **Your phone.** Saved notes sit in Chrome's storage on the phone: anyone who can unlock the phone can read them. Keep a screen lock on.
+2. **Your phone.** Saved notes sit in the app's storage on the phone, not encrypted by the app: anyone who can unlock the phone can read them. Keep a screen lock on.
 3. **Don't put other people's code on `lukelangleyai.github.io`.** Every GitHub Pages project under that address shares the same browser storage, so a dodgy project there could read your saved notes.
 4. **The repo is public.** Don't commit client notes, transcripts or passwords to it. Your plan edits on the phone stay on the phone; they are not sent to GitHub.
 
@@ -157,8 +159,9 @@ npm run verify                       # lint + unit tests + browser tests (what C
 | Command | What it checks | Time |
 |---|---|---|
 | `npm run lint` | ESLint: typos and missing names that the page would otherwise swallow quietly | ~2s |
-| `npm test` | The `src/` modules in Node, no browser: plan checks, trigger matching (a table of real phrases → the card that should pop), checklist ticking, answer boxes, notes text, storage and the backup, and the page wiring (matching `?v=`, pure modules stay pure, frame guard first, CSP still locked down) | ~1s |
-| `npm run e2e` | The real page in phone-sized headless Chromium: home, consent, live prompts, cards, auto-ticks, answer boxes, notes, save, reload, resume, plan editor, mic blocked / no speech / no internet | ~15s |
+| `npm test` | The `src/` modules in Node, no browser: plan checks, card matching (a table of real phrases → the card that should pop), checklist ticking, answer boxes, notes text, storage and the backup, and the page wiring (matching `?v=`, pure modules stay pure, frame guard first, CSP still locked down) | ~1s |
+| `npm run e2e` | The real page in headless Chromium, phone and desktop sizes: every screen, cards, ticks, answer boxes, notes, save, crash, reload, resume, two tabs, full storage, keyboard, contrast, print, the Android app's speech (faked), mic blocked / no speech / no internet | ~15s |
+| `npm run train` | Turns the practice lines in `training/` into the weights the app uses. Run it after changing them or `src/subjects.js` | ~5s |
 | `npm run serve` | Serves the app at http://127.0.0.1:8765 for a manual look | |
 | `npm run screenshots` | Retakes the README screenshots in `docs/screenshots/` from a made-up demo plan (`docs/screenshots/demo-plan.json`). Run it after a change to how a screen looks, and commit the new pictures | ~5s |
 
@@ -167,16 +170,17 @@ How the browser tests hear things: headless Chrome crashes on the real speech re
 Where things go:
 
 - New logic (anything that doesn't touch the page) goes in a pure module in `src/` and gets a unit test in `tests/unit/`. `src/main.js` only wires it to the screen.
-- New trigger phrases: add a line to the phrase table in `tests/unit/matching.test.js` (`['what the client says', 'Card that should pop']`, or `null` for no card).
+- A new way of asking something: add it to the practice lines, see [training/README.md](training/README.md).
 - A card popped (or didn't) in a real meeting, or the wrong line landed in an answer box: add it to `tests/fixtures/trigger-phrases.json` (`objections`: the line, the card that should pop or `null`, and why; `answers`: the lines heard in order and what each box should end up holding). `tests/unit/triggers.test.js` runs every line through the same path a heard line takes.
-- Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line (a test checks they all match), so a phone never mixes old and new files.
+- Changing anything in `src/`: bump every `?v=` together, in `index.html` and in each `import` line, so a phone never mixes old and new files. A new file also goes in the list at the top of `index.html`. Tests check both.
+- The Android service has its own tests: `cd android && ./gradlew :app:testDebugUnitTest`.
 
 
 ## Android app
 
 The `android/` folder wraps the same web app with [Capacitor](https://capacitorjs.com/), so it can keep listening while you use other apps or the screen is off.
 
-- **Speech** runs in a native background service (`SpeechService.java`) using Android's own speech recogniser, on the phone itself where the phone supports it. `src/native-speech.js` makes it look like Chrome's speech API, so the rest of the code is shared. Lines heard while the page is paused in the background are fetched again when it comes back.
+- **Speech** runs in a native background service (`SpeechService.java`) using Android's own speech recogniser, on the phone itself where the phone supports it. `src/native-speech.js` makes it look like Chrome's speech API, so the rest of the code is shared. Lines heard while the page is paused or was closed by Android are fetched when it comes back. Swiping the app away stops the mic.
 - **While listening**, Android shows a plain "Notes running" notification with a **Stop** button. It stays off the lock screen.
 - **Internet is used for one thing:** checking GitHub for a newer version, and downloading it when you tap **Update**. Nothing about you or your meetings is sent. The page itself still can't send anything. Notes are kept out of Google backups.
 - **Install:** download the `.apk` from the [latest release](https://github.com/lukelangleyai/meeting-copilot/releases/latest) on your phone (Android 12+) and open it. Updates then come through the app.

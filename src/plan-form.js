@@ -1,6 +1,7 @@
 /* The plan editor as a plain form: no code, nothing to get wrong. Builds the form from a plan, and reads it back.
    Every value goes in through .value / .textContent, never as HTML, so a plan can't run anything. */
-import { arr } from './util.js?v=27';
+import { arr } from './util.js?v=28';
+import { LIMITS } from './plan.js?v=28';
 
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -13,12 +14,14 @@ const el = (tag, props = {}, ...kids) => {
 };
 let uid = 0;
 // A labelled box. kind: 'input' (one line) or 'area' (a few lines).
+const MAX = { title: LIMITS.title, when: LIMITS.when, where: LIMITS.where, who: LIMITS.who, purpose: LIMITS.purpose, label: LIMITS.label, say: LIMITS.say,
+  answer: LIMITS.answer, disclosure: LIMITS.disclosure, followUp: LIMITS.followUp };   // the box stops at what can be saved, rather than cutting it later
 function field(label, name, value, { kind = 'input', hint = '', rows = 3, placeholder = '' } = {}) {
   const id = 'pf' + (++uid);
   const box = kind === 'area'
     ? el('textarea', { id, name, rows, value: value || '', placeholder })
     : el('input', { id, name, type: 'text', value: value || '', placeholder, autocomplete: 'off' });
-  box.dataset.f = name;
+  box.dataset.f = name; if (MAX[name]) box.maxLength = MAX[name];
   return el('div', { class: 'pf-field' },
     el('label', { htmlFor: id, class: 'pf-label' }, label),
     hint ? el('p', { class: 'pf-hint' }, hint) : null,
@@ -57,6 +60,11 @@ const section = (title, hint, ...kids) => el('section', { class: 'pf-section' },
 
 function renumber(root) {
   root.querySelectorAll('[data-kind="topic"] .pf-num').forEach((n, i) => { n.textContent = 'Topic ' + (i + 1); });
+  // no more boxes than can be saved
+  for (const [kind, act, max] of [['topic', 'add-topic', LIMITS.topics], ['answer', 'add-answer', LIMITS.cards]]) {
+    const b = root.querySelector(`[data-act="${act}"]`), full = root.querySelectorAll(`[data-kind="${kind}"]`).length >= max;
+    b.disabled = full; b.textContent = full ? `That's the most a plan can hold (${max})` : kind === 'topic' ? '+ Add a topic' : '+ Add an answer';
+  }
 }
 
 /* Fill root with a form for plan p. */
@@ -111,7 +119,7 @@ export function readForm(root) {
   const plan = { title: v(top, 'title'), purpose: v(top, 'purpose'), when: v(top, 'when'), where: v(top, 'where'), who: v(top, 'who') };
   const used = new Set();
   plan.checklist = [...root.querySelectorAll('[data-kind="topic"]')].map((c, i) => {
-    const label = v(c, 'label'); if (!label) return null;
+    const label = v(c, 'label') || v(c, 'say').slice(0, LIMITS.label); if (!label) return null;   // only what to say filled in: that's the topic
     let id = c.dataset.id || label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'item' + i;
     while (used.has(id)) id += '-' + i;
     used.add(id);
@@ -129,6 +137,12 @@ export function readForm(root) {
   plan.followUp = root.querySelector('[data-f="followUp"]').value.replace(/\s+$/, '');
   return plan;
 }
+
+/* Questions typed in with no answer yet: they can't be saved as cards. Untouched ones the form started with don't count. */
+export const leftOut = (root, starters = []) => [...root.querySelectorAll('[data-kind="answer"]')].map(c => {
+  const v = f => c.querySelector(`[data-f="${f}"]`).value.trim();
+  return v('answer') || v('points') || starters.includes(v('title')) ? '' : v('title');
+}).filter(Boolean);
 
 /* What's missing, in plain words, or '' if it can be saved. */
 export function formProblem(raw) {

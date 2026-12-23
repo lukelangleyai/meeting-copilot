@@ -1,10 +1,10 @@
-/* Meeting plans: the sample, the blank template, and checking a pasted plan. No DOM. */
-import { arr } from './util.js?v=27';
-import { looksLikeTextPlan, textToPlan } from './plantext.js?v=27';
+/* Meeting plans: the sample, the ones to start from, and checking a pasted plan. No DOM. */
+import { arr } from './util.js?v=28';
+import { looksLikeTextPlan, textToPlan } from './plantext.js?v=28';
 
 /* ===================== Sample plan: Demo Café (made up) =====================
    A made-up business so you can try the app. Nothing here is a real person or place.
-   Edit plan → Blank to write your own, or paste a plan you've written elsewhere. */
+   Edit meeting plan → Start a new plan to write your own, or paste one an assistant wrote. */
 export const SAMPLE = {
   "title": "Demo Café — walkthrough",
   "when": "Any weekday, 2:30pm",
@@ -85,35 +85,53 @@ export const SAMPLE = {
   "followUp": "Hi [their name], thanks for having me in today.\n\nQuick recap of what we agreed:\n{decisions}\n\nWhat I'm doing next:\n{actions}\n\nI'll be in touch once the fixes are live so we can compare the numbers.\n\nCheers,\n[Your name]"
 };
 
-export const BLANK = {
-  "title": "[Business] — [meeting type]",
-  "when": "[Day, date, time]", "where": "[Address]", "who": "[Who you're meeting]",
-  "purpose": "[What this meeting is for, one line]",
-  "facts": ["[Google rating and review count]", "[Other facts you've checked]"],
-  "mismatches": ["[Something that doesn't match across Google / website / socials]"],
-  "watchouts": ["[Anything NOT to say or suggest]"],
-  "toConfirm": ["[What you need to confirm in the room]"],
+/* ===================== Start without a plan ===================== */
+// For a meeting nobody planned: a few good questions that suit any business, and nothing about anyone else.
+export const QUICK = {
+  "title": "Quick meeting",
+  "purpose": "Find out what they need, and agree what happens next",
   "checklist": [
-    { "id": "step1", "label": "[Topic 1]", "keywords": ["[word they'd say]"], "say": "[What to say or ask]" },
-    { "id": "step2", "label": "[Topic 2]", "keywords": ["[word]"], "say": "[What to say or ask]" },
-    { "id": "next", "label": "Agree next step", "keywords": ["next step", "follow up"], "say": "[Close: what happens next and when]" }
+    { "id": "business", "label": "What they do, and who for", "keywords": ["customers", "clients", "we mostly", "our business"],
+      "say": "Tell me a bit about the business. Who do you mostly look after?" },
+    { "id": "problem", "label": "What's getting in the way", "keywords": ["problem", "struggling", "struggle", "frustrating", "too slow", "missing out", "the hard part"],
+      "say": "What's the one thing you'd fix first if you could?" },
+    { "id": "tried", "label": "What they've tried", "keywords": ["we tried", "i tried", "we've tried", "used to", "last time"],
+      "say": "What have you tried so far, and how did it go?" },
+    { "id": "good", "label": "What good looks like", "keywords": ["ideally", "in a perfect world", "i'd love", "the goal", "hoping"],
+      "say": "If this went really well, what would be different in three months?" },
+    { "id": "decide", "label": "Who decides, and by when", "keywords": ["my partner", "my husband", "my wife", "business partner", "deadline", "decide"],
+      "say": "Is there anyone else who needs to be across this before you decide?" },
+    { "id": "next", "label": "Agree next step", "keywords": ["next step", "follow up", "next week", "catch up again"],
+      "say": "So what's the next step, and when suits?" }
   ],
+  "toConfirm": ["Their name and best contact", "Who else needs to agree?"]
+};
+// The follow-up a plan gets when it doesn't bring its own.
+export const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]";
+// What "Start a new plan" opens with: one empty topic, and the questions people usually ask, answers left to fill in.
+export const STARTER = {
+  "checklist": [{ "label": "", "say": "" }],
   "objections": [
-    { "title": "How much?", "triggers": ["how much", "cost", "price"], "answer": "[Your answer]" },
-    { "title": "What are the tiers?", "triggers": ["tiers", "packages", "what are my options", "what is in them", "what do they include", "which one should i get", "difference between them"],
-      "answer": "[One line]", "points": ["[Tier 1 — price — what's in it]", "[Tier 2 — price — what's in it]"] },
-    { "title": "Send it in writing", "triggers": ["in writing", "email me"], "answer": "[Your answer]" },
-    { "title": "Not now", "triggers": ["not now", "bad time"], "answer": "[Your answer]" },
-    { "title": "Let me think about it", "triggers": ["think about it", "have a think"], "answer": "[Your answer]" }
-  ],
-  "disclosure": "I take AI notes — alright?",
-  "followUp": "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]"
+    { "title": "How much is it?", "triggers": ["how much", "cost", "price"] },
+    { "title": "Can you send it in writing?", "triggers": ["in writing", "email me", "send it through"] },
+    { "title": "Not right now", "triggers": ["not now", "bad time", "maybe later"] },
+    { "title": "Let me think about it", "triggers": ["think about it", "have a think"] }],
+  "disclosure": "I take AI notes — alright?", "followUp": DEFAULT_FOLLOW
 };
 
 /* ===================== plan checks ===================== */
+// How long each part of a plan can be. The form stops typing at these; a plan that's sent gets cut to them, and the
+// app says so (see planCuts).
+export const LIMITS = { title: 120, when: 120, where: 200, who: 200, purpose: 200, line: 400, label: 120, keyword: 60, say: 300,
+  card: 80, trigger: 80, answer: 500, point: 200, disclosure: 200, followUp: 3000, topics: 20, cards: 30, lines: 50, points: 8 };
 // Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
-export function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
-export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, 50); }
+// Too long: cut at a word, with "…", so half a sentence never looks like all of it.
+export function txt(v, max = 400) {
+  const s = typeof v === 'string' || typeof v === 'number' ? String(v) : ''; if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1).replace(/[\ud800-\udbff]$/, ''), word = cut.search(/\s\S*$/);   // never half an emoji
+  return (word > max / 2 && /\S/.test(s[cut.length]) ? cut.slice(0, word) : cut).trimEnd() + '…';
+}
+export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, LIMITS.lines); }
 // A topic with no "words that tick it off" (plans sent as a message have none) gets them from its own label, plus any
 // house-number-like word in its prompt ("31a"). Without them the topic can't tick itself by voice and its "still to
 // confirm" question can't catch the reply. Doing words like "confirm" or "check" are left out: they say nothing about the topic.
@@ -135,8 +153,9 @@ function guessOptions(text) {
       .split(/\s*,\s*|\s+or\s+/i).map(x => x.replace(/^(just|the|either)\s+/i, '').trim()).filter(Boolean);
     if (parts.length >= 2 && parts.length <= 4 && parts.every(p => p.split(/\s+/).length <= 4)) return parts.map(upFirst);
   }
-  if (/\b(which|what|who|when|where|how)\b/i.test(t)) return [];
-  if (/\b(correct|right|ok|okay|still current|still the same|sent|done|happy|keen)$/i.test(t) || /^(is|are|do|does|did|can|has|have|will)\b/i.test(t)) return ['Yes', 'No'];
+  if (/\b(which|what|who|whose|when|where|how|why|or)\b/i.test(t)) return [];
+  if (/\b(correct|right|ok|okay|sent|done|happy|keen|closed|open|live|working|ready|paid|signed|sorted|set up|switched on|turned on)$/i.test(t) ||
+    /^(is|are|do|does|did|can|has|have|will|would|should)\b|^(happy|keen|ok|okay|fine|comfortable|ready|willing|able) (for|to|with|if)\b|\bstill\b/i.test(t)) return ['Yes', 'No'];
   return [];
 }
 export function splitQuestion(q) {
@@ -190,7 +209,6 @@ export function planHints(p) {
 }
 
 // A plan with no follow-up (most plans sent as a message) still gets a draft to edit, not an empty box.
-const DEFAULT_FOLLOW = "Hi [name], thanks for your time today.\n\nWhat we agreed:\n{decisions}\n\nNext steps:\n{actions}\n\nCheers,\n[Your name]";
 // avoid: words of the other topics. A topic doesn't listen for another topic's words from its "say" line
 // ("If screenshots feel too much, we can park it" mustn't tick "Close / park" when the screenshot topic comes up).
 export function autoKeywords(label, say = '', avoid = new Set()) {
@@ -204,22 +222,44 @@ export function autoKeywords(label, say = '', avoid = new Set()) {
     .filter(w => w.length >= 4 && !PLAIN.has(w) && !VAGUE.has(w) && !SAY_VAGUE.has(w) && !w.includes("'") && !avoid.has(w.replace(/s$/, ''))).slice(0, 3);
   return [...new Set([...own, ...nums, ...fromSay])].slice(0, 6);
 }
+// Were a topic's words worked out by the app, rather than chosen by whoever wrote the plan? Chosen ones are trusted more.
+export const pickedByApp = (plan, c) => c.keywords.join() === autoKeywords(c.label, c.say, otherWords(plan.checklist, plan.checklist.indexOf(c))).join();
 const otherWords = (all, i) => new Set(all.filter((x, j) => j !== i).flatMap(x => (x.label + ' ' + (x.say === x.label ? '' : x.say)).toLowerCase().split(/[^a-z]+/)).map(w => w.replace(/s$/, '')));
 // A usable plan, or null. Needs a title and at least one checklist item.
 export function cleanPlan(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
-  const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, 20).map((c, i) => ({
-    id: txt(c.id, 40) || 'item' + i, label: txt(c.label, 120) || 'Item ' + (i + 1),
-    keywords: txts(c.keywords, 60), say: txt(c.say, 200) || txt(c.label, 120) }))
+  const L = LIMITS, ids = new Set();
+  const uid = (id, i) => {   // ids must differ, or ticking one topic would tick another
+    if (!id || ({})[id] !== undefined) id = 'item' + i;
+    while (ids.has(id)) id += '-' + i;
+    ids.add(id); return id;
+  };
+  const checklist = arr(p.checklist).filter(c => c && typeof c === 'object').slice(0, L.topics).map((c, i) => ({
+    id: uid(txt(c.id, 40), i), label: txt(c.label, L.label) || 'Item ' + (i + 1),
+    keywords: txts(c.keywords, L.keyword), say: txt(c.say, L.say) || txt(c.label, L.label) }))
     .map((c, i, all) => c.keywords.length ? c : { ...c, keywords: autoKeywords(c.label, c.say, otherWords(all, i)) });
   if (!txt(p.title) || !checklist.length) return null;
   return {
-    title: txt(p.title, 120), when: txt(p.when, 120), where: txt(p.where, 200), who: txt(p.who, 200), purpose: txt(p.purpose, 200),
+    title: txt(p.title, L.title), when: txt(p.when, L.when), where: txt(p.where, L.where), who: txt(p.who, L.who), purpose: txt(p.purpose, L.purpose),
     facts: txts(p.facts), mismatches: txts(p.mismatches), watchouts: txts(p.watchouts), toConfirm: txts(p.toConfirm),
     checklist,
-    objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, 30).map(o => ({
-      title: txt(o.title, 80) || 'Objection', triggers: txts(o.triggers, 80), answer: txt(o.answer, 300), points: txts(o.points, 200).slice(0, 8), watch: o.watch === true })),
-    disclosure: txt(p.disclosure, 200), followUp: txt(p.followUp, 3000) || DEFAULT_FOLLOW };
+    objections: arr(p.objections).filter(o => o && typeof o === 'object').slice(0, L.cards).map(o => ({
+      title: txt(o.title, L.card) || 'Objection', triggers: txts(o.triggers, L.trigger), answer: txt(o.answer, L.answer), points: txts(o.points, L.point).slice(0, L.points), watch: o.watch === true })),
+    disclosure: txt(p.disclosure, L.disclosure), followUp: txt(p.followUp, L.followUp) || DEFAULT_FOLLOW };
+}
+// What cleanPlan had to cut from a plan that was sent, in plain words, or '' if it all fitted. Nothing is shortened quietly.
+export function planCuts(p) {
+  if (!p || typeof p !== 'object') return '';
+  const L = LIMITS, long = (v, max) => typeof v === 'string' && v.length > max;
+  const count = (list, f) => arr(list).filter(x => x && f(x)).length;
+  const out = [], some = (n, one, many) => { if (n) out.push(n === 1 ? '1 ' + one : n + ' ' + many); };
+  some(count(p.objections, o => long(o.answer, L.answer) || arr(o.points).some(x => long(x, L.point)) || arr(o.points).length > L.points), 'answer was too long', 'answers were too long');
+  some(count(p.checklist, c => long(c.label, L.label) || long(c.say, L.say)), 'topic was too long', 'topics were too long');
+  some(['facts', 'mismatches', 'watchouts', 'toConfirm'].reduce((n, k) => n + count(p[k], x => long(x, L.line)), 0), 'note was too long', 'notes were too long');
+  some(['title', 'when', 'where', 'who', 'purpose', 'disclosure', 'followUp'].filter(k => long(p[k], L[k])).length, 'line was too long', 'lines were too long');
+  const cut = out.length ? out.join(', ') + ' and got shortened' : '';
+  const extra = [[arr(p.checklist).length - L.topics, 'topics'], [arr(p.objections).length - L.cards, 'answers']].filter(([n]) => n > 0).map(([n, what]) => `the last ${n === 1 ? what.slice(0, -1) : n + ' ' + what} didn't fit`);
+  return [cut, ...extra].filter(Boolean).join('; ');
 }
 export const MAX_PLAN_CHARS = 200000;
 // Pasted or shared text → { plan } or { error } with a message Luke can act on. Takes a plain-text plan
@@ -228,13 +268,13 @@ export function parsePlanText(text) {
   text = String(text);
   if (text.length > MAX_PLAN_CHARS) return { error: 'That plan is too big.' };
   if (looksLikeTextPlan(text)) {
-    const plan = cleanPlan(textToPlan(text));
-    return plan ? { plan } : { error: 'It needs a "With:" line and at least one topic under "Cover:".' };
+    const raw = textToPlan(text), plan = cleanPlan(raw);
+    return plan ? { plan, cuts: planCuts(raw) } : { error: 'It needs a "With:" line and at least one topic under "Cover:".' };
   }
   const from = text.indexOf('{'), to = text.lastIndexOf('}');
   if (from > 0 && to > from) text = text.slice(from, to + 1);
   let raw;
-  try { raw = JSON.parse(text); } catch (e) { return { error: e.message }; }
+  try { raw = JSON.parse(text); } catch { return { error: /\{\s*"/.test(text) ? 'Part of it is missing or mistyped. Copy the whole message and try again.' : 'There\'s no plan in it. A plan has a "With:" line and a "Cover:" list.' }; }
   const plan = cleanPlan(raw);
-  return plan ? { plan } : { error: 'Needs a "title" and at least one "checklist" item with a "label".' };
+  return plan ? { plan, cuts: planCuts(raw) } : { error: 'It needs a name and at least one topic to cover.' };
 }

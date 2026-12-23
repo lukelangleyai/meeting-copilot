@@ -16,12 +16,12 @@ test('opening a plan link shows the plan first, and Load makes it the plan', asy
   await expect(page.locator('#rcSummary .hero-title')).toHaveText('Harbour Cafe');
   await expect(page.locator('#rcSummary')).toContainText('Thu 10:00am');
   await expect(page.locator('#rcCount')).toHaveText('2 to cover · 1 answer ready · 1 to confirm');
-  await expect(page.locator('#rcNote')).toContainText('Replaces the current plan, Demo Café.');
+  await expect(page.locator('#rcNote')).toHaveText(/^Load plan makes it your next meeting\. Got the Android app\?/);
   expect(page.url()).not.toContain('#plan=');   // cleared, so a reload doesn't offer it again
   await page.locator('#btnLoadPlan').click();
   await expect(page.locator('#home')).toHaveClass(/\bon\b/);
   await expect(page.locator('#planSummary .hero-title')).toHaveText('Harbour Cafe');
-  await expect(page.locator('#homeMsg')).toContainText('Plan loaded: Harbour Cafe');
+  await expect(page.locator('#toastText')).toHaveText('Plan loaded: Harbour Cafe');
   await page.reload();
   await expect(page.locator('#home')).toHaveClass(/\bon\b/);
   await expect(page.locator('#planSummary .hero-title')).toHaveText('Harbour Cafe');
@@ -60,7 +60,12 @@ test('a link that arrives mid-meeting waits until the meeting ends', async ({ pa
   await page.waitForTimeout(300);
   await expect(page.locator('#live')).toHaveClass(/\bon\b/);   // not interrupted
   await endMeeting(page);
-  await page.locator('#btnSaveNotes').click();
+  await page.locator('#btnDone').click();
   await expect(page.locator('#receive')).toHaveClass(/\bon\b/);
   await expect(page.locator('#rcSummary .hero-title')).toHaveText('Harbour Cafe');
+});
+test('the whole plan can be read before it is loaded, watch-outs included', async ({ page }) => {
+  await page.goto('./' + await hashOf({ ...HARBOUR, watchouts: ['Say they agreed to pay today'] }));
+  await page.locator('#rcLook summary').click();
+  await expect(page.locator('#rcLook')).toContainText('Say they agreed to pay today'); await expect(page.locator('#rcLook')).toContainText('It pays for itself.');
 });

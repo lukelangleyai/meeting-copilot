@@ -2,6 +2,37 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
+## 0.4.0
+
+A full check of the whole app: every screen, every button, whole meetings from start to finish, and what happens when things go wrong.
+
+**Your notes are safer**
+- **"Saved" now means saved.** Before, a crash or a flat battery soon after could still lose the notes, or the last part of a meeting. Now everything is written through to the phone's storage as it happens, in two places.
+- **Android: nothing said is lost when the screen is closed.** If Android shuts the page mid-meeting, the app comes back to the meeting with every line. Swiping the app away stops the mic, and Home offers the meeting back.
+- **Fixed: a failed save could write over another meeting's notes.** Two windows open at once can't undo each other either, and finishing one meeting's notes never touches another's.
+- **Undo** after deleting notes, a plan or a line. The last few plans you used are kept.
+- The notes say when it wasn't listening, and for how long.
+- **Web version:** if part of the page doesn't load, it tries again by itself, then says so. Before, it looked ready but no button worked.
+- A new plan waits while notes aren't saved yet, and an update waits until the meeting's over.
+- **Keep listening** long after a meeting ended tells everyone again before the mic goes on.
+
+**It says what the mic is really doing**
+- *Starting*, *Listening*, *Paused*, *No internet*, *Mic in use* (a phone call, say) and *Mic blocked*, with what to do about each. It carries on by itself once it can.
+- **Pause** button. **Mark** for a moment worth coming back to.
+
+**It hears more**
+- **Answer cards** learned from thousands of made-up lines, so more ways of asking are caught and small talk sets off fewer. If it isn't sure, the button lights up instead of the card popping.
+- **Answer boxes** know the question by its subject, take a correction ("sorry, it's 12A"), and stay empty more often instead of guessing wrong. If the answer changed during the meeting, the notes show both.
+- **Notes:** decisions and promises are picked better, including the next meeting's day and time. Whatever was taken back is left out, or marked to check when it isn't clear, and never goes in the message. A coffee, a chair or the kids' pick-up isn't an agreement. "That's a bit steep" is noted in their words, even with no card for it. The follow-up reads like a message.
+- **Nothing goes to a client on a guess.** *Send follow-up* first lists what was picked up by ear. Tick what's right; the rest is left out.
+- A correction it can't work out ("no wait, last bit is 157") is shown beside the answer.
+
+**Easier to use**
+- **Built for bigger screens too:** laptop, split screen and ultrawide layouts, keyboard shortcuts, and pages that hold up when you zoom in.
+- **Paste a plan** is at the top of the plan screen. If something's missing or can't be read, it says what, in plain words. A plan someone sent can be read right through before you load it.
+- Answers open right under the buttons. *Look over the plan* before you start. Search in saved notes. Take a wrong line out of the notes, or swap whose job it is, with a tap. A clean printout.
+- Clearer contrast, and it works with a screen reader and by keyboard.
+
 ## 0.3.13
 
 Tested on three new two-voice meetings played through the Android speech service. 15 of 15 objections popped the right card on her line, and nothing popped on your own lines. Also checked against 150+ everyday wordings, including a set written blind.

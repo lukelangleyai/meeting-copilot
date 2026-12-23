@@ -2,13 +2,39 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Meeting Copilot</title>
-<link rel="stylesheet" href="styles.css?v=27">
+<link rel="stylesheet" href="styles.css?v=28">
+<!-- src/main.js uses all of these: listed so they load together (tests/unit/page.test.js keeps the list right) -->
+<link rel="modulepreload" href="src/asks-data.js?v=28">
+<link rel="modulepreload" href="src/kinds-data.js?v=28">
+<link rel="modulepreload" href="src/subjects.js?v=28">
+<link rel="modulepreload" href="src/replies.js?v=28">
+<link rel="modulepreload" href="src/match.js?v=28">
+<link rel="modulepreload" href="src/plan.js?v=28">
+<link rel="modulepreload" href="src/agreed.js?v=28">
+<link rel="modulepreload" href="src/meeting.js?v=28">
+<link rel="modulepreload" href="src/answers.js?v=28">
+<link rel="modulepreload" href="src/notes.js?v=28">
+<link rel="modulepreload" href="src/plan-form.js?v=28">
+<link rel="modulepreload" href="src/native-speech.js?v=28">
+<link rel="modulepreload" href="src/storage.js?v=28">
+<link rel="modulepreload" href="src/listen.js?v=28">
+<link rel="modulepreload" href="src/kinds.js?v=28">
+<link rel="modulepreload" href="src/objections.js?v=28">
+<link rel="modulepreload" href="src/plantext.js?v=28">
+<link rel="modulepreload" href="src/disk.js?v=28">
+<link rel="modulepreload" href="src/script.js?v=28">
+<link rel="modulepreload" href="src/planlink.js?v=28">
+<link rel="modulepreload" href="src/dialog.js?v=28">
+<link rel="modulepreload" href="src/updates.js?v=28">
+<link rel="modulepreload" href="src/card.js?v=28">
+<link rel="modulepreload" href="src/asks.js?v=28">
+<link rel="modulepreload" href="src/util.js?v=28">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -39,158 +65,245 @@
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5M12 7.8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.8h4V7M7 7l.8 12.2h8.4L17 7M10.3 10.8v5M13.7 10.8v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <!-- ================= HOME ================= -->
-<main id="home" class="screen on">
+<main id="home" class="screen on" tabindex="-1" aria-label="Home">
   <header class="appbar"><span class="brand"><svg class="ico"><use href="#i-mic"/></svg>Meeting Copilot</span></header>
-  <section class="hero" id="planSummary" aria-label="Next meeting"></section>
-  <ul class="stats" id="planStats" aria-label="Plan at a glance"></ul>
-  <section class="group" id="updateCard" hidden>
-    <h2 class="group-title">Update ready</h2>
-    <ul class="list"><li><div class="row-main"><p class="row-title" id="updTitle"></p><p class="row-sub" id="updSub"></p></div><button class="btn btn-quiet" id="btnUpdate">Update</button></li></ul>
+  <p class="notice" id="homeWarn" role="alert" hidden></p>
+
+  <section class="group" id="resumeCard" aria-labelledby="resumeHead" hidden>
+    <h2 class="group-title" id="resumeHead">Unfinished meeting</h2>
+    <div class="panel">
+      <div class="row-main"><p class="row-title" id="resumeTitle"></p><p class="row-sub" id="resumeSub"></p></div>
+      <div class="actions" id="resumeActs">
+        <button class="btn btn-tonal" id="btnResume">Resume</button>
+        <button class="btn btn-tonal" id="btnMakeNotes">Make notes</button>
+        <button class="btn-icon btn-icon-quiet" id="btnDropDraft" aria-label="Delete the unfinished meeting"><svg class="ico"><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
   </section>
-  <section class="group" id="resumeCard" hidden>
-    <h2 class="group-title">Unfinished meeting</h2>
-    <ul class="list"><li><div class="row-main"><p class="row-title" id="resumeTitle"></p><p class="row-sub" id="resumeSub"></p></div><button class="btn btn-quiet" id="btnResume">Resume</button><button class="btn btn-quiet btn-danger" id="btnDropDraft">Delete</button></li></ul>
-  </section>
-  <button class="btn btn-primary btn-lg" id="btnStart"><svg class="ico"><use href="#i-mic"/></svg>Start meeting</button>
-  <button class="btn btn-quiet" id="btnEditPlan">Edit meeting plan</button>
-  <section class="group" id="savedCard">
-    <h2 class="group-title">Saved notes</h2>
-    <ul class="list" id="savedList"></ul>
-  </section>
-  <p class="footnote"><svg class="ico"><use href="#i-lock"/></svg>No audio is saved. Notes stay on this phone.</p>
-  <p class="toast" id="homeMsg" role="status" aria-live="polite"></p>
+
+  <div class="col home-main">
+    <section class="hero" id="planSummary" aria-label="Meeting plan"></section>
+    <ul class="stats" id="planStats" aria-label="Plan at a glance"></ul>
+    <button class="btn btn-primary btn-lg" id="btnStart"><svg class="ico"><use href="#i-mic"/></svg>Start meeting</button>
+    <div class="actions actions-quiet">
+      <button class="btn btn-quiet" id="btnEditPlan">Edit meeting plan</button>
+      <button class="btn btn-quiet" id="btnQuick">Start without a plan</button>
+    </div>
+    <p class="footnote"><svg class="ico"><use href="#i-lock"/></svg><span>No audio is saved. Notes stay on this <span data-device>phone</span>.</span></p>
+  </div>
+
+  <div class="col home-right">
+  <!-- The plan, to read through before you walk in. Editing is a different job, on its own screen. -->
+  <div class="col home-look">
+    <details class="facts" id="lookBox">
+      <summary>Look over the plan<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <div class="look" id="planLook"></div>
+    </details>
+  </div>
+
+  <div class="col home-side">
+    <section class="group" id="updateCard" aria-labelledby="updHead" hidden>
+      <h2 class="group-title" id="updHead">Update ready</h2>
+      <ul class="list"><li><div class="row-main"><p class="row-title" id="updTitle"></p><p class="row-sub row-wrap" id="updSub" role="status"></p></div><button class="btn btn-quiet" id="btnUpdate">Update</button></li></ul>
+    </section>
+    <section class="group" id="plansCard" aria-labelledby="plansHead" hidden>
+      <h2 class="group-title" id="plansHead">Other plans</h2>
+      <ul class="list" id="plansList"></ul>
+    </section>
+    <section class="group" id="savedCard" aria-labelledby="savedHead">
+      <h2 class="group-title" id="savedHead">Saved notes</h2>
+      <input type="text" class="find" id="savedFind" placeholder="Find a client or something said" aria-label="Find in saved notes" autocomplete="off" enterkeyhint="search" hidden>
+      <ul class="list" id="savedList"></ul>
+      <p class="empty" id="savedNone" role="status" hidden></p>
+      <button class="btn btn-quiet" id="btnSavedAll" hidden></button>
+    </section>
+    <section class="group" id="howCard" aria-labelledby="howHead" hidden>
+      <h2 class="group-title" id="howHead">How it works</h2>
+      <ol class="how">
+        <li><b>Get a plan in.</b> Your assistant sends one as a message, or write your own with Edit meeting plan.</li>
+        <li><b>Start the meeting.</b> It listens, shows what to say next, and ticks things off as they come up.</li>
+        <li><b>End it.</b> Your notes and a follow-up message are waiting. They show up here.</li>
+      </ol>
+    </section>
+  </div>
+  </div>
 </main>
 
 <!-- ================= NEW PLAN (from a link) ================= -->
-<main id="receive" class="screen" aria-labelledby="rcTitle">
+<main id="receive" class="screen" tabindex="-1" aria-labelledby="rcTitle">
   <header class="appbar"><h1 class="title" id="rcTitle">New plan</h1></header>
   <div id="rcPlan">
     <section class="hero" id="rcSummary" aria-label="The plan you were sent"></section>
+    <p class="notice" id="rcCuts" hidden></p>
     <p class="rc-note" id="rcNote"></p>
+    <details class="facts" id="rcLook">
+      <summary>Look over the plan<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <div class="look"></div>
+    </details>
   </div>
   <p id="rcErr" class="error" role="alert"></p>
   <div class="actions actions-stack">
     <button class="btn btn-primary btn-lg" id="btnLoadPlan">Load plan</button>
-    <button class="btn btn-tonal" id="btnSkipPlan">Not now</button>
+    <button class="btn btn-tonal" id="btnKeepPlan">Keep for later</button>
+    <button class="btn btn-quiet" id="btnSkipPlan">Not now</button>
   </div>
 </main>
 
 <!-- ================= PLAN EDITOR ================= -->
-<main id="editor" class="screen">
-  <header class="appbar"><h1 class="title">Meeting plan</h1></header>
-  <p class="lede">Fill in what you know. Anything you leave empty is skipped. Saved on this phone only.</p>
-  <form id="planForm" class="pf" novalidate></form>
-  <p id="planErr" class="error" role="alert"></p>
-  <div class="actions">
-    <button class="btn btn-primary" id="btnSavePlan">Save plan</button>
-    <button class="btn btn-tonal" id="btnCancelPlan">Cancel</button>
+<main id="editor" class="screen" tabindex="-1" aria-labelledby="edTitle">
+  <header class="appbar"><h1 class="title" id="edTitle">Meeting plan</h1></header>
+  <p class="lede">Fill in what you know. Anything you leave empty is skipped. Saved on this <span data-device>phone</span> only.</p>
+  <p class="notice" id="edKept" hidden><span>Your unsaved changes from last time are back.</span><button class="btn btn-quiet" id="btnStartOver">Undo them</button></p>
+  <div class="col ed-side">
+    <details class="pf-advanced">
+      <summary>Paste a plan from a message<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <p class="pf-hint">If your assistant sent the plan as a message, copy the whole message, paste it here and tap Use this text.<span class="on-phone"> Quicker: in the message, tap Share, then Meeting Copilot.</span></p>
+      <textarea id="planText" rows="10" spellcheck="false" maxlength="200000" aria-label="Plan as text"></textarea>
+      <p id="planTextErr" class="error" role="alert"></p>
+      <button class="btn btn-tonal" id="btnUseText">Use this text</button>
+    </details>
+    <div class="actions actions-quiet">
+      <button class="btn btn-quiet" id="btnBlank">Start a new plan</button>
+      <button class="btn btn-quiet" id="btnSample">Show the example</button>
+    </div>
   </div>
-  <div class="actions actions-quiet">
-    <button class="btn btn-quiet" id="btnBlank">Start a new plan</button>
-    <button class="btn btn-quiet" id="btnSample">Show the example</button>
+  <div class="col ed-main">
+    <form id="planForm" class="pf" novalidate></form>
+    <div class="ed-save">
+      <div class="actions actions-sticky">
+        <p id="planErr" class="error" role="alert"></p>
+        <button class="btn btn-primary" id="btnSavePlan">Save plan</button>
+        <button class="btn btn-tonal" id="btnCancelPlan">Cancel</button>
+      </div>
+    </div>
   </div>
-  <details class="pf-advanced">
-    <summary>Paste a plan from a message</summary>
-    <p class="pf-hint">If your assistant sent the plan as a message, copy the whole message, paste it here and tap Use this text. Quicker: in the message, tap Share, then Meeting Copilot.</p>
-    <textarea id="planText" rows="10" spellcheck="false" maxlength="200000" aria-label="Plan as text"></textarea>
-    <p id="planTextErr" class="error" role="alert"></p>
-    <button class="btn btn-tonal" id="btnUseText">Use this text</button>
-  </details>
 </main>
 
 <!-- ================= LIVE ================= -->
-<main id="live" class="screen">
+<main id="live" class="screen" tabindex="-1" aria-label="Meeting">
+  <!-- Stays in view while the rest scrolls: whether it's listening is never off the screen. -->
   <header class="live-top">
     <div class="mic" id="lvMic" role="status"><i></i><span>Starting…</span></div>
-    <span class="timer" id="lvTimer" aria-label="Time elapsed">0:00</span>
+    <span class="timer" id="lvTimer" role="timer" aria-label="Time so far">0:00</span>
+    <!-- Only shows when it isn't listening: what's wrong, in plain words, and the one thing to tap. -->
+    <div class="mic-help" id="lvHelp" role="status"><p id="lvHelpText"></p><button class="btn btn-tonal" id="btnRetry" hidden></button></div>
+    <p class="notice" id="lvWarn" role="alert" hidden></p>
   </header>
-  <p class="purpose" id="lvPurpose"></p>
-  <div class="progress"><div class="segs" id="lvDots"></div><span class="step-count" id="lvStep"></span></div>
-
-  <article class="now" aria-live="polite">
-    <h1 class="now-title" id="lvNow"></h1>
-    <p class="now-say"><span class="say-label">Say</span><span class="say-line" id="lvSay"></span></p>
-    <div class="now-choices" id="lvChoices"></div>
-    <button type="button" class="btn btn-tonal now-next" id="lvNext">Done, next</button>
-  </article>
-
-  <!-- One tap shows the answer, for when speech misses the question (noisy room). -->
-  <section class="group" id="quickCard">
-    <h2 class="group-title">If they ask</h2>
-    <div class="quick" id="lvQuick"></div>
-  </section>
-
-  <ul class="steps" id="checklist" aria-label="Must cover"></ul>
-
-  <section class="group" id="confirmCard">
-    <h2 class="group-title">Still to confirm<span class="group-count" id="confirmCount"></span></h2>
-    <ul class="answers" id="lvConfirm"></ul>
-  </section>
-
-  <details class="facts">
-    <summary>Facts and watch-outs<svg class="ico chev"><use href="#i-chev"/></svg></summary>
-    <div id="lvFacts"></div>
-  </details>
-
-  <div class="tail" id="lvTail"></div>
-  <div class="type-row" id="typeRow">
-    <input type="text" id="typeIn" maxlength="1000" placeholder="Type what was said" aria-label="Type what was said">
-    <button class="btn btn-tonal" id="typeGo">Add</button>
+  <div class="live-sub">
+    <p class="purpose" id="lvPurpose"></p>
+    <div class="progress"><div class="segs" id="lvDots" aria-hidden="true"></div><span class="step-count" id="lvStep"></span></div>
   </div>
 
-  <!-- Prepared answer: floats over the bottom of the screen, never moves the flow. Tap, swipe or × to hide. -->
-  <aside class="answer" id="objCard" role="status" aria-live="assertive">
-    <span class="qa-grab" aria-hidden="true"></span>
-    <p class="answer-title"><svg class="ico"><use id="objIco" href="#i-chat"/></svg><span id="objTitle"></span>
-      <button class="qa-x" id="objClose" aria-label="Hide answer"><svg class="ico"><use href="#i-x"/></svg></button></p>
-    <p class="answer-line" id="objAnswer"></p>
-    <ul class="qa-points" id="objPoints"></ul>
-  </aside>
+  <div class="live-cols">
+  <div class="col live-a">
+    <article class="now" aria-live="polite">
+      <h1 class="now-title" id="lvNow"></h1>
+      <p class="now-say"><span class="say-label">Say</span><span class="say-line" id="lvSay"></span></p>
+      <div class="now-choices" id="lvChoices"></div>
+      <button type="button" class="btn btn-tonal now-next" id="lvNext">Done, next</button>
+    </article>
+
+    <!-- One tap shows the answer, for when speech misses the question (noisy room). -->
+    <section class="group" id="quickCard" aria-labelledby="quickHead">
+      <h2 class="group-title" id="quickHead">If they ask</h2>
+      <div class="quick" id="lvQuick"></div>
+    </section>
+
+    <!-- Prepared answer: floats over the bottom of the screen, never moves the flow. Tap, swipe or × to hide. -->
+    <aside class="answer" id="objCard" role="status" aria-live="assertive">
+      <span class="qa-grab" aria-hidden="true"></span>
+      <p class="answer-title"><svg class="ico"><use id="objIco" href="#i-chat"/></svg><span id="objTitle"></span>
+        <button class="qa-x" id="objClose" aria-label="Hide answer"><svg class="ico"><use href="#i-x"/></svg></button></p>
+      <p class="answer-line" id="objAnswer"></p>
+      <ul class="qa-points" id="objPoints"></ul>
+    </aside>
+  </div>
+
+  <div class="col live-b">
+    <ul class="steps" id="checklist" aria-label="Must cover"></ul>
+    <section class="group" id="confirmCard" aria-labelledby="confirmHead">
+      <h2 class="group-title" id="confirmHead">Still to confirm<span class="group-count" id="confirmCount"></span></h2>
+      <ul class="answers" id="lvConfirm"></ul>
+    </section>
+  </div>
+
+  <div class="col live-c">
+    <details class="facts" id="factsBox">
+      <summary>Facts and watch-outs<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <div id="lvFacts"></div>
+    </details>
+    <!-- What it's hearing: only where there's room beside everything else (see styles.css). -->
+    <section class="group words" id="heardCard" aria-labelledby="heardHead">
+      <h2 class="group-title" id="heardHead">Heard</h2>
+      <div class="tail" id="lvTail"></div>
+    </section>
+  </div>
+  </div>
 
   <footer class="live-bar">
-    <button class="btn-icon" id="btnType" aria-label="Type instead of speaking"><svg class="ico"><use href="#i-keys"/></svg></button>
+    <button class="btn-icon" id="btnPause"><svg class="ico"><use id="pauseIco" href="#i-pause"/></svg><span class="bar-label" id="pauseLabel">Pause</span></button>
+    <button class="btn-icon" id="btnType" aria-pressed="false" aria-label="Type instead of speaking"><svg class="ico"><use href="#i-keys"/></svg><span class="bar-label">Type</span></button>
+    <button class="btn-icon" id="btnFlag" aria-label="Mark this moment"><svg class="ico"><use href="#i-flag"/></svg><span class="bar-label">Mark</span></button>
+    <button class="btn-icon keys-only" id="btnKeys" aria-label="Keyboard shortcuts"><svg class="ico"><use href="#i-help"/></svg><span class="bar-label">Keys</span></button>
+    <div class="type-row" id="typeRow">
+      <input type="text" id="typeIn" maxlength="1000" placeholder="Type what was said" aria-label="Type what was said" autocomplete="off" enterkeyhint="send">
+      <button class="btn btn-tonal" id="typeGo">Add</button>
+    </div>
     <button class="btn btn-end" id="btnEnd">End meeting</button>
   </footer>
 </main>
 
 <!-- ================= REVIEW ================= -->
-<main id="review" class="screen">
-  <header class="appbar"><h1 class="title" id="rvTitle">Meeting notes</h1></header>
-  <p class="lede">Picked up from what was heard. Check owners and decisions, then save.</p>
+<main id="review" class="screen" tabindex="-1" aria-labelledby="rvTitle">
+  <header class="appbar rv-head"><h1 class="title" id="rvTitle">Meeting notes</h1><button class="btn btn-quiet" id="btnRename">Rename</button></header>
+  <p class="saved" id="rvSaved" role="status"></p>
   <p class="note-meta" id="rvMeta"></p>
-  <div class="note-cards" id="rvCards" aria-label="Notes"></div>
-  <section class="tile tile-write">
-    <h2 class="tile-head"><span class="chip"><svg class="ico"><use href="#i-mail"/></svg></span><label for="rvFollow">Follow-up message</label></h2>
-    <textarea class="sheet sheet-short" id="rvFollow"></textarea>
-    <button class="btn btn-tonal" id="btnShareFollow">Send follow-up</button>
-  </section>
-  <details class="facts">
-    <summary>Edit notes text<svg class="ico chev"><use href="#i-chev"/></svg></summary>
-    <textarea class="sheet code" id="rvNotes" rows="14" aria-label="Notes text"></textarea>
-  </details>
-  <details class="facts">
-    <summary>Transcript<svg class="ico chev"><use href="#i-chev"/></svg></summary>
-    <textarea class="sheet code" id="rvTranscript" rows="12" aria-label="Transcript"></textarea>
-  </details>
-  <div class="actions actions-sticky">
-    <button class="btn btn-primary" id="btnSaveNotes">Save notes</button>
-    <button class="btn btn-tonal" id="btnCopyClaude">Send to Claude</button>
+  <div class="col rv-main">
+    <p class="lede" id="rvLede">Picked up from what was heard, so check it. Tap <b>Me</b> or <b>Them</b> to swap whose job it is, and × to take a line out.</p>
+    <div class="note-cards" id="rvCards" role="group" aria-label="Notes"></div>
   </div>
-  <button class="btn btn-quiet btn-danger" id="btnDiscard">Discard notes</button>
-  <p class="toast" id="rvMsg" role="status" aria-live="polite"></p>
+  <div class="col rv-side">
+    <section class="tile tile-write">
+      <h2 class="tile-head"><span class="chip"><svg class="ico"><use href="#i-mail"/></svg></span><label for="rvFollow">Follow-up message<br><span class="hint">Drafted from what was heard. Read it before you send it.</span></label></h2>
+      <textarea class="sheet sheet-short" id="rvFollow"></textarea>
+      <button class="btn btn-tonal" id="btnShareFollow">Send follow-up</button>
+    </section>
+    <details class="facts">
+      <summary>Edit notes text<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <textarea class="sheet code" id="rvNotes" rows="14" aria-label="Notes text"></textarea>
+    </details>
+    <details class="facts">
+      <summary>Transcript<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <textarea class="sheet code" id="rvTranscript" rows="12" aria-label="Transcript"></textarea>
+    </details>
+    <div class="actions actions-sticky">
+      <button class="btn btn-primary" id="btnDone">Done</button>
+      <button class="btn btn-tonal" id="btnCopyClaude">Send to Claude</button>
+    </div>
+    <div class="actions actions-quiet">
+      <button class="btn btn-quiet" id="btnKeep" hidden>Keep listening</button>
+      <button class="btn btn-quiet" id="btnCopyNotes">Copy notes</button>
+      <button class="btn btn-quiet btn-danger" id="btnDiscard">Delete notes</button>
+    </div>
+  </div>
 </main>
 
 <!-- ================= CONSENT ================= -->
-<main class="screen consent-screen" id="consent" aria-labelledby="consentTitle">
-  <div class="bottom-sheet">
-    <h2 class="sheet-title" id="consentTitle">Say this out loud first</h2>
+<main class="screen consent-screen" id="consent" tabindex="-1" aria-labelledby="consentTitle">
+  <div class="ready">
+    <h1 class="sheet-title" id="consentTitle">Say this out loud first</h1>
     <p class="quote" id="consentLine"></p>
-    <ul class="checks">
-      <li><svg class="ico"><use href="#i-lock"/></svg>Google's speech service turns speech into text. No audio is saved.</li>
-      <li><svg class="ico"><use href="#i-vol"/></svg>Media volume off, Do Not Disturb on, screen dimmed.</li>
+    <ul class="checks" id="consentChecks">
+      <li class="bad" id="chkMic" hidden><svg class="ico"><use href="#i-alert"/></svg><span></span></li>
+      <li class="bad" id="chkNet" hidden><svg class="ico"><use href="#i-alert"/></svg><span></span></li>
+      <li><svg class="ico"><use href="#i-lock"/></svg><span>Google's speech service turns speech into text. No audio is saved.</span></li>
+      <li class="on-phone"><svg class="ico"><use href="#i-vol"/></svg><span>Media volume off, Do Not Disturb on, screen dimmed.</span></li>
     </ul>
     <div class="actions actions-stack">
       <button class="btn btn-primary btn-lg" id="btnConsentYes">They're fine with it — start</button>
@@ -199,6 +312,38 @@
   </div>
 </main>
 
-<script type="module" src="src/main.js?v=27"></script>
+<!-- ================= MESSAGES (over any screen) ================= -->
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button class="toast-act" id="toastAct" hidden></button></div>
+
+<dialog class="ask" id="ask" aria-labelledby="askTitle" aria-describedby="askText">
+  <h2 class="ask-title" id="askTitle"></h2>
+  <p class="ask-text" id="askText"></p>
+  <input type="text" id="askIn" maxlength="120" autocomplete="off" aria-labelledby="askTitle" hidden>
+  <div class="actions"><button class="btn btn-tonal" id="askNo"></button><button class="btn btn-go" id="askYes"></button></div>
+</dialog>
+
+<dialog class="ask" id="sendBox" aria-labelledby="sendTitle" aria-describedby="sendText">
+  <h2 class="ask-title" id="sendTitle">What goes in the message?</h2>
+  <p class="ask-text" id="sendText">These were picked up by ear. Tick what's right. The rest is left out, and stays in your notes.</p>
+  <div class="send-list" id="sendList"></div>
+  <div class="actions"><button class="btn btn-tonal" id="sendNo">Back</button><button class="btn btn-go btn-primary" id="sendYes">Send</button></div>
+</dialog>
+
+<dialog class="ask keys" id="keysBox" aria-labelledby="keysTitle">
+  <h2 class="ask-title" id="keysTitle">Keyboard shortcuts</h2>
+  <dl class="key-list">
+    <div><dt><kbd>N</kbd></dt><dd>Done, next topic</dd></div>
+    <div><dt><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Show an answer from If they ask</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Hide the answer</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd>Mark this moment</dd></div>
+    <div><dt><kbd>T</kbd></dt><dd>Type what was said</dd></div>
+    <div><dt><kbd>P</kbd></dt><dd>Pause or carry on listening</dd></div>
+  </dl>
+  <label class="pf-check" for="keysOn"><input type="checkbox" id="keysOn"><span>Use these shortcuts during meetings</span></label>
+  <div class="actions"><button class="btn btn-tonal" id="keysClose">Close</button></div>
+</dialog>
+
+<script defer src="src/boot.js?v=28"></script>
+<script type="module" src="src/main.js?v=28"></script>
 </body>
 </html>

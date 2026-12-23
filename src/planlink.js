@@ -1,7 +1,7 @@
 /* Plan links: a whole meeting plan packed into the part of a link after '#', so an agent can send it in any chat app
    and one tap loads it. That part of a link is never sent to a website, so the plan goes from the message to the app.
    Format: <base>#plan=1.<base64url of deflate-raw(JSON)>. No DOM; runs in browsers and Node 18+. */
-import { cleanPlan } from './plan.js?v=27';
+import { cleanPlan, planCuts } from './plan.js?v=28';
 
 export const LINK_BASE = 'https://lukelangleyai.github.io/meeting-copilot/';
 export const MAX_LINK_DATA = 24000;    // characters after "plan=1." (chat apps cope; WhatsApp ~65k, Telegram 4096 per message)
@@ -50,5 +50,5 @@ export async function linkToPlan(s) {
   try { raw = JSON.parse(new TextDecoder().decode(await pipe(fromB64url(data), new DecompressionStream('deflate-raw')))); }
   catch (e) { return { error: 'This plan link is broken — it may have been cut short. Ask for it to be sent again.' }; }
   const plan = cleanPlan(raw);
-  return plan ? { plan } : { error: 'The link opened, but the plan in it is missing a title or checklist.' };
+  return plan ? { plan, cuts: planCuts(raw) } : { error: 'The link opened, but the plan in it is missing a title or checklist.' };
 }

@@ -1,5 +1,5 @@
 // The whole meeting, end to end, with fake speech: home → consent → live prompts → notes → saved.
-import { test, expect, startMeeting, say, listening, endMeeting } from './helpers.js';
+import { test, expect, startMeeting, say, listening, endMeeting, type, yes, no, on } from './helpers.js';
 
 test.beforeEach(async ({ page }) => { await page.goto('./'); });
 
@@ -93,9 +93,10 @@ test('checklist ticks itself after the question AND a reply, and pre-fills the a
   await expect(page.locator('#checklist li[data-id="address"]')).toHaveClass(/done auto/);
   await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
   await expect(page.locator('#lvStep')).toHaveText('2 of 5');
-  const box = page.locator('#lvConfirm input[data-i="0"]');
-  await expect(box).toHaveValue("Oh it's 12a, the website's wrong");
+  const box = page.locator('#lvConfirm [data-i="0"]');
+  await expect(box).toHaveValue("It's 12a, the website's wrong");
   await expect(page.locator('#lvConfirm li').first()).toHaveClass(/heard/);
+  await expect(box).toBeVisible();   // and stays in the list to be checked
 });
 
 test("Luke's own words pop no card and don't fill the answer box; the client's do", async ({ page }) => {
@@ -103,9 +104,9 @@ test("Luke's own words pop no card and don't fill the answer box; the client's d
   await say(page, 'Is it 12 or 12A Example St? Google and your website differ.');
   await say(page, "I'll send it through tonight");               // Luke's promise: not the reply, not the client asking
   await expect(page.locator('#objCard')).not.toHaveClass(/\bon\b/);
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue('');
+  await expect(page.locator('#lvConfirm [data-i="0"]')).toHaveValue('');
   await say(page, "It's 12a");
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 12a");
+  await expect(page.locator('#lvConfirm [data-i="0"]')).toHaveValue("It's 12a");
   await say(page, 'can you send it through?');                   // the client asking does pop it
   await expect(page.locator('#objTitle')).toHaveText('Send it in writing');
 });
@@ -126,15 +127,15 @@ test('answer boxes go one at a time, and a waiting one opens on tap', async ({ p
   const li = page.locator('#lvConfirm li');
   await expect(li.nth(0)).toHaveClass(/\bcur\b/);
   await expect(li.nth(1)).toHaveClass(/upcoming/);
-  await li.nth(0).locator('input').fill('12a');
-  await li.nth(0).locator('input').press('Enter');
+  await li.nth(0).locator('textarea').fill('12a');
+  await li.nth(0).locator('textarea').press('Enter');
   await expect(page.locator('#confirmCount')).toHaveText('1 of 3');
   await expect(li.nth(0)).toHaveClass(/answered/);
   await expect(li.nth(1)).toHaveClass(/\bcur\b/);
   // answer the third out of order
   await li.nth(2).click();
-  await li.nth(2).locator('input').fill('Done, screenshot taken');
-  await li.nth(2).locator('input').press('Enter');
+  await li.nth(2).locator('textarea').fill('Done, screenshot taken');
+  await li.nth(2).locator('textarea').press('Enter');
   await expect(page.locator('#confirmCount')).toHaveText('2 of 3');
 });
 
@@ -160,7 +161,7 @@ test('a resent phrase with more words replaces the line instead of doubling it',
   await expect(page.locator('#lvTail')).toHaveText('we can do the fixes next week');
 });
 
-test('full meeting → notes → save → still there after reload', async ({ page }) => {
+test('full meeting → notes → saved → still there after reload', async ({ page }) => {
   await startMeeting(page); await listening(page);
   await say(page, 'Is it 12 or 12A Example St?');
   await say(page, "It's 12a");
@@ -178,40 +179,48 @@ test('full meeting → notes → save → still there after reload', async ({ pa
   expect(notes).toContain('✓ Agree next step');
   expect(notes).toContain("- The right address (12 or 12A): It's 12a (heard — check)");
   expect(notes).toContain('- Saturday hours: (not captured — check)');
-  expect(notes).toMatch(/- Sounds good, let's do that \(0:\d\d\)/);
+  expect(notes).toMatch(/- It's 12a — Sounds good, let's do that \(0:\d\d\)/);   // "that" is the line before
   expect(notes).toMatch(/- \[Me\?\] I'll send you the summary tonight \(0:\d\d\)/);
   expect(notes).toMatch(/- How much\? \(0:\d\d\)/);
-  expect(await page.locator('#rvFollow').inputValue()).toContain("- Sounds good, let's do that\n");
+  expect(await page.locator('#rvFollow').inputValue()).toContain("- It's 12a — Sounds good, let's do that\n");
   expect(await page.locator('#rvTranscript').inputValue()).toMatch(/^\[0:\d\d\] Is it 12 or 12A Example St\?/);
   // the notes also show as cards
   await expect(page.locator('#rvCards .tile')).toHaveCount(5);
   await expect(page.locator('#rvCards .tile').first()).toContainText('2 of 5');
   await expect(page.locator('#rvMeta')).toContainText('Disclosure given');
 
-  await page.locator('#btnSaveNotes').click();
+  await expect(page.locator('#rvSaved')).toHaveText('Saved on this phone');   // by itself, before any tap
+  await page.locator('#btnDone').click();
   await expect(page.locator('#home')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#homeMsg')).toHaveText('Notes saved on this phone');
+  await expect(page.locator('#toastText')).toHaveText('Notes saved');
   await expect(page.locator('#savedList li')).toHaveCount(1);
   await expect(page.locator('#savedList')).toContainText('2/5 covered');
   await expect(page.locator('#resumeCard')).toBeHidden();
 
   await page.reload();
   await expect(page.locator('#savedList li')).toHaveCount(1);
-  await page.locator('#savedList [data-open="0"]').click();
+  await page.locator('#savedList [data-open]').click();
   await expect(page.locator('#review')).toHaveClass(/\bon\b/);
   expect(await page.locator('#rvNotes').inputValue()).toBe(notes);
 });
 
-test('saved notes can be deleted', async ({ page }) => {
+test('saved notes can be deleted, after asking by name, and brought back', async ({ page }) => {
   await startMeeting(page);
-  await page.locator('#btnType').click();
-  await page.locator('#typeIn').fill('hello');
-  await page.locator('#typeGo').click();
+  await type(page, 'hello');
   await endMeeting(page);
-  await page.locator('#btnSaveNotes').click();
-  await expect(page.locator('#savedList li')).toHaveCount(1);
-  await page.locator('#savedList [data-del="0"]').click();
+  await page.locator('#btnDone').click();
+  const row = page.locator('#savedList li'), del = page.getByRole('button', { name: /Delete notes: Demo Café/ });
+  await expect(row).toHaveCount(1);
+  await del.click();
+  await expect(page.locator('#askText')).toContainText('Demo Café');
+  await no(page);
+  await expect(row).toHaveCount(1);
+  await del.click(); await yes(page);
   await expect(page.locator('#savedCard')).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row).toHaveCount(1);
+  await row.locator('[data-open]').click();
+  expect(await page.locator('#rvTranscript').inputValue()).toContain('hello');
 });
 
 test('a closed tab mid-meeting can be resumed with its transcript', async ({ page }) => {
@@ -249,26 +258,28 @@ test('resume uses the plan the meeting started with, even if the plan was change
   await expect(page.locator('#rvTitle')).toContainText('Demo Café');
 });
 
-test('an ended but unsaved meeting reopens its notes', async ({ page }) => {
-  await startMeeting(page); await listening(page);
-  await say(page, 'a line before ending');
-  await endMeeting(page);
+test('an ended meeting whose notes were never saved opens its notes', async ({ page }) => {
+  // from an older version, or a phone that ran out of space: the backup is all there is
+  await page.evaluate(() => { const plan = { title: 'Demo Café — call', checklist: [{ id: 'a', label: 'A' }] }, start = Date.now() - 6e5;
+    localStorage.setItem('smc.live.v1', JSON.stringify({ title: plan.title, ended: true, plan, m: { start, end: start + 3e5, chunks: [{ t: 5, text: 'a line before ending', src: 'speech' }], done: {}, answers: {} } })); });
   await page.reload();
   await expect(page.locator('#resumeSub')).toContainText('Ended, notes not saved');
-  await expect(page.locator('#btnResume')).toHaveText('Open notes');
-  await page.locator('#btnResume').click();
-  await expect(page.locator('#review')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#btnResume')).toBeHidden();
+  await page.getByRole('button', { name: 'Open notes' }).click();
+  await expect(page.locator('#review')).toHaveClass(on);
   expect(await page.locator('#rvTranscript').inputValue()).toContain('a line before ending');
+  await expect(page.locator('#rvSaved')).toHaveText('Saved on this phone');
+  await page.locator('#btnDone').click();
+  await expect(page.locator('#resumeCard')).toBeHidden();
+  await expect(page.locator('#savedList li')).toHaveCount(1);
 });
 
-test('discarding unsaved notes clears the backup', async ({ page }) => {
+test('deleting the notes straight after a meeting leaves nothing behind', async ({ page }) => {
   await startMeeting(page);
-  await page.locator('#btnType').click();
-  await page.locator('#typeIn').fill('something');
-  await page.locator('#typeGo').click();
+  await type(page, 'something');
   await endMeeting(page);
-  await page.locator('#btnDiscard').click();
-  await expect(page.locator('#home')).toHaveClass(/\bon\b/);
+  await page.locator('#btnDiscard').click(); await yes(page);
+  await expect(page.locator('#home')).toHaveClass(on);
   await expect(page.locator('#resumeCard')).toBeHidden();
   await expect(page.locator('#savedCard')).toBeHidden();
 });
@@ -296,6 +307,6 @@ test('no share sheet: falls back to copying', async ({ page, context }) => {
   await endMeeting(page);
   await page.locator('#rvFollow').fill('See you Friday.');
   await page.locator('#btnShareFollow').click();
-  await expect(page.locator('#rvMsg')).toHaveText('Follow-up copied. Paste it into your message.');
+  await expect(page.locator('#toastText')).toHaveText('Follow-up copied. Paste it into your message.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('See you Friday.');
 });

@@ -14,6 +14,18 @@ Newest first. Each entry: what was done, blockers, next step. Plan: [`docs/plan.
 
 ---
 
+## 23 Dec 2026 — Whole-app check (branch `premium-pass`, not merged)
+
+**Done**
+- Went through the whole app: function, data safety, design at 13 screen sizes, accessibility, privacy, the Android service, and five whole made-up meetings from plan to saved notes. What changed is under *Unreleased* in the [changelog](CHANGELOG.md).
+- Answer cards and answer boxes now learn from practice lines ([`training/`](training/README.md)) instead of fixed phrases alone.
+- CI also runs the Android service's own tests.
+
+**Next**
+- Luke: try it on the S26 before it's released. The Android emulator can't stand in for that phone's own speech service.
+
+---
+
 ## 18 Dec 2026 — Open-source prep (Stage 1)
 
 **Done**

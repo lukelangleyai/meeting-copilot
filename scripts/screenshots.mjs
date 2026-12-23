@@ -64,7 +64,6 @@ try {
   const page = await context.newPage();
   page.on('pageerror', e => problems.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
-  page.on('dialog', d => d.accept());
   await page.clock.install({ time: new Date('2026-12-03T10:00:00+10:00') });
 
   await page.goto(BASE);
@@ -114,6 +113,7 @@ try {
   await say(page, 'Perfect, I will send a summary tonight');
   await page.locator('#checklist li[data-id="next"].done').waitFor();
   await page.locator('#btnEnd').click();
+  await page.locator('dialog[open] .btn-go').click();
   await on(page, '#review');
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, '6-notes');

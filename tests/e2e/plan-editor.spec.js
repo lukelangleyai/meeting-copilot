@@ -1,5 +1,5 @@
 // Editing the meeting plan: a plain form anyone can fill in. No code to type.
-import { test, expect, startMeeting, say, listening } from './helpers.js';
+import { test, expect, startMeeting, say, listening, yes } from './helpers.js';
 
 const topics = page => page.locator('[data-kind="topic"]');
 const answers = page => page.locator('[data-kind="answer"]');
@@ -53,6 +53,7 @@ test('missing name or topics gets a plain message, not a save', async ({ page })
   await page.getByRole('button', { name: 'Start a new plan' }).click();
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('#planErr')).toHaveText('Fill in who the meeting is with.');
+  await expect(page.locator('#planErr')).toBeInViewport(); await expect(page.getByLabel("Who it's with")).toBeFocused(); await expect(page.getByLabel("Who it's with")).toBeInViewport();
   await page.getByLabel("Who it's with").fill('Somewhere — chat');
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('#planErr')).toHaveText('Add at least one topic to cover.');
@@ -75,7 +76,7 @@ test('remove, move up, and the reminder tick box', async ({ page }) => {
 
 test('cancel keeps the old plan', async ({ page }) => {
   await page.getByLabel("Who it's with").fill('Changed — nope');
-  await page.locator('#btnCancelPlan').click();
+  await page.locator('#btnCancelPlan').click(); await yes(page);
   await expect(page.locator('.hero-title')).toHaveText('Demo Café');
 });
 
@@ -127,12 +128,12 @@ Confirm:
   await startMeeting(page); await listening(page);
   await say(page, 'Quick one, is your address 12a or just 12?');
   await say(page, "It's 12a");
-  await expect(page.locator('#lvConfirm input[data-i="0"]')).toHaveValue("It's 12a");
+  await expect(page.locator('#lvConfirm [data-i="0"]')).toHaveValue("It's 12a");
   await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
   await say(page, 'and Saturday, are you open?');
   await page.locator('#lvNext').click();
   await say(page, "No, we're closed Saturdays");
-  await expect(page.locator('#lvConfirm input[data-i="1"]')).toHaveValue("No, we're closed Saturdays");
+  await expect(page.locator('#lvConfirm [data-i="1"]')).toHaveValue("No, we're closed Saturdays");
 });
 
 test('HTML in a plan is shown as text, never run', async ({ page }) => {
@@ -142,4 +143,15 @@ test('HTML in a plan is shown as text, never run', async ({ page }) => {
   await expect(page.locator('.hero-title')).toHaveText('<img src=x onerror="window.__pwned=1">');
   await page.getByRole('button', { name: 'Edit meeting plan' }).click();
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+});
+
+test('a box stops at what can be saved, so nothing typed is cut off later', async ({ page }) => {
+  await page.getByLabel("What it's for").fill('');
+  await page.getByLabel("What it's for").pressSequentially('x'.repeat(205));
+  const typed = await page.getByLabel("What it's for").inputValue(); expect(typed).toHaveLength(200);
+  await page.locator('#btnSavePlan').click(); await expect(page.locator('#home')).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('smc.plan.v1')).purpose)).toBe(typed);
+});
+test('pasting a plan is at the top on a phone, where it is easy to find', async ({ page }) => {
+  await expect(page.locator('summary', { hasText: 'Paste a plan from a message' })).toBeInViewport();
 });

@@ -20,7 +20,7 @@ Every release must be signed with the same key, or Android refuses to update exi
    git push origin v0.3.1
    ```
 4. The workflow checks the tag matches `package.json`, runs the tests, builds and signs the APK, verifies the signature, and publishes a GitHub Release with the APK and its SHA-256.
-5. Within 6 hours of opening the app, every installed copy shows **Update ready**.
+5. The next time each installed copy is opened, it shows **Update ready**.
 
 Test builds (`v0.2.0-test…`) are pre-releases signed with a developer's debug key. The app never offers them as updates, and they can't update over a release build (or the other way round): uninstall first.
 

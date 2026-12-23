@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as MC from './mc.js';
-import { SAMPLE, BLANK } from '../../src/plan.js';
+import { SAMPLE, QUICK, STARTER } from '../../src/plan.js';
 
-test('the sample and blank plans are already clean (cleaning changes nothing that matters)', () => {
-  for (const p of [SAMPLE, BLANK]) {
+test('the sample and quick-meeting plans are already clean (cleaning changes nothing that matters)', () => {
+  for (const p of [SAMPLE, { objections: [], followUp: STARTER.followUp, ...QUICK }]) {
     const c = MC.cleanPlan(p);
     assert.ok(c, p.title);
     assert.equal(c.title, p.title);
@@ -70,7 +70,7 @@ test('caps sizes so a bad paste cannot bloat the phone storage', () => {
   assert.equal(c.checklist[0].keywords[0].length, 60);
   assert.equal(c.objections.length, 30);
   assert.equal(c.objections[0].title.length, 80);
-  assert.equal(c.objections[0].answer.length, 300);
+  assert.equal(c.objections[0].answer.length, 500);
   assert.equal(c.objections[0].points.length, 8);
 });
 
@@ -85,8 +85,10 @@ test('objection cards: defaults, and watch must be exactly true', () => {
 
 test('parsePlanText: good text gives a plan, bad text gives a message Luke can act on', () => {
   assert.equal(MC.parsePlanText(JSON.stringify(SAMPLE)).plan.title, SAMPLE.title);
-  assert.match(MC.parsePlanText('{ "title": ').error, /JSON|Unexpected|end/i);
-  assert.equal(MC.parsePlanText('{"title":"x"}').error, 'Needs a "title" and at least one "checklist" item with a "label".');
+  assert.match(MC.parsePlanText('{ "title": ').error, /missing or mistyped/);
+  assert.equal(MC.parsePlanText('{"title":"x"}').error, 'It needs a name and at least one topic to cover.');
+  for (const t of ['Hey, are we still on for Tuesday?', '', 'asdf']) assert.equal(MC.parsePlanText(t).error, 'There\'s no plan in it. A plan has a "With:" line and a "Cover:" list.', t);
+  assert.equal(MC.parsePlanText('{"title":"x", "checklist": [').error, 'Part of it is missing or mistyped. Copy the whole message and try again.');
   assert.equal(MC.parsePlanText(' '.repeat(MC.MAX_PLAN_CHARS + 1)).error, 'That plan is too big.');
 });
 
@@ -149,4 +151,32 @@ test('planHints: phone numbers, times and long lists stay out; at most 40', () =
   assert.ok(!h.some(x => /0400|7am|\(|\)/.test(x)), h.join(' | '));
   assert.ok(h.length <= 40 && h.every(x => x.length <= 40));
   assert.deepEqual(MC.planHints(null), []);
+});
+
+test('a sent plan that had to be cut says so in plain words; one that fits says nothing', () => {
+  const long = n => 'x'.repeat(n);
+  assert.equal(MC.planCuts(MC.SAMPLE), '');
+  assert.equal(MC.planCuts(null), '');
+  assert.equal(MC.planCuts({ title: 'a', checklist: [{ label: 'b' }], objections: [{ title: 'q', answer: long(501) }] }), '1 answer was too long and got shortened');
+  assert.equal(MC.planCuts({ checklist: [{ label: long(200) }, { label: long(200) }], facts: [long(401)] }), '2 topics were too long, 1 note was too long and got shortened');
+  assert.equal(MC.planCuts({ checklist: Array(23).fill({ label: 'a' }), objections: Array(31).fill({ title: 'a' }) }), "the last 3 topics didn't fit; the last answer didn't fit");
+  const r = MC.parsePlanText(JSON.stringify({ title: 'a', checklist: [{ label: 'b' }], objections: [{ title: 'q', answer: long(600) }] }));
+  assert.equal(r.plan.objections[0].answer.length, 500);
+  assert.match(r.cuts, /1 answer was too long/);
+});
+
+test('two topics with the same id get different ones, so ticking one never ticks the other', () => {
+  const c = MC.cleanPlan({ title: 't', checklist: [{ id: 'a', label: 'One' }, { id: 'a', label: 'Two' }, { id: 'a', label: 'Three' }, { id: '__proto__', label: 'Four' }] });
+  assert.equal(new Set(c.checklist.map(x => x.id)).size, 4);
+  assert.ok(!c.checklist.some(x => x.id === '__proto__'));
+});
+
+test('something too long is cut at a word and says so, so half a sentence never looks like the whole of it', () => {
+  const title = 'The Extraordinarily Long-Named Harbourside Cafe, Bakery and Function Centre of Upper Sampletown — first visit and walkthrough';
+  const p = MC.cleanPlan({ title, checklist: [{ label: 'x' }], objections: [{ title: 'How much?', triggers: ['how much'], answer: 'It is free. '.repeat(60) }] });
+  assert.equal(p.title, 'The Extraordinarily Long-Named Harbourside Cafe, Bakery and Function Centre of Upper Sampletown — first visit and…');
+  assert.match(p.objections[0].answer, /It is free\. It is…$|It is free\.…$|It…$/); assert.ok(p.objections[0].answer.length <= MC.LIMITS.answer);
+  assert.deepEqual(MC.cleanPlan(p), p, 'cleaning it again changes nothing');
+  const face = MC.txt('x'.repeat(8) + '\u{1F600}'.repeat(5), 12); assert.ok(face.length <= 12); assert.doesNotThrow(() => encodeURIComponent(face), 'never half an emoji');
+  assert.equal(MC.txt('exactly ten', 11), 'exactly ten'); assert.equal(MC.txt(12), '12'); assert.equal(MC.txt(null), '');
 });

@@ -285,7 +285,20 @@
       }
     },
     {
-      "why": "nothing that looks like an answer within three lines: leave the box empty",
+      "why": "nothing that looks like an answer within three lines: a vague one after that is about something else",
+      "heard": [
+        "Is it 12 or 12A Example St?",
+        "I will send it through",
+        "can you send it through",
+        "um",
+        "yeah the second one"
+      ],
+      "expect": {
+        "0": ""
+      }
+    },
+    {
+      "why": "a clear answer counts even when it comes late",
       "heard": [
         "Is it 12 or 12A Example St?",
         "I will send it through",
@@ -294,18 +307,18 @@
         "it's 12a"
       ],
       "expect": {
-        "0": ""
+        "0": "it's 12a"
       }
     },
     {
-      "why": "a question in between is skipped",
+      "why": "small talk in between is skipped, and a yes means what the question put forward",
       "heard": [
         "Open Saturdays 7:30 to 11:30? Google says yes, the site says closed.",
         "do you want a coffee",
         "yep that's right"
       ],
       "expect": {
-        "1": "yep that's right"
+        "1": "Open Saturdays 7:30 to 11:30"
       }
     },
     {

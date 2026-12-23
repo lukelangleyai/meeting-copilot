@@ -70,7 +70,7 @@ public class UpdatePlugin extends Plugin {
         });
     }
 
-    /** Downloads the APK at url (must be this repo's release) and opens Android's installer. { started } or { needsPermission }.
+    /** Downloads the APK at url (must be this repo's release) and opens Android's installer. { started }, { needsPermission } or { busy } (a meeting is on).
         ask (default true): if installs from this app aren't allowed yet, open Android's setting for it; false just reports it. */
     @PluginMethod
     public void install(PluginCall call) {
@@ -92,6 +92,9 @@ public class UpdatePlugin extends Plugin {
                 File apk = new File(dir, "update.apk");
                 download(url, apk);
                 if (!sameSigner(pm, apk)) { apk.delete(); call.reject("That update isn't signed like this app, so it wasn't installed"); return; }
+                if (SpeechHub.running) {   // a meeting was started while it downloaded: installing would end the listening
+                    JSObject wait = new JSObject(); wait.put("busy", true); call.resolve(wait); return;
+                }
                 Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
                 Intent i = new Intent(Intent.ACTION_VIEW);
                 i.setDataAndType(uri, "application/vnd.android.package-archive");
