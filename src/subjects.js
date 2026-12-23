@@ -371,3 +371,247 @@ export const STANCES = {
     'when do you, what time, which, what sort, what kind, tell me, talk me, do you get, do you have, do you do, do you use, ' +
     'do you find, do you ever'
 };
+
+// The same for things to find out in a meeting ("What time do they close?"), for hearing when one comes up: a list for
+// each of the topics in training/asks.tsv. asks.js looks for these.
+export const FINDS = {
+  hours:
+    'open, opening, open up, opening time, open from, first client, first appointment, first job, first one, first ' +
+    'patient, kick off, early, get in, before work, doors open, unlock, get going, from what time, trading hour, ' +
+    'hour, opening hour, in the morning, start the day',
+  closing:
+    'close, closing, shut, shut up shop, knock off, finish, finish up, lock up, last client, last appointment, last ' +
+    'job, last one, last booking, done for the day, out of here, head home, call it a day, wrap up for the day, end ' +
+    'of the day, until, till, stay open, open late, late night, clock off, down tools, go till, sun goes down',
+  days:
+    'monday, tuesday, wednesday, thursday, friday, saturday, sunday, weekend, weekday, public holiday, day off, days ' +
+    'off, five day, six day, seven day, which day, what day, every day, week day, day of the week, all week',
+  holidays:
+    'christmas, holiday, break, new year, easter, boxing day, shut down, shutdown, close down, time off, go away, ' +
+    'school holiday, annual leave, long weekend, january, closed for, back from, reopen, over summer, festive, have a ' +
+    'break',
+  staff:
+    'staff, team, crew, girl, girls, boys, guys, lads, employ, employee, worker, hand, hands, work for you, work ' +
+    'here, work with you, how many of you, apprentice, junior, casual, full time, part time, full timer, part timer, ' +
+    'headcount, just you, only you, by yourself, on your own, one man band, on deck, on the floor, on a shift, on the ' +
+    'tools, staff wise',
+  decider:
+    'decide, decision, decision maker, call the shots, sign off, say yes, final say, last word, run it past, run it ' +
+    'by, own, owner, partner, business partner, co own, wife, husband, other half, approve, the one who, make the ' +
+    'call, tick off, green light, director, shareholder, whose name, bank account, who else',
+  manager:
+    'manage, manager, run the place, run things, run the shop, day to day, in charge, deal with, contact person, ' +
+    'point of contact, who should i, talk to, speak to, liaise, look after the place, second in charge, supervisor, ' +
+    'who do i, main contact, organise, work with',
+  books:
+    'book, books, bookkeeper, bookkeeping, accountant, payroll, wage, pay the staff, invoice, invoicing, receipt, ' +
+    'paperwork, bas, tax, super, account, reconcile, money side, number side, admin, bill, pay run, ledger, lodge, ' +
+    'tax time, number, finance',
+  webperson:
+    'website, site, web page, web, update, login, log in, password, access, domain, hosting, editor, google page, ' +
+    'google listing, profile, change the, edit, upload, who built, who made, who set up, who looks after, web person, ' +
+    'web guy, online stuff, the back end, get into, looks after, manage the',
+  socialperson:
+    'post, posting, social, social media, facebook, instagram, insta, tiktok, reel, story, stories, content, hashtag, ' +
+    'caption, photo, page, follower, handle, account, feed, schedule the post, put up, who does the post, content ' +
+    'person',
+  phoneperson:
+    'phone, call, ring, ringing, answer, pick up, message, voicemail, text, return, reception, receptionist, front ' +
+    'desk, ring back, get back, reply, who answers, who picks up, who gets, take the call, on the phone, handle the ' +
+    'message, inbox, check the message',
+  phone:
+    'number, mobile, mobile number, landline, best number, phone number, reach you, ring you, call you, text you, ' +
+    'digit, contact number, number for you, number for the, after hours number, put your number, save your number, ' +
+    'what number, number to call, number to text',
+  email:
+    'email, e mail, email address, gmail, inbox, dot com, send it to, send to, forward, hotmail, outlook, bigpond, ' +
+    'info at, which email, best email, type it in, spell the email, flick it to, send the report, email you, send you',
+  contactway:
+    'reach, get hold of, get a hold, best way, prefer, contact you, catch you, text or call, call or text, best time, ' +
+    'good time, in the morning, between client, on the tools, shoot me, flick me, message you, reply quickest, ' +
+    'quickest way, chase you, when can i, easiest way, get back to me',
+  address:
+    'address, street, road, based, where are you, located, location, shop, suburb, near, corner, unit, opposite, next ' +
+    'to, find you, visit, come past, second shop, second location, other shop, two shops, branch, another spot, out ' +
+    'of, work from, from home, base, where is, where about, whereabout, the shop is, couriers',
+  tradename:
+    'name, spell, spelt, spelling, called, registered, trading as, trading name, business name, the exact, capital, ' +
+    'one word, two words, proper name, legal name, pty, known as, on the sign, how do you spell, with a k, with an e, ' +
+    'on google, official name, write it, correct name',
+  years:
+    'year, how long, been going, been open, started, opened, took over, bought, since, founded, going for, ' +
+    'established, first, decade, when did you, how old, how long has, in business, been around, been doing this, the ' +
+    'first day, when you started, half a year, lockdown',
+  goal:
+    'goal, main, headache, biggest, fix, want, wish, problem, struggle, frustrate, driving you mad, wand, magic wand, ' +
+    'change, improve, priority, number one, first thing, focus, hope, get out of, keep you up, pain, annoying, worry, ' +
+    'drive you nuts, one thing, get rid of, headache is, goes wrong, pear shaped, dream',
+  bookings:
+    'book, booking, book in, appointment, book online, online booking, booking system, booking thing, calendar, ' +
+    'diary, reserve, reservation, make a time, lock in a time, schedule, paper diary, ring up, book them in, book ' +
+    'people in, people book, take booking, get a time, book a spot, booking software, booking app, online, system',
+  till:
+    'till, eftpos, card machine, register, point of sale, pos, terminal, tap, ring up, checkout, take card, card ' +
+    'reader, counter, machine, portable, square, scan, on the counter, cash register, pay at the, tap and go, take ' +
+    'payment',
+  accounts:
+    'xero, myob, quickbook, accounting, accounting software, accounting system, invoice, invoicing, software, ' +
+    'spreadsheet, excel, book, receipt app, file, do the books on, bas, reckon, what do you use for the books, ' +
+    'bookkeeping, accounts, money side, software for the books',
+  software:
+    'app, software, system, program, tool, spreadsheet, use for, run on, run it on, roster, rostering, job ' +
+    'management, customer list, crm, database, track, keep track, on paper, whiteboard, google calendar, run ' +
+    'everything, dashboard, what do you use, use to, log, job app, tradie app, run the whole thing',
+  provider:
+    'marketing company, agency, web guy, web company, web people, marketing, marketer, contract, lock in, locked in, ' +
+    'month to month, month by month, sign, signed, deal, run out, notice, finish with, who does your, leave them, ' +
+    'pull the pin, how long left, look after your, paying someone, current one, ad agency, still with, tied in, walk ' +
+    'away, paying a company, stuck with, the current mob',
+  enquiries:
+    'enquiry, enquiries, inquiry, inquiries, message, call, lead, a week, per week, a day, a month, coming in, phone ' +
+    'ring, phone ringing, ping, dm, web form, form, come through, how many call, how many message, how many people ' +
+    'ring, get a week, enquiries a week, how many lead, people message, hits, contact form',
+  sources:
+    'find you, hear about you, heard about, word of mouth, referral, refer, recommend, come from, come in from, walk ' +
+    'past, drive past, find out about, how do people, who sent, repeat, first found, where are they from, how did ' +
+    'they, how did you find, where do most, find us, found us, found you, how do new, where your, people find, hear ' +
+    'about us, sent by, new customer',
+  missed:
+    'miss, missed, missed call, voicemail, do not answer, nobody picks up, no one picks up, no answer, ring out, ' +
+    'rings out, go to voicemail, call back, cannot answer, hands full, on a job, with a client, after hours, let it ' +
+    'ring, unanswered, ring off, do not pick up, cannot pick up, miss a call, missed a call, calls missed, hang up',
+  replytime:
+    'reply, get back, respond, answer, how quick, how quickly, how fast, same day, straight away, within the hour, ' +
+    'next day, few hours, take you, till you, before you, hear back, message, respond to, response time, write back, ' +
+    'take you to, turnaround on message, reply to message, get around to',
+  quotes:
+    'quote, quoting, estimate, ballpark, price up, write up, price it, follow up, chase, strike rate, win, accept, ' +
+    'how many quotes, proposal, measure up, come out and look, quote on, quote for, send a quote, quote out, quote ' +
+    'take, quote win, written quote, turn a quote',
+  noshows:
+    'no show, no shows, not turn up, do not turn up, did not turn up, does not turn up, show up, not come, forget, ' +
+    'ghost, stand up, stood up, cancel, last minute, empty chair, blow off, skip, bail, drop out, empty spot, miss ' +
+    'their, never show, do not come, not show, turn up, do not show',
+  reminders:
+    'remind, reminder, text, sms, the day before, confirm, confirmation, automatic, auto, by hand, nudge, email, ' +
+    'remember, before their, goes out, send out, heads up, two days out, morning of, ping, reminder text, send a ' +
+    'reminder, day before',
+  reviews:
+    'review, star, rating, google review, feedback, five star, rate, rated, leave a, reply to, respond to, ' +
+    'testimonial, ask for, ask them, write, average, recommend, bad one, how many stars, ask for a review, bad ' +
+    'review, good review, online feedback',
+  socials:
+    'facebook, instagram, insta, tiktok, linkedin, post, how often, every week, page, follower, social, social media, ' +
+    'reel, handle, account, keep up with, platform, be on, youtube, story, which social, posting, on the socials, at ' +
+    'us',
+  website:
+    'website, site, web page, web, dot com, domain, online, wix, squarespace, wordpress, built, old, update, page, do ' +
+    'you have, have a, address, up and running, live, the link, got a site, have a site, online presence, dot com dot ' +
+    'au',
+  google:
+    'google, google page, google listing, map, maps, google maps, profile, google business, listing, claim, claimed, ' +
+    'verify, verified, correct, wrong, show up, come up, search, pin, photo, code, postcard, google says, google ' +
+    'hours, hours on google, look you up, the listing',
+  adspend:
+    'spend, spending, ad, ads, advertising, advertise, marketing, budget, google ad, facebook ad, boost, put in, put ' +
+    'into, a month, pay for, paying for, flyer, sponsor, money on, get the word out, paid ad, run an ad, radio, ad ' +
+    'spend, ad money, on ads, boosted',
+  customers:
+    'customer, client, member, patient, regular, repeat, loyal, how many, database, active, mailing list, membership, ' +
+    'sign up, signed up, base, list, returning, on the list, how many clients, client list, customer list, how many ' +
+    'members',
+  price:
+    'charge, how much, cost, price, worth, for a, set me back, set back, set you back, sting, go for, do a, quote me, ' +
+    'what is a, basic, standard, start at, per person, package, price list, per head, how much is a, cost for a, ' +
+    'price of a, for the full, prices start, wash and cut',
+  rate:
+    'hourly, an hour, per hour, hourly rate, call out, call out fee, callout, minimum, minimum charge, delivery, ' +
+    'delivery fee, deliver, charge, fee, rate, travel, trip, weekend rate, after hours rate, day rate, base rate, ' +
+    'labour, first hour, call out charge, for the first hour, cost to come out',
+  deposit:
+    'deposit, up front, upfront, holding, put down, down payment, secure, lock in, half, percent, hang onto, ' +
+    'refundable, when they book, to confirm, take a deposit, before you start, to hold, pay first, money down, hold ' +
+    'the spot, to lock it in, holding fee',
+  payment:
+    'pay, payment, cash, card, eftpos, surcharge, afterpay, zip, pay plan, payment plan, instalment, bank transfer, ' +
+    'direct debit, pay off, chip away, credit card, amex, pay later, invoice, transfer, how do people pay, link, tap, ' +
+    'on the spot, pay in, pay by, pay with, card only, cash only, how can people pay, pay over time',
+  gst:
+    'gst, including, include, including gst, plus gst, inclusive, tax, excluding, on top, registered, with gst, tax ' +
+    'invoice, plus tax, tax on top, add gst, gst in',
+  cancelfee:
+    'cancel, cancelling, late, late cancel, no show fee, cancellation, cancellation fee, refund, refunded, money ' +
+    'back, charge them, charge for, fee, notice, twenty four hours, turn up, reschedule, forfeit, lose the deposit, ' +
+    'policy, skip, miss, give the money back, cancel last minute, still charge',
+  jobvalue:
+    'average, worth, typical, usual, average job, average sale, worth to you, per job, per customer, a job, a sale, ' +
+    'basket, ticket, land, usually come to, come to, on the bottom, bring in, a normal, a typical, value, order, ' +
+    'usual figure, typical job, worth on average, average spend, average ticket',
+  jobs:
+    'a day, a week, per day, per week, how many, job, client, visit, get through, customer, appointment, car, dog, on ' +
+    'a busy day, fit in, do in a week, average day, a typical day, in a day, how many jobs, do in a day, a good day, ' +
+    'how many do you do, normal day, per shift',
+  leadtime:
+    'how far, ahead, booked, booked out, wait, waiting, waitlist, wait list, next available, next free, full, when ' +
+    'could, when can, soonest, earliest, squeeze in, fit me in, spot, gap, slot, opening, week out, backlog, ' +
+    'calendar, first available, next opening, how far ahead, how deep, wait time, next spot, wait for a',
+  duration:
+    'how long, long, take, minute, hour, half hour, an hour, quick, start to finish, all day, in and out, per ' +
+    'session, session, class, class go, go for, run for, last, turnaround, how many hours, time does it take, take ' +
+    'you, how long does, how long is a, how long do',
+  capacity:
+    'chair, table, room, bay, spot, seat, how many, fit, capacity, class size, max, maximum, limit, at once, same ' +
+    'time, hoist, bed, station, court, lane, at a time, full, can you have, squeeze, sit down, bums on seats, how ' +
+    'many chairs, how many people fit, how many tables',
+  vehicles:
+    'van, ute, truck, vehicle, car, fleet, on the road, trailer, wheels, work van, sign written, wrap, driver, out on ' +
+    'the road, rig, how many vans, how many trucks, one van, two utes, on the road',
+  area:
+    'area, cover, suburb, travel, how far, drive, radius, patch, northside, southside, gold coast, go out to, ' +
+    'service, out to, come out, far, kilometre, km, local, as far as, north, south, service area, work in, which ' +
+    'suburbs, limit, how far out, too far, far away, anywhere on',
+  mobile:
+    'mobile, come to, go to, house call, home visit, deliver, delivery, drop off, on site, to them, to their, at ' +
+    'home, come out, travel to, out to, visit, door, pick up, pickup, house, mobile service, come to me, come to you, ' +
+    'workplace, go out, do you come out, home delivery, come to the',
+  walkins:
+    'walk in, walk ins, without booking, no booking, without an appointment, just turn up, rock up, turn up, off the ' +
+    'street, pop in, drop in, book first, need to book, have to book, appointment only, by appointment, squeeze, ' +
+    'popped in, ring first, without ringing, just show up, just walk in, any time, no appointment, pop my head in',
+  afterhours:
+    'emergency, after hours, urgent, middle of the night, weekend, call out, on call, late at night, night, burst ' +
+    'pipe, at night, out of hours, sunday, drop everything, jump on, same day, come out, at midnight, always on, ' +
+    'public holiday, two in the morning, in the middle of, burst, urgent job, christmas night',
+  serves:
+    'do you do, do you offer, offer, do you have, do you sell, do you take, do you see, can you do, can you, is there ' +
+    'a, have you got, do you stock, gift voucher, voucher, bulk bill, kid, kids, wedding, cat, dog, vegan, ' +
+    'vegetarian, gluten free, do weddings, special, do you also, do you still do, you do, you guys do, any chance',
+  busy:
+    'busy, busiest, quiet, quietest, slow, flat out, peak, rush, crazy, slammed, dead, time of year, season, which ' +
+    'day, what day, time of day, summer, winter, school holiday, morning, arvo, lunchtime, pumping, chockers, when ' +
+    'are you, hectic, busiest day, quietest day, going nuts, when is it, nuts',
+  stock:
+    'stock, order, delivery, supplier, deliver, arrive, comes in, come in, who orders, reorder, run out, order from, ' +
+    'get it from, source, wholesaler, truck, rep, coffee, order in, restock, who supplies, turn up, drop off, who ' +
+    'does the order, delivery day, stock day, who gets the',
+  parking:
+    'park, parking, car park, carpark, out the front, spot, street, out the back, meter, driveway, off street, ' +
+    'disabled, get a park, where do people park, space, loading zone, trailer, leave the car, leave mine, parking ' +
+    'spot',
+  lease:
+    'lease, rent, landlord, building, move, moving, renovate, renovation, refit, refurb, new place, bigger place, ' +
+    'expand, shift, sign, run out, end of the lease, year on the lease, locked in, renew, new shop, fit out, space, ' +
+    'relocate, premises, lease up, outgrow, new site, staying put',
+  papers:
+    'abn, licence, license, licensed, insured, insurance, public liability, liability, covered, number, qualified, ' +
+    'certified, certificate, registered, indemnity, paperwork, permit, legit, qbcc, licence number, police check, ' +
+    'blue card, on the quote, prove, legal',
+  startdate:
+    'start, start date, go live, live, kick off, begin, get going, when do you want, when would you, by when, how ' +
+    'soon, next month, timeline, ready, launch, deadline, first of, up and running, done by, want it done, after ' +
+    'christmas, how quick, when could we start, when should we start, happen, how soon do you want, want this',
+  nextvisit:
+    'next, catch up, meet, meeting, come back, see you, again, what day, what time suits, suit, suits you, next week, ' +
+    'same time, call next, follow up, chat again, next visit, come by, pop in, when suits, go through it, time works, ' +
+    'work for you, talk again, sit down, next chat, when can we, go over, another chat, when are you free, free next',
+};

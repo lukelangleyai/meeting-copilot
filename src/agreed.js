@@ -3,7 +3,7 @@
    swap who it belongs to. No DOM, no state. */
 import { isEveryday, plainWords, turns } from './match.js?v=28';
 import { echoes } from './script.js?v=28';
-import { NOT_NAMES } from './answers.js?v=28';
+import { NOT_NAMES } from './replies.js?v=28';
 
 const low = t => String(t).toLowerCase().replace(/[’‘]/g, "'").replace(/\blets\b/g, "let's").replace(/\bgonna\b/g, 'going to').replace(/\bit is\b/g, 'it is').trim();
 const DAYS = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';

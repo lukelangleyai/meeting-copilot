@@ -23,47 +23,50 @@ export function root(w) {
 const wordsOf = t => spell(t).split(' ').filter(Boolean).map(root);
 const SMALL = new Set(wordsOf('um uh er ah oh yeah yep nah look well like just actually really mate so and but then the a an of to in on at for is are am was be been that this there it'));
 
-// phrase → the lists it's in. Put together the first time it's needed, not while the app is opening.
-const lists = [...Object.keys(SUBJECTS), ...Object.keys(STANCES)], isStance = new Set(Object.keys(STANCES));
-let phrases = null, longest = 1;
-function readLists() {
-  phrases = new Map();
-  for (const [name, all] of [...Object.entries(SUBJECTS), ...Object.entries(STANCES)]) for (const p of all.split(',')) {
-    const w = wordsOf(p), key = w.join(' '); if (!w.length) continue;
-    longest = Math.max(longest, w.length); if (!phrases.has(key)) phrases.set(key, new Set()); phrases.get(key).add(name);
+// Turns a line into features, using word lists. Which lists a phrase is in is worked out the first time it's needed, not
+// while the app is opening.
+export function reader(subjects, stances, tidy = t => t) {
+  const lists = [...Object.keys(subjects), ...Object.keys(stances)], isStance = new Set(Object.keys(stances));
+  let phrases = null, longest = 1;
+  function readLists() {
+    phrases = new Map();
+    for (const [name, all] of [...Object.entries(subjects), ...Object.entries(stances)]) for (const p of all.split(',')) {
+      const w = wordsOf(tidy(p)), key = w.join(' '); if (!w.length) continue;
+      longest = Math.max(longest, w.length); if (!phrases.has(key)) phrases.set(key, new Set()); phrases.get(key).add(name);
+    }
   }
-}
-
-// A line as its features: words, pairs of words, subjects, how it's said, and each subject said that way.
-// rarity(name) → how much a word or pair counts for; 0 for one the training never saw often enough.
-export function features(text, rarity) {
-  if (!phrases) readLists();
-  const w = wordsOf(text), out = new Map(), said = new Map();
-  // the longest phrase wins: "how much time" isn't also "how much"
-  for (let i = 0, end = 0; i < w.length; i++) for (let n = Math.min(longest, w.length - i); n > 0; n--) {
-    const hit = i + n > end && phrases.get(w.slice(i, i + n).join(' ')); if (!hit) continue;
-    for (const x of hit) said.set(x, (said.get(x) || 0) + (n > 1 ? 1.5 : 1));
-    end = i + n; break;
-  }
-  const add = (names, weight) => {   // each group of features adds up to the same length, however long the line is
-    const v = names.map(n => [n, rarity(n)]).filter(x => x[1]), size = Math.sqrt(v.reduce((s, x) => s + x[1] ** 2, 0));
-    for (const [n, r] of v) out.set(n, weight * r / size);
+  // A line as its features: words, pairs of words, subjects, how it's said, and each subject said that way.
+  // rarity(name) → how much a word or pair counts for; 0 for one the training never saw often enough.
+  return function features(text, rarity) {
+    if (!phrases) readLists();
+    const w = wordsOf(tidy(text)), out = new Map(), said = new Map();
+    // the longest phrase wins: "how much time" isn't also "how much"
+    for (let i = 0, end = 0; i < w.length; i++) for (let n = Math.min(longest, w.length - i); n > 0; n--) {
+      const hit = i + n > end && phrases.get(w.slice(i, i + n).join(' ')); if (!hit) continue;
+      for (const x of hit) said.set(x, (said.get(x) || 0) + (n > 1 ? 1.5 : 1));
+      end = i + n; break;
+    }
+    const add = (names, weight) => {   // each group of features adds up to the same length, however long the line is
+      const v = names.map(n => [n, rarity(n)]).filter(x => x[1]), size = Math.sqrt(v.reduce((s, x) => s + x[1] ** 2, 0));
+      for (const [n, r] of v) out.set(n, weight * r / size);
+    };
+    add([...new Set(w.filter(x => !SMALL.has(x)))], .9);
+    add([...new Set(w.slice(1).map((x, i) => SMALL.has(w[i]) && SMALL.has(x) ? '' : w[i] + ' ' + x).filter(Boolean))], .9);
+    const how = [...lists.filter(x => isStance.has(x) && said.has(x)), 'length' + Math.min(4, Math.floor(w.length / 5))], h = 1 / Math.sqrt(how.length);
+    const about = lists.filter(x => !isStance.has(x) && said.has(x)), size = Math.sqrt(about.reduce((s, x) => s + said.get(x) ** 2, 0));
+    for (const x of how) out.set('*' + x, .55 * h);
+    for (const s of about) { const v = said.get(s) / size; out.set('@' + s, v); for (const x of how) out.set('@' + s + '*' + x, v * h); }
+    out.set('*', .22);
+    return out;
   };
-  add([...new Set(w.filter(x => !SMALL.has(x)))], .9);
-  add([...new Set(w.slice(1).map((x, i) => SMALL.has(w[i]) && SMALL.has(x) ? '' : w[i] + ' ' + x).filter(Boolean))], .9);
-  const how = [...lists.filter(x => isStance.has(x) && said.has(x)), 'length' + Math.min(4, Math.floor(w.length / 5))], h = 1 / Math.sqrt(how.length);
-  const about = lists.filter(x => !isStance.has(x) && said.has(x)), size = Math.sqrt(about.reduce((s, x) => s + said.get(x) ** 2, 0));
-  for (const x of how) out.set('*' + x, .55 * h);
-  for (const s of about) { const v = said.get(s) / size; out.set('@' + s, v); for (const x of how) out.set('@' + s + '*' + x, v * h); }
-  out.set('*', .22);
-  return out;
 }
+export const features = reader(SUBJECTS, STANCES);
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 export const pack = rows => rows.map(([name, rare, w]) => [name, Math.round(rare * 10), w.map((x, k) => x ? LETTERS[k] + LETTERS[x > 0 ? 25 + x : -x - 1] : '').join('')].join('\t')).join('\n');
 // How much a line sounds like each kind, in the order of KINDS: about 1 for a sure thing, 0 or less for everyday talk.
 // (Each row also has a weight for everyday talk, after the last kind: a kind's score is what it has over that.)
-export function hearer({ KINDS, STEP, TABLE }) {
+export function hearer({ KINDS, STEP, TABLE }, feats = features) {
   let table = null;   // unpacked on first use too
   const unpack = () => new Map(TABLE.split('\n').map(row => {
     const [name, rare, w] = row.split('\t'), at = [], by = [];
@@ -73,7 +76,7 @@ export function hearer({ KINDS, STEP, TABLE }) {
   return text => {
     table ||= unpack();
     const out = new Array(KINDS.length + 1).fill(0);
-    for (const [name, v] of features(text, n => table.get(n)?.rare || 0)) { const r = table.get(name); if (r) for (let i = 0; i < r.at.length; i++) out[r.at[i]] += v * r.by[i]; }
+    for (const [name, v] of feats(text, n => table.get(n)?.rare || 0)) { const r = table.get(name); if (r) for (let i = 0; i < r.at.length; i++) out[r.at[i]] += v * r.by[i]; }
     const talk = out.pop(); return out.map(x => x - talk);
   };
 }

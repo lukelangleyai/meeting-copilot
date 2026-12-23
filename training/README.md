@@ -1,8 +1,13 @@
 # Practice lines
 
-The app works out which question a client is asking ("what's this gonna sting us" → *How much is it?*) from weights it
-learned from the lines in this folder. Nothing here runs in the app, and nothing is sent anywhere: `npm run train` turns
-the lines into `src/kinds-data.js`, which ships with it.
+The app learned two things from the lines in this folder:
+
+- **Which question a client is asking**, for the answer cards: "what's this gonna sting us" → *How much is it?*
+- **Which thing to find out is being talked about**, for the *Still to confirm* boxes: "so when do you knock off" →
+  *Friday closing time*
+
+Nothing here runs in the app, and nothing is sent anywhere. `npm run train` turns the lines into weights
+(`src/kinds-data.js` and `src/asks-data.js`), and those ship with it.
 
 | File | What's in it |
 |---|---|
@@ -10,6 +15,7 @@ the lines into `src/kinds-data.js`, which ships with it.
 | `everyday.tsv` | Talk that no card should pop up for: small talk, the client answering, you explaining |
 | `real.tsv` | Lines a phone really heard, misheard words and all. They count for more. `none` marks everyday talk |
 | `titles.tsv` | How plans title their cards. These count for more too |
+| `asks.tsv` | A thing to find out (60 of them), a tab, `ask`, `tell` or `box`, a tab, and one way of asking it, answering it, or writing it on a plan |
 | `held-out.tsv` | A test it never learns from. Don't add lines from here to the other files, or the score means nothing |
 
 All of it is made up: no real client, name, number or price.
@@ -23,6 +29,12 @@ All of it is made up: no real client, name, number or price.
 
 It prints how it does on the held-out lines: how often the right card pops, a wrong one pops, and everyday talk sets one
 off. If the last two go up, take the new lines back out.
+
+## A box didn't fill, or filled with the wrong thing
+
+Add the question as it was asked to `asks.tsv` (`ask`), and the reply (`tell`), with three or four other ways of saying
+each. If small talk set it off, add that to `everyday.tsv` under `chat`. Then train and test as above. If the question was
+heard but the reply wasn't taken, that's a rule, not a practice line: see `src/replies.js`.
 
 ## A new kind of question
 
