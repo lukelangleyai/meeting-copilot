@@ -148,8 +148,9 @@ function guessOptions(text) {
       .split(/\s*,\s*|\s+or\s+/i).map(x => x.replace(/^(just|the|either)\s+/i, '').trim()).filter(Boolean);
     if (parts.length >= 2 && parts.length <= 4 && parts.every(p => p.split(/\s+/).length <= 4)) return parts.map(upFirst);
   }
-  if (/\b(which|what|who|when|where|how)\b/i.test(t)) return [];
-  if (/\b(correct|right|ok|okay|still current|still the same|sent|done|happy|keen)$/i.test(t) || /^(is|are|do|does|did|can|has|have|will)\b/i.test(t)) return ['Yes', 'No'];
+  if (/\b(which|what|who|whose|when|where|how|why|or)\b/i.test(t)) return [];
+  if (/\b(correct|right|ok|okay|sent|done|happy|keen|closed|open|live|working|ready|paid|signed|sorted|set up|switched on|turned on)$/i.test(t) ||
+    /^(is|are|do|does|did|can|has|have|will|would|should)\b|^(happy|keen|ok|okay|fine|comfortable|ready|willing|able) (for|to|with|if)\b|\bstill\b/i.test(t)) return ['Yes', 'No'];
   return [];
 }
 export function splitQuestion(q) {
@@ -216,6 +217,8 @@ export function autoKeywords(label, say = '', avoid = new Set()) {
     .filter(w => w.length >= 4 && !PLAIN.has(w) && !VAGUE.has(w) && !SAY_VAGUE.has(w) && !w.includes("'") && !avoid.has(w.replace(/s$/, ''))).slice(0, 3);
   return [...new Set([...own, ...nums, ...fromSay])].slice(0, 6);
 }
+// Were a topic's words worked out by the app, rather than chosen by whoever wrote the plan? Chosen ones are trusted more.
+export const pickedByApp = (plan, c) => c.keywords.join() === autoKeywords(c.label, c.say, otherWords(plan.checklist, plan.checklist.indexOf(c))).join();
 const otherWords = (all, i) => new Set(all.filter((x, j) => j !== i).flatMap(x => (x.label + ' ' + (x.say === x.label ? '' : x.say)).toLowerCase().split(/[^a-z]+/)).map(w => w.replace(/s$/, '')));
 // A usable plan, or null. Needs a title and at least one checklist item.
 export function cleanPlan(p) {

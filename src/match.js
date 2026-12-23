@@ -166,7 +166,7 @@ export const cardTriggers = o => o.watch ? arr(o.triggers) : [...arr(o.triggers)
 // triggers, 4+ letters, not an everyday word), that card fits, scoring below any trigger match. Statements don't use this:
 // "I think the reviews are good" mustn't pop "Let me think about it".
 const QSTART = new Set('is are am do does did can could would will what which where when how who whose why should shall any'.split(' '));
-const QLEAD = new Set('so and ok okay um uh ah well just but hey now wait sorry yeah right then'.split(' '));
+const QLEAD = new Set('so and ok okay um uh ah oh hmm mm ha well just but hey now wait sorry yeah right then cool great alright awesome'.split(' '));
 // Everyday words say nothing about which card: only rarer words ("login", "password", "contract", "refund") count here.
 const PLAINQ = new Set(('about thing stuff would could should really actual there their where which whose while always maybe again ' +
   'other every still think thought later water coffee money people place right great little after before first never ' +
@@ -179,11 +179,63 @@ const PLAINQ = new Set(('about thing stuff would could should really actual ther
   'sort mean help keep find feel tell show call move live real easy hard okay also only even more most some such very away ' +
   'year days hour hours line page name card fine nice cool love hate stay left full half each both whole lots busy ' +
   'what when your with that this does will have from them then than send google').split(' ').map(stem));
+// "What I'd do is…", "when we opened": starts like a question, but the verb comes after "I" or "we", so it's telling, not asking.
+// So is "what, no, we're open Saturdays".
+const TELLS = /^(?:what|when|where|how|which|who|why) (?:(?:(?:i|we|he|she|they|it)(?:'d|'ll|'m|'re|'ve|'s)?|you(?:'d|'ll|'re|'ve)?) (?!going\b|reckon\b|think\b)|(?:no|nah|yeah|yes)\b)/;
+const HEDGES = /^(?:should|could|would|will|can|might|does|did|is|was) (?:be|do|have|probably|always|never|sometimes|now|not)\b/;   // "should be", "will do", "could do Friday"
 export function isQuestion(text) {
-  const raw = String(text).trim().toLowerCase();
+  const raw = String(text).trim().toLowerCase().replace(/[’‘]/g, "'");
   if (raw.endsWith('?')) return true;
-  const first = raw.split(/[^a-z0-9']+/).filter(Boolean).find(w => !QLEAD.has(w));
-  return QSTART.has(first) || /\b(want|like) me to\b|\bhappy (for|if) (me|us)\b|\bshall i\b|\b(can|could|will|would) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b/.test(raw);
+  const said = raw.split(/[^a-z0-9']+/).filter(Boolean), at = said.findIndex(w => !QLEAD.has(w)), rest = said.slice(Math.max(at, 0)).join(' ');
+  return (QSTART.has((said[at] || '').replace(/'\w+$/, '')) && !TELLS.test(rest) && !HEDGES.test(rest)) || /\b(want|like) me to\b|\bhappy (for|if) (me|us)\b|\bshall i\b|\b(can|could|will|would|have|did|were) you\b|\b(can|could|shall|should) we\b|\bdo you\b|\bis (it|there|that)\b|\bare you\b|\b(does|did|is|was|has) (he|she)\b|\b(do|did|are|were) they\b|\bwhich (one )?(is|one's) (right|correct|it)\b/.test(raw);
+}
+// The words of small talk: they turn up whatever the subject is, so one of them never says what a line is about. Words a
+// local business does talk about (hours, booking, price, reviews, address…) are left out on purpose.
+const SMALL_TALK = ('and or but if of in on at by for with from up out off it i me my mine you your he she him her his i we us our they them their who ' +
+  'what which when where why how not no yes yeah nah one two some any all as than then there here too also only own such get got getting go goes went gone ' +
+  'come came coming put let see saw seen say said saying new old way day days now today tonight still again ever never always maybe about after before back over ' +
+  'under down into onto around through between along away first last next other another each every both most more many much few less least best better good great ' +
+  'bad big small little long short high low right wrong correct real sure full whole half same different thing things stuff bit lot lots kind sort ' +
+  'take taken took give gave given make made making want need like love hate know knew think thought feel look looking looked find found keep kept show shown ' +
+  'tell told ask asked asking talk talking speak call calls called help try tried use used using work works working start started starting stop stopped ' +
+  'happen happens happened change changed leave left run running turn turned move moved open opened opening close closed closing play stay stand sit walk wait watch ' +
+  'page pages week weeks weekend month months year years time times morning afternoon evening night moment minute minutes people person man woman guy mate family kid kids ' +
+  'friend place home house room door car road street town shop store school world life job business company customer customers client clients water coffee money ' +
+  'food dog cat weather rain name end side part point front school group team idea question problem fact story word line set send sent google website ' +
+  'sorry pardon mean anything something everything nothing someone anyone everyone nobody somebody anybody').split(' ');
+const everyday = new Set(SMALL_TALK.flatMap(w => [w, stem(w, false)]));
+export const isEveryday = w => { w = String(w).toLowerCase(); return everyday.has(w) || everyday.has(stem(w, false)); };
+
+// A phone often runs two people together: "is Instagram still your main page yes that's the one", "yeah closed Saturdays
+// and do you take walk-ins". Split a heard line where a question starts and where its answer does → [{ text, asks }].
+const AUX = new Set('is are was were do does did have has can could would will should'.split(' '));
+const ASKED = new Set('you they he she we'.split(' ')), JOIN = new Set('and so but ok okay right cool great alright anyway now then perfect awesome easy'.split(' '));
+const WH = new Set("what what's which who who's when when's where where's why how how's".split(' '));
+const SAYS = new Set('yes yeah yep yup nah nope no'.split(' '));
+const TAGGED = /\byou(?:r|'re|'ve|'d)?\b.*\b(?:yeah|yep|right|correct|hey)\W*$/i;   // "you're at 7A, yeah?"
+const REQUEST = new RegExp("\\b(tell me|let me know|remind me|just (?:need|want|confirm|check)(?:ing)?|(?<!'ll )(?:need|want|wanted) to (?:know|ask|check|confirm)|i need your|what about|how about)\\b", 'i');
+export function turns(text) {
+  const out = [];
+  for (const piece of String(text).split(/(?<=[.?!])\s+/)) {
+    const raw = piece.split(/\s+/).filter(Boolean), w = raw.map(x => x.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, ''));
+    let from = 0, asking = false; const cuts = [];
+    for (let i = 1; i < w.length; i++) {
+      const n = w[i + 1], p = w[i - 1];
+      if (asking || (cuts.length === 0 && isQuestion(raw.slice(0, i).join(' ')))) {   // in a question: does the answer start here?
+        const yes = SAYS.has(w[i]) && i - from >= 3 && p !== 'or' && !(w[i] === 'no' && n && !/^(we|we're|it|it's|i|i'm|not|that's|they|they're|nah|he|she|just|sorry|only|the|never|nobody)$/.test(n));
+        if (yes) { cuts.push([i, false]); from = i; asking = false; continue; }
+      }
+      const starts = (AUX.has(w[i]) && ASKED.has(n) && !WH.has(p) && !/^(if|that|than|as|what|before|because|cause|like)$/.test(p)) ||
+        (JOIN.has(p) && ((AUX.has(w[i]) && /^(you|they|he|she|we|it|that|this|there|your|the|their|any)$/.test(n || '')) || (WH.has(w[i]) && (/'s$/.test(w[i]) || AUX.has(n) || /^(many|much|often|long|one|time|day)$/.test(n || '')))));
+      if (!starts) continue;
+      let at = i; while (at - 1 > from && JOIN.has(w[at - 1])) at--;   // "…and so do you": the joining words go with the question
+      if (at - from >= 2) { cuts.push([at, true]); from = at; asking = true; }
+    }
+    let prev = 0;
+    for (const [at] of cuts) { out.push(raw.slice(prev, at).join(' ')); prev = at; }
+    out.push(raw.slice(prev).join(' '));
+  }
+  return out.filter(Boolean).map(t => ({ text: t, asks: isQuestion(t) || REQUEST.test(t) || TAGGED.test(t) }));
 }
 const cardWords = o => new Set(cardTriggers(o).flatMap(t => words(t)).filter(w => w.length >= 4 && !/\d/.test(w) && !PLAINQ.has(w)));
 export function looseFits(plan, text) {

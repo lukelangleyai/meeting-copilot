@@ -6,8 +6,9 @@
 import { arr, esc, mmss, splitTitle } from './util.js?v=28';
 import { SAMPLE, QUICK, STARTER, parsePlanText, cleanPlan, splitQuestion, planHints } from './plan.js?v=28';
 import { newMeeting, elapsed as elapsedOf, resumeMeeting, hasContent, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
-  captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, tapCard, quickCards, WRAP_UP, tickByHand, pickAnswer, confirmIndexes,
-  openQuestions, markMoment, markPause } from './meeting.js?v=28';
+  hearLine, mergeFinal, tapCard, quickCards, tickByHand, pickAnswer, openQuestions, markMoment, markPause } from './meeting.js?v=28';
+import { WRAP_UP, scripted } from './script.js?v=28';
+import { confirmIndexes, hearAnswers } from './answers.js?v=28';
 import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts, placeholders, signedName } from './notes.js?v=28';
 import * as storage from './storage.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
@@ -257,14 +258,14 @@ function renderTail() {   // cheap: runs on every partial result
 $('#checklist').addEventListener('click', e => {      // tap to tick / untick by hand
   const li = e.target.closest('li'); if (!li || !M) return;
   const id = li.dataset.id;
-  if (M.done[id]) { delete M.done[id]; delete M.awaiting[id]; M.manual[id] = true; delete M.heard[id]; }   // your tap wins
-  else for (const { item, reply } of tickByHand(M, mplan, id)) prefill(item, reply);
+  if (M.done[id]) { delete M.done[id]; M.manual[id] = true; delete M.heard[id]; }   // your tap wins
+  else showFilled(tickByHand(M, mplan, id, typingIn));
   renderLive(); backup();
 });
 // Done, next: tick the item on screen by hand (speech missed it) and move on. Same as tapping it in the list.
 function nextTopic() {
   const cur = curItem(); if (!cur) return;
-  for (const { item, reply } of tickByHand(M, mplan, cur.id)) prefill(item, reply);
+  showFilled(tickByHand(M, mplan, cur.id, typingIn));
   renderLive(); backup();
 }
 $('#lvNext').addEventListener('click', nextTopic);
@@ -319,15 +320,9 @@ $('#lvConfirm').addEventListener('keydown', e => {
   delete M.prefill[e.target.dataset.i]; showAnswer(+e.target.dataset.i); backup();   // Enter on a heard answer: checked, it's right
   e.target.blur();
 });
-// A reply that was heard drops into its box, marked "heard", unless something's there or being typed.
-const busyBox = i => { const el = box(i); return !!(el && (el.value || document.activeElement === el)); };
-function fillBox(i, reply) {
-  if (M.answers[i] || busyBox(i)) return;
-  M.answers[i] = reply.text.slice(0, 200); M.prefill[i] = true; showAnswer(i); confirmState();
-}
-function prefill(item, reply) {
-  for (const i of prefillAnswers(M, mplan, item, reply, busyBox)) { showAnswer(i); confirmState(); }
-}
+// A reply that was heard drops into its box, marked "heard". A box you typed in, or are in now, is left alone.
+const typingIn = i => document.activeElement === box(i);
+function showFilled(filled) { for (const { i } of filled) showAnswer(i); if (filled.length) confirmState(); }
 
 /* ---------- facts, and answers to tap ---------- */
 const QUICK_FEW = 6;
@@ -362,9 +357,8 @@ roomy.addEventListener('change', () => { if (live) renderQuick(); });
 
 /* ===================== what was heard ===================== */
 function addLine(text, src, at = Date.now()) {
-  const r = hearLine(M, mplan, text, src, at); if (!r) return;
-  for (const { item, reply } of r.replies) prefill(item, reply);
-  for (const { i, reply } of r.filled) fillBox(i, reply);
+  const r = hearLine(M, mplan, text, src, at, typingIn); if (!r) return;
+  showFilled(r.filled);
   if (r.card && Date.now() - at < 20000) showCard(r.card);   // caught up from the background, minutes later: too late to help
   renderLive(); backup();
 }
@@ -388,7 +382,7 @@ const mic = makeListener({
     if (how === 'add') return addLine(text, 'speech', at);
     last.text = text;                                 // the same phrase sent again with more words: tick, and catch any reply now in view
     tickChecklist(M, mplan, text);
-    for (const { item, reply } of captureAnswers(M, mplan)) prefill(item, reply);
+    showFilled(hearAnswers(M, mplan, typingIn));
     if (!scripted(mplan, text)) { const o = decideCard(M, mplan, text, true); if (o) showCard(o); }
     renderLive(); backup();
   }

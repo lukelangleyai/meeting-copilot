@@ -32,9 +32,7 @@ for (const p of phrases.objections) {
 for (const a of phrases.answers) {
   test(`answer: ${a.why}`, () => {
     const M = meeting();
-    a.heard.forEach((line, i) => {
-      for (const { item, reply } of MC.hearLine(M, PLAN, line, 'typed', T0 + i * 1000).replies) MC.prefillAnswers(M, PLAN, item, reply);
-    });
+    a.heard.forEach((line, i) => MC.hearLine(M, PLAN, line, 'typed', T0 + i * 1000));
     for (const [i, want] of Object.entries(a.expect)) assert.equal(M.answers[i] || '', want, `box ${i}`);
   });
 }
@@ -73,15 +71,17 @@ test('scripted: Luke reading his own plan line, not a client line sharing a word
   assert.equal(MC.scripted(PLAN, 'hi'), false, 'too short to tell');
 });
 
-test('captureAnswers: gives up after three lines with no answer-like reply', () => {
+test('a question gives up after three lines with no answer-like reply', () => {
   const M = meeting();
-  M.done.address = 'auto'; M.awaiting.address = 0;
-  M.chunks.push({ t: 0, text: 'is it on google?' }, { t: 1, text: 'what do you mean?' }, { t: 2, text: 'how come?' });
-  assert.deepEqual(MC.captureAnswers(M, PLAN), []);
-  assert.deepEqual(M.awaiting, {});
+  ['is the address 12 or 12A?', 'is it on google?', 'what do you mean?', 'how come?'].forEach((t, i) => MC.hearLine(M, PLAN, t, 'speech', T0 + i * 1000));
+  assert.deepEqual(M.answers, {});
+  assert.deepEqual(M.wait, {});
 });
 
 test('the reply wait survives a reload (it is in the backup)', () => {
-  const m = meeting(); m.chunks.push({ t: 0, text: 'x' }); m.awaiting.address = 1;
-  assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m }))).m.awaiting, { address: 1 });
+  const M = meeting(); MC.hearLine(M, PLAN, 'is the address 12 or 12A?', 'speech', T0);
+  const m = MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m;
+  assert.equal(m.wait[0].from, 0);
+  MC.hearLine(m, PLAN, 'twelve a', 'speech', T0 + 2000);
+  assert.equal(m.answers[0], 'twelve a');
 });

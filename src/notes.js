@@ -1,11 +1,8 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
 import { arr, esc, mmss } from './util.js?v=28';
-import { elapsed, echoes } from './meeting.js?v=28';
+import { elapsed } from './meeting.js?v=28';
+import { decisions as agreed, actions as jobs } from './agreed.js?v=28';
 import { splitQuestion } from './plan.js?v=28';
-
-export const DECIDE = /\b(agreed|sounds good|let's do|lets do|go with that|go ahead|happy with that|that works|that's right|thats right)\b/i;
-export const ME = /\b(i'll|i will|i'm going to|im going to|we'll|we will)\b/i;
-export const YOU = /\b(can you|could you|you'll|you will|if you can)\b/i;
 
 // Stretches it wasn't hearing (paused, no internet, the app closed) as [{ i: before line i, n: seconds, closed }].
 // The transcript shows them, so it never looks complete when it isn't.
@@ -38,14 +35,8 @@ export function buildNotes(M, plan, now = Date.now(), { me = '' } = {}) {
   const dateStr = when.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
                   when.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const mins = Math.max(1, Math.round(elapsed(M, now) / 60));
-  // Luke reading his own prompts ("Recap what you agreed…") isn't a decision or a promise: leave those lines out.
-  const own = c => echoes(plan, c.text);
-  const decisions = M.chunks.filter(c => DECIDE.test(c.text) && !own(c)).map(c => `- ${c.text} (${mmss(c.t)})`);
-  // no speaker labels, so owners are a best guess for Luke to check
-  // "I'll keep it quick" is small talk, not a promise
-  const chat = c => /\b(i'll|i will|we'll) (keep it|be) (quick|short|brief)\b/i.test(c.text);
-  const actions = M.chunks.filter(c => (ME.test(c.text) || YOU.test(c.text)) && !own(c) && !chat(c))
-    .map(c => `- [${YOU.test(c.text) ? 'Them?' : 'Me?'}] ${c.text} (${mmss(c.t)})`);
+  const settled = agreed(M, plan), decisions = settled.map(d => `- ${d.text} (${mmss(d.t)})`);
+  const actions = jobs(M, plan, settled).map(a => `- [${a.who}?] ${a.text} (${mmss(a.t)})`);   // whose it is, is a guess to check
   // a topic heard in the last line (it would have ticked on the next one) counts: the meeting's over
   const done = c => M.done[c.id] || (M.heard && M.heard[c.id] !== undefined ? 'auto' : '');
   const covered = plan.checklist.map(c => `${done(c) ? '✓' : '✗'} ${c.label}${done(c) === 'auto' ? ' (heard)' : ''}`);

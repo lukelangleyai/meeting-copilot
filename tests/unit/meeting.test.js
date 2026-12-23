@@ -66,11 +66,11 @@ test('what is still unanswered', () => {
 test('a backup longer than the limit keeps the end of the meeting, and drops line numbers that no longer match', () => {
   const M = meeting();
   M.chunks = Array.from({ length: 10050 }, (_, i) => ({ t: i, text: 'line ' + i, src: 'speech' }));
-  M.awaiting = { a: 10049 }; M.done = { a: 'auto' };
+  M.heard = { a: 10049 }; M.wait = { 0: { from: 10049 } }; M.done = { b: 'auto' };
   const d = MC.parseDraft({ title: 't', m: M });
   assert.equal(d.m.chunks.length, 10000);
   assert.equal(d.m.chunks.at(-1).text, 'line 10049');
-  assert.deepEqual(d.m.awaiting, {}); assert.deepEqual(d.m.done, { a: 'auto' });
+  assert.deepEqual([d.m.heard, d.m.wait], [{}, {}]); assert.deepEqual(d.m.done, { b: 'auto' });
 });
 
 test('time away is marked with how long, survives a backup, and moves with the lines if old ones are dropped', () => {

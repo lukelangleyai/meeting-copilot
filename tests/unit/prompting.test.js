@@ -7,12 +7,8 @@ import { SAMPLE } from '../../src/plan.js';
 const PLAN = MC.cleanPlan(SAMPLE);
 const T0 = 1_800_000_000_000;
 const meeting = () => Object.assign(MC.newMeeting(T0), { consent: true });
-// what addChunk does: hearLine keeps the line and checks it together with the line before; replies go into the boxes
-function hear(plan, M, text, now) {
-  const r = MC.hearLine(M, plan, text, 'speech', now);
-  for (const { item, reply } of r.replies) MC.prefillAnswers(M, plan, item, reply);
-  return r;
-}
+// what the page does with each heard line
+const hear = (plan, M, text, now) => MC.hearLine(M, plan, text, 'speech', now);
 
 /* ---------- answer cards ---------- */
 test('a card pops, is logged for the notes with its time, then rests for 45 seconds', () => {
@@ -63,7 +59,7 @@ test('asking the question marks the item heard; the reply after it ticks it', ()
   assert.equal(M.done.address, undefined);
   r = hear(PLAN, M, "It's 12a, the website is wrong", T0 + 5000);
   assert.deepEqual(r.ticked.map(x => x.item.id), ['address']);
-  assert.deepEqual(r.replies.map(x => [x.item.id, x.reply.text]), [['address', "It's 12a, the website is wrong"]]);
+  assert.deepEqual(r.filled, [{ i: 0, value: "It's 12a, the website is wrong" }]);
   assert.equal(M.answers[0], "It's 12a, the website is wrong");
   assert.equal(M.done.address, 'auto');
   assert.equal(M.heard.address, undefined);
@@ -108,25 +104,28 @@ test('each "still to confirm" question belongs to the checklist item it talks ab
 
 test('the reply fills the empty box, marked heard', () => {
   const M = meeting();
-  const item = PLAN.checklist[0];
-  assert.deepEqual(MC.prefillAnswers(M, PLAN, item, { text: "It's 12a" }), [0]);
+  hear(PLAN, M, 'Is it 12 or 12A Example St?', T0);
+  assert.deepEqual(hear(PLAN, M, "It's 12a", T0 + 3000).filled, [{ i: 0, value: "It's 12a" }]);
   assert.equal(M.answers[0], "It's 12a");
   assert.equal(M.prefill[0], true);
 });
 
-test('never overwrites a typed answer, or a box Luke is typing in', () => {
+test('never overwrites a typed answer, or a box you are typing in', () => {
   const M = meeting();
   M.answers[0] = '12a (typed)';
-  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[0], { text: 'something else' }), []);
+  hear(PLAN, M, 'Is it 12 or 12A Example St?', T0);
+  assert.deepEqual(hear(PLAN, M, "it's 12", T0 + 3000).filled, []);
+  assert.deepEqual(hear(PLAN, M, 'actually no the address is 12', T0 + 6000).filled, [], 'not even a correction');
   assert.equal(M.answers[0], '12a (typed)');
-  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], { text: 'yes' }, i => i === 1), []);
+  hear(PLAN, M, 'and what are your Saturday hours?', T0 + 9000);
+  assert.deepEqual(MC.hearLine(M, PLAN, 'nine till one', 'speech', T0 + 12000, i => i === 1).filled, [], 'typing in that box now');
   assert.equal(M.answers[1], undefined);
-  assert.deepEqual(MC.prefillAnswers(M, PLAN, PLAN.checklist[1], null), [], 'no reply heard');
 });
 
 test('long replies are cut to the box size', () => {
   const M = meeting();
-  MC.prefillAnswers(M, PLAN, PLAN.checklist[0], { text: 'x'.repeat(500) });
+  hear(PLAN, M, 'Is it 12 or 12A Example St?', T0);
+  hear(PLAN, M, '12a ' + 'x'.repeat(500), T0 + 3000);
   assert.equal(M.answers[0].length, 200);
 });
 
@@ -207,7 +206,7 @@ test('ticked by hand: a reply just heard, or the next line, still fills the box'
   const M = meeting();
   hear(TEXT_PLAN, M, 'so which one is right', T0 + 1000);
   hear(TEXT_PLAN, M, 'twelve a, the website is wrong', T0 + 3000);
-  for (const { item, reply } of MC.tickByHand(M, TEXT_PLAN, 'a')) MC.prefillAnswers(M, TEXT_PLAN, item, reply);
+  MC.tickByHand(M, TEXT_PLAN, 'a');
   assert.equal(M.answers[0], 'twelve a, the website is wrong', 'reply already said');
   const M2 = meeting();
   MC.tickByHand(M2, TEXT_PLAN, 'b');
@@ -230,16 +229,12 @@ test('ticked by hand never grabs the previous topic\'s answer', () => {
 const LONE = MC.cleanPlan({ title: 'Harbour Cafe', checklist: [{ id: 'a', label: 'Confirm address', say: 'Is it 12a or 12?' }],
   toConfirm: ['Right address: 12a or 12?', 'Instagram @harbourcafe__ correct?', 'Owner name'] });
 
-test('loneQuestions: questions no topic owns', () => {
-  assert.deepEqual(MC.loneQuestions(LONE), [1, 2]);
-});
-
 test('a lone question fills from the reply after it comes up, not from the question itself', () => {
   const M = meeting();
   hear(LONE, M, 'and your instagram, is it harbourcafe with two underscores?', T0);
   assert.equal(M.answers[1], undefined, 'Luke\'s question is not the answer');
   const r = MC.hearLine(M, LONE, "yep that's the one, two underscores", 'speech', T0 + 3000);
-  assert.deepEqual(r.filled.map(f => [f.i, f.reply.text]), [[1, "yep that's the one, two underscores"]]);
+  assert.deepEqual(r.filled, [{ i: 1, value: "yep that's the one, two underscores" }]);
 });
 
 test('a lone question fills when the client brings it up themselves', () => {
@@ -252,7 +247,9 @@ test('a lone question gives up after three lines with no answer', () => {
   const M = meeting();
   hear(LONE, M, 'is your instagram the one with underscores?', T0);
   for (const t of ['hmm let me see', 'hang on', 'the kettle is on']) hear(LONE, M, t, T0 + 1000);
-  assert.equal(M.qAwait[1], undefined);
+  assert.equal(M.wait[1], undefined);
+  hear(LONE, M, 'yes', T0 + 2000);
+  assert.deepEqual(M.answers, {}, 'a yes after that is about something else');
 });
 
 test('a passing mention doesn\'t tick a topic further ahead; an answer or a question does', () => {
@@ -275,10 +272,13 @@ test('pickAnswer: a tapped answer fills the box and, once the topic is answered,
 test('one reply fills the one question it answers, not every empty box of the topic', () => {
   const plan = MC.cleanPlan({ title: 'Check-in', checklist: [{ id: 'all', label: 'Confirm details', keywords: ['address', 'name', 'saturday'] }],
     toConfirm: ['Right address: 12a or 12 Example Ave?', 'Business name still Harbour Cafe?', 'Saturday closed?'] });
-  const M = meeting(), item = plan.checklist[0];
-  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: 'yes harbour cafe' }), [1], 'a yes skips the A-or-B question');
-  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: 'yes closed on saturdays' }), [2]);
-  assert.deepEqual(MC.prefillAnswers(M, plan, item, { text: '12 example avenue' }), [0]);
+  const M = meeting();
+  hear(plan, M, 'can I check the address, the business name and your saturdays?', T0);
+  hear(plan, M, 'yes harbour cafe', T0 + 2000);
+  assert.deepEqual(M.answers, { 1: 'yes harbour cafe' }, 'a yes skips the A-or-B question');
+  hear(plan, M, 'yes closed on saturdays', T0 + 4000);
+  assert.deepEqual(M.answers, { 1: 'yes harbour cafe', 2: 'yes closed on saturdays' });
+  hear(plan, M, '12 example avenue', T0 + 6000);
   assert.equal(M.answers[0], '12 example avenue', 'her words are kept');
 });
 

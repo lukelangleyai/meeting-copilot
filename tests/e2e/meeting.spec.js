@@ -94,7 +94,7 @@ test('checklist ticks itself after the question AND a reply, and pre-fills the a
   await expect(page.locator('#lvNow')).toHaveText('Confirm Saturday hours');
   await expect(page.locator('#lvStep')).toHaveText('2 of 5');
   const box = page.locator('#lvConfirm [data-i="0"]');
-  await expect(box).toHaveValue("Oh it's 12a, the website's wrong");
+  await expect(box).toHaveValue("It's 12a, the website's wrong");
   await expect(page.locator('#lvConfirm li').first()).toHaveClass(/heard/);
   await expect(box).toBeVisible();   // and stays in the list to be checked
 });
@@ -179,10 +179,10 @@ test('full meeting → notes → saved → still there after reload', async ({ p
   expect(notes).toContain('✓ Agree next step');
   expect(notes).toContain("- The right address (12 or 12A): It's 12a (heard — check)");
   expect(notes).toContain('- Saturday hours: (not captured — check)');
-  expect(notes).toMatch(/- Sounds good, let's do that \(0:\d\d\)/);
+  expect(notes).toMatch(/- It's 12a — Sounds good, let's do that \(0:\d\d\)/);   // "that" is the line before
   expect(notes).toMatch(/- \[Me\?\] I'll send you the summary tonight \(0:\d\d\)/);
   expect(notes).toMatch(/- How much\? \(0:\d\d\)/);
-  expect(await page.locator('#rvFollow').inputValue()).toContain("- Sounds good, let's do that\n");
+  expect(await page.locator('#rvFollow').inputValue()).toContain("- It's 12a — Sounds good, let's do that\n");
   expect(await page.locator('#rvTranscript').inputValue()).toMatch(/^\[0:\d\d\] Is it 12 or 12A Example St\?/);
   // the notes also show as cards
   await expect(page.locator('#rvCards .tile')).toHaveCount(5);

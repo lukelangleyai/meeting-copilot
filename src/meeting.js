@@ -1,12 +1,15 @@
 /* The meeting as it runs: state, the backup, what pops up and what ticks itself.
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
 import { arr } from './util.js?v=28';
-import { txt, autoKeywords, splitQuestion } from './plan.js?v=28';
-import { hits, rankObjections, tokens, plainWords, offered, near, isQuestion, SERVICE } from './match.js?v=28';
+import { txt, pickedByApp } from './plan.js?v=28';
+import { hits, rankObjections, tokens, plainWords, offered, isQuestion, isEveryday, SERVICE } from './match.js?v=28';
+import { scripted, promptItem } from './script.js?v=28';
+import { confirmIndexes, hearAnswers, answersFor } from './answers.js?v=28';
+import { decides, promises, hasWhen } from './agreed.js?v=28';
 
 const newId = now => 'm' + now.toString(36) + Math.random().toString(36).slice(2, 8);
 export function newMeeting(now = Date.now()) {
-  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, awaiting: {}, qAwait: {}, used: {} };
+  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, wait: {}, got: {} };
 }
 // Seconds of meeting so far. Time the app was closed (away) doesn't count.
 export const elapsed = (M, now = Date.now()) => Math.max(0, Math.floor(((M.end || now) - M.start - (M.away || 0)) / 1000));
@@ -33,9 +36,11 @@ export function parseDraft(d) {
   });
   if (typeof d.m.id === 'string' && d.m.id) m.id = d.m.id.slice(0, 40);
   const cut = d.m.chunks.length - m.chunks.length; for (const k of m.marks) k.i = Math.max(0, k.i - cut);
-  // these three point at lines by number, so they only make sense if no line was dropped
-  const whole = m.chunks.length === d.m.chunks.length;
-  for (const k of ['done', 'manual', 'shown', 'logged', ...(whole ? ['heard', 'awaiting', 'qAwait', 'used'] : [])]) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+  for (const k of ['done', 'manual', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
+  if (!cut) {   // these point at lines by number: no use once lines were dropped
+    for (const k in Object(d.m.heard)) if (+d.m.heard[k] >= 0) m.heard[k] = +d.m.heard[k];
+    for (const k in Object(d.m.wait)) if (d.m.wait[k] && +d.m.wait[k].from >= 0) m.wait[k] = { from: +d.m.wait[k].from, said: txt(d.m.wait[k].said, 200) };
+  }
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
@@ -97,69 +102,47 @@ export const quickCards = plan => arr(plan.objections).filter(o => !o.watch && o
 export const cardTimeout = o => arr(o.points).length ? 60000 : 30000;
 
 /* ===================== checklist and answer boxes ===================== */
-// Any open item can tick: conversations wander, so a topic raised early still counts. The current item and the next
-// tick on any of their words; one further ahead needs more, so a passing "find us on instagram" doesn't tick it: the
-// line asks about it, has two of its words, or sounds like an answer ("we're closed Saturdays"). Hearing marks it "heard";
-// it ticks once one more sentence comes after — so reading your own prompt doesn't tick it before they answer.
-// A ticked item then waits for its reply (M.awaiting, see captureAnswers). Returns the items ticked just now.
-export function checkChecklist(M, plan, text) {
-  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]);
-  const near2 = new Set(open.slice(0, 2)), ticked = [];
-  const strong = c => near2.has(c) || isQuestion(text) || c.keywords.filter(k => hits(text, [k])).length >= 2 || looksLikeAnswer(plan, text, { keywords: [] });
+// Any open item can tick: conversations wander, so a topic raised early still counts. Reading its prompt raises it.
+// So do its words, when the line asks about it, has two of them, or sounds like an answer ("we're closed Saturdays"):
+// a passing "find us on instagram" doesn't. Words somebody chose for the plan are trusted more: any one of them will do
+// for the current item and the next. Words the app worked out from the label aren't, and an everyday one ("come", "week",
+// "call") never counts by itself. "Agree next step" is raised by a day or a deal, whatever the words. Hearing marks it
+// "heard"; it ticks once one more sentence comes after, so reading your own prompt doesn't tick it before they answer.
+// prev: the line before, for a phrase split over two. Returns the items ticked just now.
+const NEXT_STEP = /\bnext steps?\b|\bwhat(?: happens|'s)? next\b|\bwhat to (?:start with|do first)\b|\bwhere to from here\b/i;
+const NEXT_DATE = /\bnext (?:visit|catch|meeting|time|chat|call)\b|\bwhen (?:we|to|do we|can we|should we) start\b|\b(?:agree|pick|set|book|lock)\b.*\b(?:date|day|time|start|visit|trial)\b|\bfollow.?up (?:date|visit|call|meeting)\b/i;
+const MEET = /\b(?:start|shall we|should we|how about|what about|suits?|works?|(?:come|pop|drop) (?:back|in|by|past|over)|catch up|meet|see you|visit|(?:give you a|ring|call|buzz))\b/i;
+const NAMED = new Set(['google', 'website']);   // everyday, but enough when only one topic is about it
+export function checkChecklist(M, plan, text, prev = '') {
+  const open = plan.checklist.filter(c => !M.done[c.id] && !M.manual[c.id]), both = prev + ' ' + text;
+  const near2 = new Set(open.slice(0, 2)), ticked = [], read = promptItem(plan, both), asks = isQuestion(text), answers = looksLikeAnswer(plan, text, { keywords: [] });
+  const heard = k => hits(text, [k]) || (hits(both, [k]) && !hits(prev, [k]));
+  const alone = k => NAMED.has(k) && plan.checklist.filter(c => c.keywords.includes(k)).length === 1;
+  const late = open.length <= Math.max(2, Math.ceil(plan.checklist.length / 2)), when = hasWhen(text), deal = decides(text), promise = promises(text);
+  const settles = c => late && ((NEXT_STEP.test(c.label) && (deal || (promise && when))) || (NEXT_DATE.test(c.label) && when && (deal || MEET.test(text))));
+  const raised = c => {
+    if (c === read || settles(c)) return true;
+    const got = c.keywords.filter(heard); if (!got.length) return false;
+    if (pickedByApp(plan, c)) { const real = got.filter(k => !isEveryday(k) || alone(k)).length; return got.length > 1 ? real > 0 || asks : real > 0 && (asks || (near2.has(c) && answers)); }
+    return near2.has(c) || asks || got.length > 1 || answers;
+  };
   for (const c of plan.checklist) if (M.heard[c.id] !== undefined && !M.done[c.id] && !M.manual[c.id] && M.chunks.length > M.heard[c.id]) {
-    // look for the reply from the line that was heard (if the question was misheard, that line can be the reply itself)
-    // unless it's a question, or the start of one ("and the address Google has 12" / "is that right?")
-    const at = M.heard[c.id] - 1, own = M.chunks[at], next = M.chunks[at + 1];
-    const asked = !own || isQuestion(own.text) || (next && isQuestion(next.text));
-    M.done[c.id] = 'auto'; M.awaiting[c.id] = asked ? M.heard[c.id] : at; ticked.push({ item: c }); delete M.heard[c.id]; }
-  // a line that clearly names one of the topic's answers ("12 Example Avenue") covers it too, words or not
-  const namesAnswer = c => confirmIndexes(plan, c).some(i => {
-    const opts = splitQuestion(plan.toConfirm[i]).options.filter(o => !/^(yes|no)$/i.test(o));
-    const b = opts.length && bestOption(opts, text);
-    return b && (b.got >= 2 || (b.all && /\d[a-z]/i.test(b.o)));
-  });
-  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && ((hits(text, c.keywords) && strong(c)) || namesAnswer(c))) M.heard[c.id] = M.chunks.length;
+    M.done[c.id] = 'auto'; ticked.push({ item: c }); delete M.heard[c.id];
+  }
+  for (const c of open) if (M.heard[c.id] === undefined && !M.done[c.id] && raised(c)) M.heard[c.id] = M.chunks.length;
+  return ticked;
+}
+// Every "still to confirm" question of a topic now has its answer: it's covered, whatever words were used.
+function tickAnswered(M, plan, filled) {
+  const ticked = [];
+  for (const c of filled.length ? plan.checklist : []) {
+    const mine = confirmIndexes(plan, c); if (M.done[c.id] || M.manual[c.id] || !mine.some(i => filled.some(f => f.i === i))) continue;
+    if (mine.every(i => String(M.answers[i] || '').trim())) { M.done[c.id] = 'auto'; delete M.heard[c.id]; ticked.push({ item: c }); }
+  }
   return ticked;
 }
 
-/* ===================== Luke's own words ===================== */
-export const WRAP_UP = 'Recap what you agreed, check the next step, thank them.';   // the prompt once everything's covered
-// Luke's own lines from the plan: the disclosure, the "say next" prompts, the card answers, the wrap-up prompt.
-const scriptLines = plan => [plan.disclosure, WRAP_UP, ...arr(plan.checklist).map(c => c.say), ...arr(plan.objections).filter(o => !o.watch).map(o => o.answer)];
-// Is this line Luke reading (or half-reading) one of his own lines? Looser than scripted(): most of a script line's words
-// turn up, whatever else was said around them. Used to keep his prompts out of the auto-picked decisions and actions:
-// reading "Recap what you agreed…" isn't a decision.
-export function echoes(plan, text) {
-  const heard = plainWords(text); if (heard.length < 3) return false;
-  return scriptLines(plan).some(line => {
-    const need = [...new Set(plainWords(line || ''))]; if (need.length < 4) return false;
-    return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
-  });
-}
-// Is this line Luke half-reading one of his prompts, even split in two or misheard ("nine till one" heard as "lying
-// to one")? Checks each sentence of each script line, number words as digits. Used to keep his prompts out of the
-// answer boxes; not for the actions, where reading a card's "I'll send a summary tonight" is still a promise.
-const NUM_WORD = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
-  eleven: '11', twelve: '12', thirty: '30' };
-const echoWords = s => plainWords(s).map(w => NUM_WORD[w] || w);
-export function readsPrompt(plan, text) {
-  const heard = echoWords(text); if (heard.length < 3) return false;
-  const prompts = arr(plan.checklist).map(c => c.say).flatMap(line => [line, ...String(line || '').split(/[.?!]\s+/)]);
-  return prompts.some(line => {
-    const need = [...new Set(echoWords(line || ''))]; if (need.length < 4) return false;
-    return need.filter(w => heard.some(h => near(h, w))).length / need.length >= .6;
-  });
-}
-// Is this Luke reading one of his own lines from the plan (the disclosure, a "say next" prompt, a card's answer)?
-// Most of the line's words and most of what was heard have to overlap, so a client line sharing a word or two isn't caught.
-export function scripted(plan, text) {
-  const heard = new Set(plainWords(text)); if (heard.size < 3) return false;
-  return scriptLines(plan).some(line => {
-    const need = new Set(plainWords(line || '')); if (need.size < 3) return false;
-    const both = [...need].filter(w => heard.has(w)).length;
-    return both / need.size >= .6 && both / heard.size >= .6;
-  });
-}
+/* ===================== does it sound like a reply? ===================== */
 // Does a line look like the reply to a checklist question? Speech has no speaker labels, so be strict:
 // not a question, not Luke offering something, not reading his script, not an objection,
 // and it carries the topic's words, a number, or an answer word (yes, no, closed, Saturday…).
@@ -184,44 +167,6 @@ export function looksLikeAnswer(plan, text, item) {
   return hits(text, item.keywords) || toks.some(t => /\d/.test(t.w)) ||
     raw.split(/[^a-z0-9']+/).some(w => ANSWER_WORD.has(w) || ANSWER_WORD.has(w.replace(/s$/, '')));   // raw words: "twelve" stems to "twelv"
 }
-// The reply comes in the next few lines after the question: the first of the next three that looks like an answer.
-// Lines that don't (Luke's "I'll send it through", a question back, an objection) are skipped; if none of the three
-// fits, the item stops waiting and the box is left for Luke to type. Returns [{ item, reply }] to drop into the boxes.
-export function captureAnswers(M, plan) {
-  const found = [];
-  for (const id of Object.keys(M.awaiting)) {
-    const from = M.awaiting[id], item = arr(plan.checklist).find(x => x.id === id);
-    // A line about another topic ("Google says Saturday…") isn't this topic's reply, even if it sounds like an answer.
-    const others = arr(plan.checklist).filter(c => c !== item);
-    const fits = ch => looksLikeAnswer(plan, ch.text, item) && !readsPrompt(plan, ch.text) &&   // not Luke half-reading his prompt
-      (hits(ch.text, item.keywords) || !others.some(c => hits(ch.text, c.keywords)));
-    const reply = item && M.chunks.slice(from, from + 3).find(fits);
-    if (reply) found.push({ item, reply });
-    if (reply || !item || typeof from !== 'number' || M.chunks.length >= from + 3) delete M.awaiting[id];
-  }
-  return found;
-}
-
-// "Still to confirm" questions that belong to no topic (say, "Instagram @harbourcafe__ correct?") listen for their own
-// words: once those come up, the reply in that line (unless it's the question) or the next two fills the box.
-const qKeywords = q => autoKeywords(q);
-export const loneQuestions = plan => { const owned = new Set(arr(plan.checklist).flatMap(c => confirmIndexes(plan, c))); return arr(plan.toConfirm).map((q, i) => i).filter(i => !owned.has(i)); };
-// Returns [{ i, reply }]: boxes to fill. Updates M.qAwait. Never touches a box that has an answer already.
-export function captureQuestions(M, plan, win) {
-  M.qAwait = M.qAwait || {};
-  const last = M.chunks.length - 1, found = [];
-  for (const i of loneQuestions(plan)) {
-    const kw = qKeywords(plan.toConfirm[i]);
-    if (M.answers[i] || !kw.length) continue;
-    if (M.qAwait[i] === undefined && hits(win, kw)) M.qAwait[i] = isQuestion(M.chunks[last].text) ? last + 1 : last;
-    const from = M.qAwait[i]; if (from === undefined) continue;
-    const reply = M.chunks.slice(from, from + 3).find(ch => !lineUsed(M, ch) && looksLikeAnswer(plan, ch.text, { keywords: kw }));
-    if (reply) { found.push({ i, reply }); useLine(M, reply); }
-    if (reply || M.chunks.length >= from + 3) delete M.qAwait[i];
-  }
-  return found;
-}
-
 // Luke tapped an answer button for "still to confirm" question i. Fills the box (his own answer, not "heard"), and
 // once every question of that topic is answered, ticks the topic so the meeting moves on. Returns the item ticked, or null.
 export function pickAnswer(M, plan, i, value) {
@@ -232,78 +177,23 @@ export function pickAnswer(M, plan, i, value) {
   return item;
 }
 
-// Ticked by hand ("Done, next" or a tap): the reply may already have been said, or may come next. Look from just after
-// the topic's question was heard (or, if it wasn't, the last line only, so the previous topic's answer isn't grabbed)
-// up to three lines on, same as an item ticked by voice. Returns [{ item, reply }] like captureAnswers.
-export function tickByHand(M, plan, id) {
-  const from = M.heard[id] !== undefined ? M.heard[id] : Math.max(0, M.chunks.length - 1);
+// Ticked by hand ("Done, next" or a tap): the reply may already have been said, or may come next. Returns the boxes
+// filled, [{ i, value }]. busy(i): you're typing in box i.
+export function tickByHand(M, plan, id, busy) {
   M.done[id] = 'manual'; M.manual[id] = true; delete M.heard[id];
-  M.awaiting[id] = from;
-  return captureAnswers(M, plan);
+  return answersFor(M, plan, plan.checklist.find(c => c.id === id), busy);
 }
 
 /* ===================== one heard line ===================== */
-// Keep the line, then check it together with the line before (phrases split across results): tick the checklist,
-// catch replies for the answer boxes, and pick the card to show. Luke reading his own plan lines pops no card.
-// Returns { ticked, replies, card } for the page to show, or null for an empty line.
-export function hearLine(M, plan, text, src = 'speech', now = Date.now()) {
+// Keep the line, then check it with the line before (phrases split across results): tick the checklist,
+// fill the answer boxes, and pick the card to show. Luke reading his own plan lines pops no card.
+// Returns { ticked, filled: [{ i, value }], card } for the page to show, or null for an empty line.
+export function hearLine(M, plan, text, src = 'speech', now = Date.now(), busy) {
   text = String(text || '').trim(); if (!text) return null;
   const prev = M.chunks.length ? M.chunks[M.chunks.length - 1].text : '';
   M.chunks.push({ t: elapsed(M, now), text, src });
-  const win = prev + ' ' + text;
-  const ticked = checkChecklist(M, plan, win);
-  const replies = captureAnswers(M, plan);
-  const filled = captureQuestions(M, plan, win);
+  const ticked = checkChecklist(M, plan, text, prev);
+  const filled = hearAnswers(M, plan, busy); ticked.push(...tickAnswered(M, plan, filled));
   const card = scripted(plan, text) ? null : checkObjections(M, plan, scripted(plan, prev) || !prev ? text : prev + ' / ' + text, true, now);
-  return { ticked, replies, card, filled };
-}
-// Which "still to confirm" questions belong to a checklist item: the first item whose keywords the question contains.
-export const confirmIndexes = (plan, item) => arr(plan.toConfirm).map((q, i) => i).filter(i => plan.checklist.find(x => hits(plan.toConfirm[i], x.keywords)) === item);
-// Which tap answer a reply names, or ''. Numbers must match exactly ("31" isn't "31a"), words loosely (a misheard
-// "Exampel" still counts as "Example"). The option with the most of its words heard wins; a tie names none.
-const joinHouse = s => String(s).toLowerCase().replace(/\b(\d{1,4}) ([a-d])\b/g, '$1$2');   // speech says "12 a" for "12a"
-const ABBR = { ave: 'avenu', st: 'street', rd: 'road', dr: 'drive', ct: 'court', pde: 'parad', cres: 'crescent', hwy: 'highway', blvd: 'boulevard', tce: 'terrac' };
-// Sound-alike for names speech gets wrong ("karawa" for "Kurrawa"): same first letter, same consonants in order.
-const skeleton = w => w.replace(/c/g, 'k').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
-const sameWord = (h, w) => near(h, w) || (w.length >= 5 && h.length >= 4 && h[0] === w[0] && skeleton(h) === skeleton(w));
-const optWords = s => plainWords(joinHouse(s)).flatMap(w => w.split(':')).map(w => ABBR[w] || w);   // 6:30 = "6 30"
-// How well a line names each option: the best { o, got, all } (words of it heard; all of them?), or null on a tie.
-export function bestOption(options, text) {
-  const heard = optWords(text);
-  const scored = options.map(o => {
-    const want = optWords(o);
-    const got = want.filter(w => /\d/.test(w) ? heard.includes(w) : heard.some(h => sameWord(h, w))).length;
-    return { o, got, all: got === want.length };
-  }).filter(x => x.got).sort((a, b) => b.got - a.got || b.all - a.all);
-  if (!scored.length || (scored[1] && scored[1].got === scored[0].got && scored[1].all === scored[0].all)) return null;
-  return scored[0];
-}
-export const matchOption = (options, text) => (bestOption(options, text) || {}).o || '';
-const YES_NO = /\b(yes|yeah|yep|yup|no|nope|nah|correct|right|that's it|exactly|sure|great|perfect|please|go ahead|go for it|sounds good|love that|not yet)\b/i;
-// Does a reply answer this question? A choice question needs one of its options named, or at least not a bare
-// yes or no (which can't answer "A or B?"); a yes/no question needs a yes or no, or its own words; an open
-// question takes any reply. Returns the reply as said (her words, "12a, the website's wrong"), or ''.
-export function fitAnswer(question, text) {
-  const { options } = splitQuestion(question);
-  const yesNo = options.length === 2 && options.every(o => /^(yes|no)$/i.test(o));
-  if (options.length && !yesNo) {
-    if (matchOption(options, text)) return text;
-    return /^\W*(yes|yeah|yep|yup|no|nope|nah)\b/i.test(text) ? '' : text;
-  }
-  if (yesNo) return YES_NO.test(text) || hits(text, autoKeywords(question)) ? text : '';
-  return text;
-}
-// Drop the reply into the first of the item's empty answer boxes it fits, marked "heard" so Luke checks it. One reply
-// fills one box. Never overwrites anything typed. busy(i) says Luke is typing in box i right now. Returns the boxes filled.
-// One line answers one question: a "Yes" that filled the Instagram box doesn't also fill the screenshot box.
-const lineUsed = (M, ch) => !!(M.used || {})[M.chunks.indexOf(ch)];
-const useLine = (M, ch) => { M.used = M.used || {}; const at = M.chunks.indexOf(ch); if (at >= 0) M.used[at] = true; };
-export function prefillAnswers(M, plan, item, reply, busy = () => false) {
-  if (!reply || lineUsed(M, reply)) return [];
-  for (const i of confirmIndexes(plan, item)) {
-    if (M.answers[i] || busy(i)) continue;
-    const v = fitAnswer(plan.toConfirm[i], reply.text);
-    if (v) { M.answers[i] = v.slice(0, 200); M.prefill[i] = true; useLine(M, reply); return [i]; }
-  }
-  return [];
+  return { ticked, filled, card };
 }

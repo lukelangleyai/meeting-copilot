@@ -84,10 +84,12 @@ test('an empty meeting still makes sensible notes', () => {
 
 test('decision and promise phrases that get picked up', () => {
   const said = t => MC.buildNotes(Object.assign(MC.newMeeting(START), { chunks: [{ t: 0, text: t }] }), PLAN, START).notes;
-  for (const t of ['Yep, agreed', 'that works for me', 'go ahead with it', "that's right"]) assert.match(said(t), new RegExp(`DECISIONS[^\\n]*\\n- ${t}`), t);
+  for (const t of ['Yep, agreed', 'that works for me', 'go ahead with it', "let's start with the missed calls"]) assert.match(said(t), new RegExp(`DECISIONS[^\\n]*\\n- ${t}`), t);
+  for (const t of ["that's right", 'sounds good', "let's see how it goes", 'we agreed on that last year', "I'm not happy with that", 'before we go ahead']) assert.match(said(t), /DECISIONS[^\n]*\n- \(none/, t);
   assert.match(said("I'm going to call Google"), /\[Me\?\] I'm going to call Google/);
   assert.match(said('We will update the site'), /\[Me\?\] We will update the site/);
-  assert.match(said("you'll get a text"), /\[Them\?\] you'll get a text/);
+  assert.match(said("you'll send me the photos"), /\[Them\?\] you'll send me the photos/);
+  assert.match(said("you'll get a text"), /ACTIONS[^\n]*\n- \(none/, 'telling them what will happen, not their job');
   assert.match(said('the weather is nice'), /ACTIONS[^\n]*\n- \(none picked up\)/);
 });
 
