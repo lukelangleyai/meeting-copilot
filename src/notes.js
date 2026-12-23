@@ -66,7 +66,7 @@ export function buildNotes(M, plan, now = Date.now(), { me = '' } = {}) {
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     ...(off.length ? ['Gaps: ' + off.join(', ')] : []),
     '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ` (heard — check${M.was && M.was[i] ? '. Earlier: ' + txt(M.was[i], 80) : ''})` : '') : '(not captured — check)'}`),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text.replace(/[^?]$/, '$&:')} ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ` (heard — check${M.was && M.was[i] ? '. Earlier: ' + txt(M.was[i], 80) : ''})` : '') : '(not captured — check)'}`),
     ...(marks.length ? ['', 'MARKED MOMENTS', ...marks] : []),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),

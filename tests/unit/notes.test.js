@@ -327,3 +327,7 @@ test('taking a line out of the notes takes the tidied one out of the follow-up, 
   const swapped = MC.swapOwner(notes, "Hi\n- I'll send the list\n- I'll ring Friday\nCheers", n); assert.equal(swapped.follow, "Hi\n- I'll ring Friday\nCheers");
   assert.equal(MC.swapOwner(swapped.notes, swapped.follow, n).follow, "Hi\n- I'll ring Friday\n- I'll send the list\nCheers");
 });
+test('a question in the notes is followed by its answer, not by "?:"', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], toConfirm: ['Do you deliver?', 'Best email'] }), M = demoMeeting(); M.answers = { 0: 'yep', 1: 'a@example.com' }; M.prefill = {};
+  const { notes } = MC.buildNotes(M, plan); assert.ok(notes.includes('- Do you deliver? yep\n- Best email: a@example.com'), notes);
+});
