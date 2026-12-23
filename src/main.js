@@ -11,6 +11,7 @@ import { WRAP_UP, scripted } from './script.js?v=28';
 import { confirmIndexes, hearAnswers } from './answers.js?v=28';
 import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts, placeholders, signedName } from './notes.js?v=28';
 import * as storage from './storage.js?v=28';
+import { openDisk } from './disk.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
 import { nativeRunning, stopNative } from './native-speech.js?v=28';   // Android app: background listening that looks like Chrome's speech
 import { hasPlan, linkToPlan } from './planlink.js?v=28';
@@ -33,6 +34,22 @@ document.documentElement.dataset.on = DEVICE;
 const icon = (id, cls = '') => `<span class="chip ${cls}"><svg class="ico"><use href="#${id}"/></svg></span>`;
 const TRASH = '<svg class="ico"><use href="#i-trash"/></svg>';
 const wide = window.matchMedia('(min-width: 1400px)'), roomy = window.matchMedia('(min-width: 900px)');   // same widths as styles.css
+
+// Everything saved has a second copy that survives a crash (disk.js). At start-up it takes a moment to read, so what
+// it brings back is drawn when it's there, and a tap before then waits for it.
+const reach = name => { try { return window[name]; } catch (e) { return null; } };   // Chrome throws here when site data is blocked
+const disk = openDisk(reach('localStorage'), reach('indexedDB'), Object.values(storage.KEYS));
+storage.useDisk(disk);
+let isReady = false;
+const ready = Promise.race([
+  disk.restore().then(newer => { if (newer) { plan = storage.loadPlan(); if (screenNow() === 'home') renderHome(); } }),
+  new Promise(res => setTimeout(res, 2000))
+]).then(() => { isReady = true; });
+document.addEventListener('click', e => {
+  if (isReady) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const at = e.target.closest('button, a, summary, input, label'); if (at) ready.then(() => at.click());
+}, true);
 
 let plan = storage.loadPlan();
 let offered = null;      // a plan from a link ({ plan, cuts } or { error }) waiting to be shown: see "plan links" below
@@ -155,7 +172,7 @@ async function deleteNote(id) {
   return true;
 }
 // Another tab changed something: show it, rather than an old copy.
-window.addEventListener('storage', () => { if (screenNow() !== 'home') return; plan = storage.loadPlan(); renderHome(); });
+window.addEventListener('storage', e => { if (screenNow() !== 'home' || /~$/.test(e.key || '')) return; plan = storage.loadPlan(); renderHome(); });
 
 /* ===================== plan editor: a plain form ===================== */
 let formAtOpen = '', formIsNew = false, formTimer = 0;   // to tell whether anything was changed, and whether it's the plan you have or another one
@@ -462,8 +479,11 @@ document.addEventListener('keydown', e => {
 function backup(ended = false) {
   lastBackup = Date.now();
   const ok = storage.saveDraft(M, mplan, ended); if (ok === null) return;
-  $('#lvWarn').hidden = ok;
-  put($('#lvWarn'), ok ? '' : `This ${DEVICE} is out of space, so this meeting isn't being backed up. Keep the app open, and copy the notes when you finish.`);
+  const say = kept => {
+    $('#lvWarn').hidden = kept;
+    put($('#lvWarn'), kept ? '' : `This ${DEVICE} is out of space, so this meeting isn't being backed up. Keep the app open, and copy the notes when you finish.`);
+  };
+  if (ok) disk.settled().then(say); else say(false);
 }
 // Two tabs can't run a meeting each: they'd write over one another. The browser holds this for as long as the tab is
 // open, so a crash frees it.
@@ -580,7 +600,7 @@ function noteFrom(m, p) {
 }
 let fresh = false, dirty = false, saved = true, saveTimer = 0;   // fresh: straight from a meeting that's still in memory
 function openReview(n, isFresh = false) {
-  note = n; fresh = isFresh; dirty = false; saved = true;
+  note = n; fresh = isFresh; dirty = false; saved = true; savedLine('', 'none');
   $('#rvTitle').textContent = n.title; $('#rvNotes').value = n.notes; $('#rvFollow').value = n.follow; $('#rvTranscript').value = n.transcript;
   $('#btnKeep').hidden = !fresh;
   document.querySelectorAll('#review details').forEach(d => { d.open = false; });
@@ -593,16 +613,22 @@ function saveNote(now = dirty) {
   Object.assign(note, { notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value });
   const me = signedName(note.follow); if (me && me !== storage.loadPrefs().me) storage.setPref('me', me);   // sign the next one the same way
   saved = fresh ? storage.fileNote(note) : storage.putNote(note);   // a meeting's backup goes once its notes are in
-  dirty = !saved; sayWhetherSaved();
+  dirty = !saved; if (!saved) return sayWhetherSaved();
+  const n = note;                                                   // "Saved" only once it's safely on the disk
+  disk.settled().then(ok => { if (note !== n) return; if (!ok) { saved = false; dirty = true; } if (!saved || !dirty) sayWhetherSaved(); });
+}
+function savedLine(text, look) {
+  const el = $('#rvSaved'); el.className = 'saved ' + look;
+  el.setAttribute('aria-live', look === 'bad' ? 'assertive' : document.activeElement && document.activeElement.tagName === 'TEXTAREA' ? 'off' : 'polite');   // not read out after every pause in typing
+  put(el, text);
 }
 function sayWhetherSaved() {
-  const nothing = saved && fresh && !hasContent(M) && !storage.getNote(note.id);
-  $('#rvSaved').className = 'saved ' + (!saved ? 'bad' : nothing ? 'none' : 'ok');
-  put($('#rvSaved'), !saved ? `Not saved: this ${DEVICE} is out of space. Copy the notes now, or delete some old ones.`
-    : nothing ? 'Nothing was heard this time, so there\'s nothing to save.' : `Saved on this ${DEVICE}`);
+  if (!saved) savedLine(`Not saved: this ${DEVICE} is out of space. Copy the notes now, or delete some old ones.`, 'bad');
+  else if (fresh && !hasContent(M) && !storage.getNote(note.id)) savedLine('Nothing was heard this time, so there\'s nothing to save.', 'none');
+  else savedLine(`Saved on this ${DEVICE}`, 'ok');
 }
 for (const id of ['#rvNotes', '#rvFollow', '#rvTranscript']) $(id).addEventListener('input', () => {
-  dirty = true; $('#btnKeep').hidden = true; if (id === '#rvNotes') renderNoteCards();
+  dirty = true; savedLine('Saving…', 'none'); $('#btnKeep').hidden = true; if (id === '#rvNotes') renderNoteCards();
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNote, 400);
 });
 // Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it.
@@ -617,7 +643,9 @@ async function leaveReview() {
   saveNote();
   if (!saved && !await ask({ title: 'These notes aren\'t saved', text: `This ${DEVICE} is out of space. Copy them somewhere first, or delete some old notes.`, yes: 'Leave anyway', no: 'Stay', danger: true })) return;
   const done = fresh && storage.getNote(note.id);
-  goHome(); if (done) toast('Notes saved');
+  goHome();
+  if (!await disk.settled()) toast(`Not saved: this ${DEVICE} is out of space. Open the notes and copy them before you close the app.`);
+  else if (done) toast('Notes saved');
 }
 $('#btnDone').onclick = leaveReview;
 $('#btnRename').onclick = async () => {
@@ -734,8 +762,8 @@ function takeHash() {   // the web version: the link opened this page
 /* ===================== start-up ===================== */
 $('#lookBox').open = roomy.matches;   // room beside the plan: show it. On a phone it's one tap away.
 renderHome();
-takeHash();
-if (isApp) {
+ready.then(takeHash);
+if (isApp) ready.then(() => {
   const take = () => window.Capacitor.nativePromise('Link', 'take', {}).then(d => {
     if (d && d.url) receiveLink(d.url); else if (d && d.text) receiveText(d.text);
     else if (d && d.tooLong) offer({ error: 'That message is too long to be a meeting plan. Ask your assistant for a shorter one.' });
@@ -750,4 +778,4 @@ if (isApp) {
     const draft = storage.loadDraft();
     if (draft && !draft.ended) { next = { draft: { ...draft, seen: Date.now() } }; begin(); } else stopNative();
   });
-}
+});

@@ -1,12 +1,15 @@
-/* Browser storage, this device only. Every call survives storage being full or blocked (Chrome can throw on
+/* What's saved, this device only. Every call survives storage being full or blocked (Chrome can throw on
    merely touching localStorage when site data is off): reads fall back, writes report false.
-   Pass a Storage-like object as the last argument to use something other than localStorage (the tests do). */
+   The page hands over a crash-proof store (disk.js) with useDisk. Pass a Storage-like object as the last argument to
+   use something else (the tests do). */
 import { arr } from './util.js?v=28';
 import { SAMPLE, cleanPlan } from './plan.js?v=28';
 import { hasContent, parseDraft } from './meeting.js?v=28';
 
 export const KEYS = { plan: 'smc.plan.v1', notes: 'smc.notes.v1', live: 'smc.live.v1', recent: 'smc.recent.v1', form: 'smc.form.v1', prefs: 'smc.prefs.v1' };
-const local = ls => ls || globalThis.localStorage;
+let disk = null;
+export const useDisk = d => { disk = d; };
+const local = ls => ls || disk || globalThis.localStorage;
 const str = v => (typeof v === 'string' ? v : '');
 
 export function readJSON(key, ls) { try { return JSON.parse(local(ls).getItem(key)); } catch { return null; } }
@@ -14,7 +17,7 @@ export function writeJSON(key, value, ls) { try { local(ls).setItem(key, JSON.st
 export function remove(key, ls) { try { local(ls).removeItem(key); return true; } catch { return false; } }
 
 // Can anything be saved here at all? (Private windows and blocked site data say no.)
-export const works = ls => writeJSON('smc.test', 1, ls) && remove('smc.test', ls);
+export const works = ls => (!ls && disk ? disk.works() : writeJSON('smc.test', 1, ls) && remove('smc.test', ls));
 // Small choices the app remembers, like whether the facts were left open.
 export const loadPrefs = ls => { const p = readJSON(KEYS.prefs, ls); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
 export const setPref = (name, value, ls) => writeJSON(KEYS.prefs, { ...loadPrefs(ls), [name]: value }, ls);

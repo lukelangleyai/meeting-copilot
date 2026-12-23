@@ -11,7 +11,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('index.html');
 const modules = fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'));
 const PURE = ['objections.js', 'plantext.js', 'planlink.js', 'util.js', 'plan.js', 'match.js', 'script.js', 'answers.js', 'agreed.js', 'meeting.js', 'notes.js'];
-const IMPURE = ['main.js', 'storage.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js'];
+const IMPURE = ['main.js', 'storage.js', 'disk.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js'];
 
 test('the page loads one module script, src/main.js, at the end of the body', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)><\/script>/g)].map(m => m[1].trim());
