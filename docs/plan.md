@@ -1,5 +1,7 @@
 # Meeting Copilot — MVP plan
 
+> **The original plan, from 13 Dec 2026.** Kept for the reasons behind the early choices. Some of it was built differently: see the [README](../README.md) for how the app works now. There is no service worker, and the Android app can turn speech into text on the phone.
+
 _Written 13 Dec 2026 (AEST). Owner: Luke. Status: draft for review._
 
 The app already works (v1, live on GitHub Pages). This plan takes it from "works on a laptop with typed input" to a **tested, offline-capable MVP with a plan library**, with the must-haves done before **the first client meeting, Fri 18 Dec 2026**.
