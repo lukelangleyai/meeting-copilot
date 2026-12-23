@@ -8,7 +8,7 @@ import { SAMPLE, QUICK, STARTER, parsePlanText, cleanPlan, splitQuestion, planHi
 import { newMeeting, elapsed as elapsedOf, resumeMeeting, hasContent, curItem as curItemOf, checkObjections as decideCard, checkChecklist as tickChecklist,
   captureAnswers, hearLine, scripted, prefillAnswers, mergeFinal, tapCard, quickCards, WRAP_UP, tickByHand, pickAnswer, confirmIndexes,
   openQuestions, markMoment, markPause } from './meeting.js?v=28';
-import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts, placeholders } from './notes.js?v=28';
+import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts, placeholders, signedName } from './notes.js?v=28';
 import * as storage from './storage.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
 import { nativeRunning, stopNative } from './native-speech.js?v=28';   // Android app: background listening that looks like Chrome's speech
@@ -198,9 +198,10 @@ $('#btnSavePlan').onclick = async () => {
   if (!(other ? storage.usePlan(p) : storage.writeJSON(storage.KEYS.plan, p))) { $('#planErr').textContent = `Couldn't save: this ${DEVICE} is out of space for it. Delete some old notes and try again. What you typed is still here.`; return; }
   plan = p; dropForm(); goHome(); toast('Plan saved');
 };
-$('#btnUseText').onclick = () => {   // an assistant's plan pasted as text: fills the form, so it can be checked before saving
+$('#btnUseText').onclick = async () => {   // an assistant's plan pasted as text: fills the form, so it can be checked before saving
   const { plan: p, error, cuts } = parsePlanText($('#planText').value);
   if (error) { $('#planTextErr').textContent = 'That text isn\'t a plan the app can read: ' + error; return; }
+  if (formChanged() && !await ask({ title: 'Replace what\'s in the form?', text: 'Your changes to it haven\'t been saved.', yes: 'Replace', no: 'Keep them', danger: true })) return;
   openEditor(p, { isNew: true, unsaved: true }); $('#planForm input').focus({ preventScroll: true }); keepForm();
   toast(cuts ? 'Check it over: ' + cuts + '.' : 'Filled in. Check it over, then save.');
 };
@@ -382,7 +383,7 @@ const mic = makeListener({
   },
   onLine(text, { lastFinal, at }) {
     pulse(); M.interim = '';
-    const last = M.chunks[M.chunks.length - 1], how = mergeFinal(last, lastFinal, text);
+    const last = M.chunks[M.chunks.length - 1], how = isApp ? 'add' : mergeFinal(last, lastFinal, text);   // the app numbers its lines: a second "yes" is a second yes
     if (how === 'skip') return;                       // exact repeat
     if (how === 'add') return addLine(text, 'speech', at);
     last.text = text;                                 // the same phrase sent again with more words: tick, and catch any reply now in view
@@ -580,7 +581,7 @@ window.addEventListener('pagehide', flush);
 
 /* ===================== after the meeting: notes ===================== */
 function noteFrom(m, p) {
-  const { notes, follow, transcript } = buildNotes(m, p);
+  const { notes, follow, transcript } = buildNotes(m, p, Date.now(), { me: String(storage.loadPrefs().me || '') });
   return { id: m.id, at: m.start, plan: storage.planKey(p), title: p.title, date: dayAndTime(m.start), notes, follow, transcript, watchouts: arr(p.watchouts) };
 }
 let fresh = false, dirty = false, saved = true, saveTimer = 0;   // fresh: straight from a meeting that's still in memory
@@ -596,6 +597,7 @@ function openReview(n, isFresh = false) {
 function saveNote(now = dirty) {
   clearTimeout(saveTimer); if (!note || !now) return;
   Object.assign(note, { notes: $('#rvNotes').value, follow: $('#rvFollow').value, transcript: $('#rvTranscript').value });
+  const me = signedName(note.follow); if (me && me !== storage.loadPrefs().me) storage.setPref('me', me);   // sign the next one the same way
   saved = fresh ? storage.fileNote(note) : storage.putNote(note);   // a meeting's backup goes once its notes are in
   dirty = !saved; sayWhetherSaved();
 }
@@ -659,7 +661,7 @@ $('#btnCopyNotes').onclick = () => copy(allText(), 'Notes, follow-up and transcr
 $('#btnCopyClaude').onclick = () => share(claudePrompt(note.watchouts, allText()), 'Send notes to', 'Copied. Paste it into Claude.');
 $('#btnShareFollow').onclick = async () => {
   const el = $('#rvFollow'), gaps = placeholders(el.value);   // "[Your name]" still in there
-  if (gaps.length && await ask({ title: 'Not quite ready to send', text: `It still has ${gaps.join(' and ')} in it.`, yes: 'Fix it', no: 'Send as is' })) {
+  if (gaps.length && await ask({ title: 'Not quite ready to send', text: `It still has ${gaps.join(' and ')} in it.${gaps.some(g => /your name/i.test(g)) ? ' Your name only needs filling in once.' : ''}`, yes: 'Fix it', no: 'Send as is' })) {
     const at = el.value.indexOf(gaps[0]); el.focus(); el.setSelectionRange(at, at + gaps[0].length); return;
   }
   share(el.value, 'Send follow-up with', 'Follow-up copied. Paste it into your message.');

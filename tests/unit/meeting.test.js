@@ -72,3 +72,19 @@ test('a backup longer than the limit keeps the end of the meeting, and drops lin
   assert.equal(d.m.chunks.at(-1).text, 'line 10049');
   assert.deepEqual(d.m.awaiting, {}); assert.deepEqual(d.m.done, { a: 'auto' });
 });
+
+test('time away is marked with how long, survives a backup, and moves with the lines if old ones are dropped', () => {
+  const M = meeting(); MC.hearLine(M, plan, 'hello', 'speech', T0 + 60e3);
+  MC.resumeMeeting(M, T0 + 90e3, T0 + 690e3);
+  assert.deepEqual(M.marks, [{ kind: 'away', t: 90, i: 1, n: 600 }]);
+  assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m.marks, M.marks);
+  M.chunks = Array.from({ length: 10050 }, (_, i) => ({ t: i, text: 'line ' + i, src: 'speech' })); M.marks[0].i = 10049;
+  assert.equal(MC.parseDraft({ title: 't', m: M }).m.marks[0].i, 9999);
+});
+
+test('a short answer is its own line, even when the next phrase starts with the same letters', () => {
+  const line = text => ({ text, src: 'speech' });
+  for (const [a, b] of [['No', 'Now let me show you'], ['Yes', 'Yesterday we had ten'], ['12', '120 a month']]) assert.equal(MC.mergeFinal(line(a), a, b), 'add', a + ' / ' + b);
+  assert.equal(MC.mergeFinal(line('No'), 'No', 'No, not on Sundays'), 'replace');
+  assert.equal(MC.mergeFinal(line('we can do it'), 'we can do it', 'we can do it next week'), 'replace');
+});

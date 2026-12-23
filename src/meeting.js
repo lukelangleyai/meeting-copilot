@@ -32,6 +32,7 @@ export function parseDraft(d) {
     marks: arr(d.m.marks).filter(k => k && typeof k.kind === 'string').map(k => ({ kind: txt(k.kind, 10), t: +k.t || 0, i: +k.i || 0, ...(k.kind === 'away' ? { n: +k.n || 0 } : {}) }))
   });
   if (typeof d.m.id === 'string' && d.m.id) m.id = d.m.id.slice(0, 40);
+  const cut = d.m.chunks.length - m.chunks.length; for (const k of m.marks) k.i = Math.max(0, k.i - cut);
   // these three point at lines by number, so they only make sense if no line was dropped
   const whole = m.chunks.length === d.m.chunks.length;
   for (const k of ['done', 'manual', 'shown', 'logged', ...(whole ? ['heard', 'awaiting', 'qAwait', 'used'] : [])]) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];

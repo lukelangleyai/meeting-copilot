@@ -60,6 +60,11 @@ const section = (title, hint, ...kids) => el('section', { class: 'pf-section' },
 
 function renumber(root) {
   root.querySelectorAll('[data-kind="topic"] .pf-num').forEach((n, i) => { n.textContent = 'Topic ' + (i + 1); });
+  // no more boxes than can be saved
+  for (const [kind, act, max] of [['topic', 'add-topic', LIMITS.topics], ['answer', 'add-answer', LIMITS.cards]]) {
+    const b = root.querySelector(`[data-act="${act}"]`), full = root.querySelectorAll(`[data-kind="${kind}"]`).length >= max;
+    b.disabled = full; b.textContent = full ? `That's the most a plan can hold (${max})` : kind === 'topic' ? '+ Add a topic' : '+ Add an answer';
+  }
 }
 
 /* Fill root with a form for plan p. */
