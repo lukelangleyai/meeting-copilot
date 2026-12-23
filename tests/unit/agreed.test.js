@@ -214,3 +214,8 @@ test('"we\'ll give it a crack" is something agreed, not a job', () => {
   for (const t of ["alright, we'll give the free month a crack", "yeah we'll give it a go", "I'll give the text back a try"]) { assert.deepEqual(decided(t), [t], t); assert.deepEqual(jobs(t), [], t); }
   assert.deepEqual(decided("I'll give the bloke a call"), []);
 });
+test('a change of tune: about the thing agreed, or about something else?', () => {
+  const off = t => mark(["let's start with the missed call text back", t]).notes.includes('taken back');
+  for (const t of ["actually, let's leave it", 'on second thoughts no', 'actually can we not', 'hang on, let me think about it first', 'oh wait, I need to ask my partner first', 'actually maybe next month', "let's put that on ice", "hmm, actually I don't think we should", "actually I can't, sorry"]) assert.ok(off(t), t);
+  for (const t of ["sorry, I can't find my pen", "actually we can't keep up with the calls", "nah we don't want any contracts", "no we can't answer when we're cutting", "actually I don't think we've ever had a bad review", "oh sorry, we won't be open Monday", 'wait, how long does it take', "hang on, I'll grab my phone", 'actually maybe the blue one']) assert.ok(!off(t), t);
+});

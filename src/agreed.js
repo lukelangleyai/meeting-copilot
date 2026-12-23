@@ -112,8 +112,11 @@ const NEVER_MIND = new RegExp("^\\W*(?:(?:oh|hmm|wait|hang on|sorry|yeah|nah|no)
 // …or a change of tune ("actually", "wait", "nah") and then a no: "wait, don't do that yet", "oh actually I can't".
 const TURNS = /^\W*(?:(?:oh|hmm+|um+|ah|nah|no|wait|sorry|actually|hang on|hold on|you know what|on second thoughts?|look|well|geez)\b\W*)+/, TURNED = /\b(?:nah|no|wait|sorry|actually|hang on|you know what|second thoughts?)\b/;
 const THEN_NO = new RegExp("^(?:(?:let's|we'll|maybe|just|probably|can we|i think) )*(?:(?:leave|park|forget|skip|drop|scrap|scratch|bin|cancel) (?:it|that|this|those|them)\\b(?! (?:to|with) (?:me|us))|hold off|maybe not|not (?:yet|now|today)|don't (?:do|send|change|touch|start|book|update|bother|worry about) (?:it|that|this|those|them|anything)\\b)|" +
-  "^(?:i|we)(?:'d| would) rather not\\b|^(?:i|we) (?:can't|won't|shouldn't|better not|don't (?:want|think))\\b(?! (?:to )?(?:hear|wait|see|remember|believe|tell|say|think of)\\b)");
-const callsOff = text => { const t = low(text), cue = (t.match(TURNS) || [''])[0]; return NEVER_MIND.test(t) || (TURNED.test(cue) && THEN_NO.test(t.slice(cue.length))); };
+  "^(?:i|we)(?:'d| would) rather not\\b|^(?:i|we) (?:shouldn't|better not)\\b|^(?:i|we) (?:can't|won't)(?=\\W*$|[,.;]| (?:do (?:it|that|this)|be able to|make (?:it|that)|commit|sorry|now|yet|any ?more)\\b)|" +
+  "^(?:i|we) don't (?:want (?:to|it|that)|think (?:so|(?:i|we) (?:should|will|can|need)|i'm|we're|it's|that's))\\b|^(?:no|nah)\\W*$|^(?:can|could) (?:we|you|i) not\\W*$|^(?:maybe|perhaps) (?:next|later|another|in a)\\b|" +
+  "^(?:let me|i (?:need|want|have|'ll have|should|better)(?: to)?|we (?:need|should|better)(?: to)?|i'd better) (?:think (?:about|on)|sleep on|ask|check with|talk to|run (?:it|that|this) (?:by|past))\\b");
+const callsOff = text => { const t = low(text), cue = (t.match(TURNS) || [''])[0]; return NEVER_MIND.test(t) || ON_ICE.test(t) || (TURNED.test(cue) && THEN_NO.test(t.slice(cue.length))); };
+const ON_ICE = /\bsecond thoughts?,? (?:no|nah|maybe not)\W*$|\b(?:put|keep) (?:it|that|this|them|those) on (?:ice|hold|the back ?burner)\b/;
 const FORGET_DAY = new RegExp(`\\b(?:forget|scrap|scratch|cancel|not) (?:about )?(${DAYS})\\b`);
 const SOON = 60;   // seconds
 // others: lines picked for the other list. "I can't" after a promise is about the promise, not the decision before it.
