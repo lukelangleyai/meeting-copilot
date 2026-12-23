@@ -2,7 +2,7 @@
 
 Each release's notes come from its section here (the release workflow reads `## <version>`).
 
-## Unreleased
+## 0.4.0
 
 A full check of the whole app: every screen, every button, whole meetings from start to finish, and what happens when things go wrong.
 
