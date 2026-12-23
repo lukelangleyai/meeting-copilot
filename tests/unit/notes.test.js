@@ -331,3 +331,14 @@ test('a question in the notes is followed by its answer, not by "?:"', () => {
   const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], toConfirm: ['Do you deliver?', 'Best email'] }), M = demoMeeting(); M.answers = { 0: 'yep', 1: 'a@example.com' }; M.prefill = {};
   const { notes } = MC.buildNotes(M, plan); assert.ok(notes.includes('- Do you deliver? yep\n- Best email: a@example.com'), notes);
 });
+test('Claude is told the watch-outs are cautions, not facts', () => {
+  const p = MC.claudePrompt(['Say they agreed to pay'], 'x'); assert.match(p, /watch-outs are cautions/i); assert.match(p, /never add a fact, a promise or an amount/i);
+});
+test('a day and time goes to the client as just that; the notes keep the words', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], followUp: 'Agreed:\n{decisions}' });
+  const both = (...lines) => { const M = MC.newMeeting(1.8e12); lines.forEach((text, i) => M.chunks.push({ t: 5 * i + 5, text, src: 'speech' })); return MC.buildNotes(M, plan); };
+  const { notes, follow } = both('when suits', "no Tuesday doesn't work, let's say Thursday at two");
+  assert.match(notes, /no Tuesday doesn't work, let's say Thursday at two/); assert.equal(follow, 'Agreed:\n- Thursday at two');
+  assert.equal(both('Thursday at 2pm works').follow, 'Agreed:\n- Thursday at 2pm');
+  assert.equal(both("let's start with the missed calls Thursday at two").follow, "Agreed:\n- Let's start with the missed calls Thursday at two");   // more than a time: all of it
+});

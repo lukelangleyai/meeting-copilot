@@ -26,7 +26,7 @@ async function install(ask) {
   try {
     const r = await window.Capacitor.nativePromise('Update', 'install', { url: update.url, ask });
     awaitingPermission = !!(r && r.needsPermission);
-    $('#updSub').textContent = awaitingPermission ? 'Turn on "Allow from this source" for Meeting Copilot, then come back here.' : 'Tap Update on Android\'s screen to finish.';
+    $('#updSub').textContent = r && r.busy ? 'Not during a meeting. Tap Update again after your meeting.' : awaitingPermission ? 'Turn on "Allow from this source" for Meeting Copilot, then come back here.' : 'Tap Update on Android\'s screen to finish.';
   } catch (e) { awaitingPermission = false; $('#updSub').textContent = (e && e.message) || 'The download didn\'t finish. Try again.'; }
   btn.disabled = false; btn.textContent = 'Update';
 }

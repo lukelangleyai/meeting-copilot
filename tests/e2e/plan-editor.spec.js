@@ -53,6 +53,7 @@ test('missing name or topics gets a plain message, not a save', async ({ page })
   await page.getByRole('button', { name: 'Start a new plan' }).click();
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('#planErr')).toHaveText('Fill in who the meeting is with.');
+  await expect(page.locator('#planErr')).toBeInViewport(); await expect(page.getByLabel("Who it's with")).toBeFocused(); await expect(page.getByLabel("Who it's with")).toBeInViewport();
   await page.getByLabel("Who it's with").fill('Somewhere — chat');
   await page.locator('#btnSavePlan').click();
   await expect(page.locator('#planErr')).toHaveText('Add at least one topic to cover.');
@@ -150,4 +151,7 @@ test('a box stops at what can be saved, so nothing typed is cut off later', asyn
   const typed = await page.getByLabel("What it's for").inputValue(); expect(typed).toHaveLength(200);
   await page.locator('#btnSavePlan').click(); await expect(page.locator('#home')).toHaveClass(/\bon\b/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('smc.plan.v1')).purpose)).toBe(typed);
+});
+test('pasting a plan is at the top on a phone, where it is easy to find', async ({ page }) => {
+  await expect(page.locator('summary', { hasText: 'Paste a plan from a message' })).toBeInViewport();
 });

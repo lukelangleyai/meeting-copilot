@@ -102,13 +102,13 @@ function renderHome() {
     return `<li><div class="row-main"><p class="row-title">${esc(name)}</p><p class="row-sub"><span class="meta">${esc(p.when || kind || 'No time set')}</span></p></div>
       <button class="btn btn-quiet" data-use="${key}" aria-label="Use the plan for ${esc(name)}">Use</button><button class="btn-icon btn-icon-quiet" data-drop="${key}" aria-label="Remove the plan for ${esc(name)}">${TRASH}</button></li>`; }).join('');
   $('#howCard').hidden = !(sample && !notes.length && !others.length);   // first run only
-  renderLook(); renderResume(); renderSaved();
+  $('#planLook').innerHTML = lookHtml(plan); renderResume(); renderSaved();
 }
 // The whole plan to read through: what to ask, what still needs an answer, and what to say when they ask.
-function renderLook() {
+function lookHtml(plan) {
   const part = (title, rows, tag = 'ul') => rows.length ? `<section><h3 class="group-title">${title}</h3><${tag}>${rows.map(r => `<li>${r}</li>`).join('')}</${tag}></section>` : '';
   const pair = (head, ...lines) => `<b>${esc(head)}</b>` + lines.filter(l => l && l !== head).map(l => `<span>${esc(l)}</span>`).join('');
-  $('#planLook').innerHTML = part('To cover', plan.checklist.map(c => pair(c.label, c.say)), 'ol') +
+  return part('To cover', plan.checklist.map(c => pair(c.label, c.say)), 'ol') +
     part('Still to confirm', arr(plan.toConfirm).map(q => esc(q))) +
     part('Watch-outs', [...arr(plan.watchouts), ...arr(plan.mismatches)].map(x => esc(x))) +
     part('Answers ready', arr(plan.objections).map(o => pair(o.title, o.answer, ...arr(o.points).map(x => '– ' + x)))) +
@@ -208,7 +208,8 @@ $('#planForm').addEventListener('submit', e => e.preventDefault());
 for (const ev of ['input', 'click']) $('#planForm').addEventListener(ev, () => { clearTimeout(formTimer); formTimer = setTimeout(keepForm, 500); });
 $('#btnSavePlan').onclick = async () => {
   const raw = readForm($('#planForm')), problem = formProblem(raw), p = problem ? null : cleanPlan(raw);
-  $('#planErr').textContent = p ? '' : problem || 'Fill in who the meeting is with, and at least one topic.'; if (!p) return;
+  $('#planErr').textContent = p ? '' : problem || 'Fill in who the meeting is with, and at least one topic.';
+  if (!p) { $(raw.title ? '#planForm [data-list="topics"] input' : '#planForm input').focus(); return; }   // to what's missing; the message stays above Save
   const lost = leftOut($('#planForm'), STARTER.objections.map(o => o.title)), one = lost.length === 1;   // questions typed in, with no answer yet
   if (lost.length && !await ask({ title: one ? 'One question has no answer yet' : lost.length + ' questions have no answer yet',
     text: `${lost.map(t => `"${t}"`).join(', ')}. A card needs an answer to show, so ${one ? 'it' : 'they'} won't be saved.`, yes: 'Save without', no: 'Go back' })) return;
@@ -242,7 +243,7 @@ function renderLive() {   // touches only what changed, so a tap or a focused bu
   put($('#lvNow'), cur ? cur.label : 'All covered — wrap up');
   put($('#lvStep'), cur ? `${list.indexOf(cur) + 1} of ${n}` : `${d} of ${n} done`);
   const say = cur ? cur.say : WRAP_UP;
-  put($('#lvSay'), say); $('#lvSay').classList.toggle('long', say.length > 110);
+  $('.now-say').hidden = say === $('#lvNow').textContent; put($('#lvSay'), say); $('#lvSay').classList.toggle('long', say.length > 110);
   $('#lvNext').hidden = !cur;
   const dots = $('#lvDots').children, rows = $('#checklist').children;
   list.forEach((c, i) => {
@@ -496,7 +497,7 @@ document.addEventListener('keydown', e => {
 // The unfinished meeting is kept as it goes, so a closed tab or a phone call doesn't lose it (text only, never audio).
 function backup(ended = false) {
   lastBackup = Date.now();
-  const ok = storage.saveDraft(M, mplan, ended); if (ok === null) return;
+  const ok = storage.saveDraft(M, mplan, ended, undefined, Date.now(), isApp && !ended); if (ok === null) return;
   const say = kept => {
     $('#lvWarn').hidden = kept;
     put($('#lvWarn'), kept ? '' : `This ${DEVICE} is out of space, so this meeting isn't being backed up. Keep the app open, and copy the notes when you finish.`);
@@ -541,7 +542,10 @@ async function begin() {
   try {
     if (!await claim()) return;
     const { draft, plan: p } = next, left = storage.loadDraft();
-    if (draft) { M = resumeMeeting(draft.m, draft.seen); mplan = draft.plan || plan; }   // older backups have no copy of the plan: use the saved one
+    if (draft) {
+      if (left && left.m.id !== draft.m.id) putAway(left);   // somebody else's, from another tab
+      M = resumeMeeting(draft.m, draft.seen); mplan = draft.plan || plan;
+    }   // older backups have no copy of the plan: use the saved one
     else {
       // a meeting that never got finished becomes notes: starting a new one doesn't delete it
       if (left && !putAway(left) && !await ask({ title: 'Start anyway?', text: `This ${DEVICE} is out of space, so the unfinished meeting, ${splitTitle(left.title).name}, can't be saved as notes. Starting a new one deletes it.`, yes: 'Start anyway', danger: true })) return;
@@ -555,6 +559,7 @@ $('#btnStart').onclick = () => toConsent({ plan });
 $('#btnQuick').onclick = () => toConsent({ plan: cleanPlan({ ...QUICK, disclosure: plan.disclosure }) });
 $('#btnConsentYes').onclick = begin;
 $('#btnConsentNo').onclick = goHome;
+$('#consent').addEventListener('keydown', e => { if (e.key === 'Escape') goHome(); });
 
 function goLive() {
   live = true; next = null; note = null; openType(false); $('#lvWarn').hidden = true; hideCard();
@@ -614,8 +619,8 @@ window.addEventListener('pagehide', flush);
 
 /* ===================== after the meeting: notes ===================== */
 function noteFrom(m, p) {
-  const { notes, follow, transcript } = buildNotes(m, p, Date.now(), { me: String(storage.loadPrefs().me || '') });
-  return { id: m.id, at: m.start, plan: storage.planKey(p), title: p.title, date: dayAndTime(m.start), notes, follow, transcript, watchouts: arr(p.watchouts) };
+  const { notes, follow, transcript } = buildNotes(m, m.name ? { ...p, title: m.name } : p, Date.now(), { me: String(storage.loadPrefs().me || '') });
+  return { id: m.id, at: m.start, plan: storage.planKey(p), title: m.name || p.title, date: dayAndTime(m.start), notes, follow, transcript, watchouts: arr(p.watchouts) };
 }
 let fresh = false, dirty = false, saved = true, saveTimer = 0;   // fresh: straight from a meeting that's still in memory
 function openReview(n, isFresh = false) {
@@ -684,15 +689,17 @@ $('#btnRename').onclick = async () => {
   const name = await ask({ title: 'Name these notes', input: note.title, yes: 'Save' }); if (!name || !note) return;
   const text = $('#rvNotes').value, old = note.title.toUpperCase();
   if (text.startsWith(old + '\n')) $('#rvNotes').value = name.toUpperCase() + text.slice(old.length);
-  note.title = name; $('#rvTitle').textContent = name; saveNote(true);
+  note.title = name; if (fresh) M.name = name; $('#rvTitle').textContent = name; saveNote(true);
 };
-$('#btnKeep').onclick = async () => {   // ended too soon: carry on with the same meeting, into the same notes
-  if (M && await claim()) { resumeMeeting(M, M.end); goLive(); }
+$('#btnKeep').onclick = () => {   // ended too soon: carry on with the same meeting, into the same notes
+  if (!M || starting) return; const draft = { m: M, plan: mplan, seen: M.end };
+  if (Date.now() - M.end > LONG_GAP) return toConsent({ draft });
+  next = { draft }; return begin();
 };
 $('#btnDiscard').onclick = async () => {
   if (storage.getNote(note.id)) { if (await deleteNote(note.id)) goHome(); return; }
   if (!saved && !await ask({ title: 'Delete these notes?', text: 'They aren\'t saved anywhere else.', yes: 'Delete', no: 'Keep', danger: true })) return;
-  if (fresh) storage.clearDraft();
+  if (fresh) storage.clearDraft(undefined, note.id);
   goHome();
 };
 
@@ -755,7 +762,8 @@ if (!isApp) {
 // The plan rides in the link after '#', so it never touches a server. Always shown first; nothing loads without a tap.
 function offer(what) {
   offered = what;
-  if (!inMeeting()) offerPlan(); else if (live) toast('A new plan arrived. You\'ll see it after this meeting.');
+  if (note && !saved) toast('A new plan arrived. You\'ll see it when you leave these notes.');   // they'd be gone for good
+  else if (!inMeeting()) offerPlan(); else if (live) toast('A new plan arrived. You\'ll see it after this meeting.');
 }
 async function receiveLink(url) { if (hasPlan(url)) offer(await linkToPlan(url)); }
 function receiveText(text) {   // a message shared to the app: a plain-text plan (or JSON) shows the plan first
@@ -773,6 +781,7 @@ function offerPlan() {
     const p = r.plan, n = p.checklist.length, o = p.objections.length, q = p.toConfirm.length;
     $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you', 'h2') +
       `<p class="hero-count" id="rcCount">${n} to cover · ${o} ${o === 1 ? 'answer' : 'answers'} ready${q ? ` · ${q} to confirm` : ''}</p>`;
+    $('#rcLook').hidden = false; $('#rcLook').open = false; $('#rcLook .look').innerHTML = lookHtml(p);
     $('#rcCuts').hidden = !r.cuts; $('#rcCuts').textContent = r.cuts ? 'Check this one: ' + r.cuts + '.' : '';
     const same = storage.planKey(p) === storage.planKey(plan), old = splitTitle(plan.title).name;
     $('#rcNote').textContent = (same ? 'Updates the plan you have for ' + old + '.' : 'Load plan makes it your next meeting.' + (storage.isSample(plan) ? '' : ` ${old} moves to Other plans.`)) +
@@ -805,7 +814,7 @@ if (isApp) ready.then(() => {
   startUpdates(inMeeting);
   // Android can close the page while the listening service carries on. Then go straight back to the meeting: it must
   // never be listening with nothing on the screen to say so. If it has stopped since, what it heard goes into the meeting.
-  const d = storage.loadDraft(), open = d && !d.ended;
+  const d = storage.loadDraft(undefined, true), open = d && !d.ended;
   SR.unheard(open ? d.m.id : '').then(({ running, mine, lines }) => {
     if (live) return;
     if (running && !(open && mine)) return stopNative();

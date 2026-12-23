@@ -135,3 +135,22 @@ test('a plan shared to the app is shown first; one that is far too long says so'
   phone.shared = { tooLong: true }; await phone.tell('Link', 'link', {});
   await expect(page.locator('#rcErr')).toContainText('too long');
 });
+test('Android closes the page before a word was heard: straight back in the meeting, with what was said since', async ({ page }) => {
+  const phone = await Phone.on(page); await page.goto('./'); await startMeeting(page); await expect(pill(page)).toContainText('Listening');
+  await page.goto('about:blank');
+  await phone.hear('our budget is five hundred a month'); await phone.hear('we close at three on Fridays');
+  await page.goto('./'); await expect(page.locator('#live')).toHaveClass(/\bon\b/); expect(phone.running).toBe(true);
+  await expect(page.locator('#lvTail')).toContainText('five hundred'); await expect(page.locator('#lvTail')).toContainText('three on Fridays');
+});
+
+test('a meeting where nothing was ever heard leaves no unfinished meeting behind', async ({ page }) => {
+  const phone = await Phone.on(page); await page.goto('./'); await startMeeting(page); await expect(pill(page)).toContainText('Listening');
+  await phone.stop('notification'); await page.goto('about:blank'); await page.goto('./');
+  await expect(page.locator('#home')).toHaveClass(/\bon\b/); await expect(page.locator('#resumeCard')).toBeHidden();
+});
+
+test('an update that finishes downloading during a meeting waits', async ({ page }) => {
+  const phone = await Phone.on(page); phone.update = { available: true, current: '0.3.13', latest: '9.9.9', url: 'x' }; phone.install = { busy: true };
+  await page.goto('./'); await expect(page.locator('#updateCard')).toBeVisible(); await page.locator('#btnUpdate').click();
+  await expect(page.locator('#updSub')).toContainText('after your meeting'); await expect(page.locator('#btnUpdate')).toBeEnabled();
+});

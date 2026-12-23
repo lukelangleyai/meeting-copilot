@@ -142,6 +142,10 @@
     <section class="hero" id="rcSummary" aria-label="The plan you were sent"></section>
     <p class="notice" id="rcCuts" hidden></p>
     <p class="rc-note" id="rcNote"></p>
+    <details class="facts" id="rcLook">
+      <summary>Look over the plan<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      <div class="look"></div>
+    </details>
   </div>
   <p id="rcErr" class="error" role="alert"></p>
   <div class="actions actions-stack">
@@ -156,16 +160,6 @@
   <header class="appbar"><h1 class="title" id="edTitle">Meeting plan</h1></header>
   <p class="lede">Fill in what you know. Anything you leave empty is skipped. Saved on this <span data-device>phone</span> only.</p>
   <p class="notice" id="edKept" hidden><span>Your unsaved changes from last time are back.</span><button class="btn btn-quiet" id="btnStartOver">Undo them</button></p>
-  <div class="col ed-main">
-    <form id="planForm" class="pf" novalidate></form>
-    <div class="ed-save">
-      <p id="planErr" class="error" role="alert"></p>
-      <div class="actions actions-sticky">
-        <button class="btn btn-primary" id="btnSavePlan">Save plan</button>
-        <button class="btn btn-tonal" id="btnCancelPlan">Cancel</button>
-      </div>
-    </div>
-  </div>
   <div class="col ed-side">
     <details class="pf-advanced">
       <summary>Paste a plan from a message<svg class="ico chev"><use href="#i-chev"/></svg></summary>
@@ -177,6 +171,16 @@
     <div class="actions actions-quiet">
       <button class="btn btn-quiet" id="btnBlank">Start a new plan</button>
       <button class="btn btn-quiet" id="btnSample">Show the example</button>
+    </div>
+  </div>
+  <div class="col ed-main">
+    <form id="planForm" class="pf" novalidate></form>
+    <div class="ed-save">
+      <div class="actions actions-sticky">
+        <p id="planErr" class="error" role="alert"></p>
+        <button class="btn btn-primary" id="btnSavePlan">Save plan</button>
+        <button class="btn btn-tonal" id="btnCancelPlan">Cancel</button>
+      </div>
     </div>
   </div>
 </main>
@@ -266,7 +270,7 @@
   </div>
   <div class="col rv-side">
     <section class="tile tile-write">
-      <h2 class="tile-head"><span class="chip"><svg class="ico"><use href="#i-mail"/></svg></span><label for="rvFollow">Follow-up message</label></h2>
+      <h2 class="tile-head"><span class="chip"><svg class="ico"><use href="#i-mail"/></svg></span><label for="rvFollow">Follow-up message<br><span class="hint">Drafted from what was heard. Read it before you send it.</span></label></h2>
       <textarea class="sheet sheet-short" id="rvFollow"></textarea>
       <button class="btn btn-tonal" id="btnShareFollow">Send follow-up</button>
     </section>

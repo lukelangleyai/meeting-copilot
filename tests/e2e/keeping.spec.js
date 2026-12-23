@@ -164,6 +164,45 @@ test.describe('an unfinished meeting', () => {
   });
 });
 
+test.describe('finished notes next to somebody else\'s unfinished meeting', () => {
+  async function both(page, context) {   // first client's notes open in one tab; the second client's meeting cut off in another
+    await page.goto('./'); await startMeeting(page); await listening(page); await say(page, 'first client opens Saturdays'); await endMeeting(page);
+    await expect(page.locator('#rvSaved')).toContainText('Saved');
+    const two = await context.newPage(); await two.addInitScript({ path: FAKE_SPEECH }); await two.goto('./');
+    await startMeeting(two); await listening(two); await say(two, 'second client closes Mondays'); await two.close();
+    expect(JSON.stringify(await stored(page, 'smc.live.v1'))).toContain('second client');
+  }
+  test('correcting the finished notes leaves the other meeting alone', async ({ page, context }) => {
+    await both(page, context);
+    await page.locator('#rvFollow').fill('typo fixed'); await expect(page.locator('#rvSaved')).toContainText('Saved');
+    await page.locator('#btnDone').click();
+    await expect(page.locator('#resumeCard')).toBeVisible(); await expect(page.locator('#resumeSub')).toContainText('1 line');
+  });
+  test('Keep listening puts the other meeting in Saved notes first', async ({ page, context }) => {
+    await both(page, context); await page.locator('#btnKeep').click(); await listening(page);
+    expect((await stored(page, 'smc.notes.v1')).map(n => n.transcript).join()).toContain('second client closes Mondays');
+    expect(JSON.stringify(await stored(page, 'smc.live.v1'))).not.toContain('second client');
+  });
+});
+
+test('Keep listening long after: the mic waits until everyone has been told again', async ({ page }) => {
+  await page.goto('./'); await startMeeting(page); await listening(page); await say(page, 'we close at three on Fridays');
+  const old = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('smc.live.v1')); d.seen -= 3 * 864e5; d.m.start -= 3 * 864e5; return JSON.stringify(d); });
+  await page.goto('about:blank');
+  await page.addInitScript(d => { if (!sessionStorage.getItem('put')) { sessionStorage.setItem('put', '1'); localStorage.setItem('smc.live.v1', d); localStorage.setItem('smc.live.v1~', '9999'); } }, old);
+  await page.goto('./'); await page.locator('#btnMakeNotes').click(); await page.locator('#btnKeep').click();
+  await expect(page.locator('#consent')).toHaveClass(on); expect(await page.evaluate(() => window.__speech.starts)).toBe(0);
+  await page.locator('#btnConsentYes').click(); await listening(page); await expect(page.locator('#lvTail')).toContainText('three on Fridays');
+});
+
+test('Keep listening: a double tap is one tap, and a new name for the notes stays', async ({ page }) => {
+  await page.goto('./'); await startMeeting(page); await listening(page); await say(page, 'we close at three on Fridays'); await endMeeting(page);
+  await page.locator('#btnRename').click(); await page.locator('#askIn').fill('Harbour Bakery'); await yes(page);
+  await page.locator('#btnKeep').evaluate(b => { b.click(); b.click(); }); await listening(page); await page.waitForTimeout(150);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await endMeeting(page); await expect(page.locator('#rvTitle')).toHaveText('Harbour Bakery'); await expect(page.locator('#rvNotes')).toHaveValue(/^HARBOUR BAKERY\n/);
+});
+
 test.describe('the microphone', () => {
   test('Pause really stops it, and nothing said meanwhile is written down', async ({ page }) => {
     await page.goto('./'); await startMeeting(page); await listening(page); await say(page, 'this is on the record');

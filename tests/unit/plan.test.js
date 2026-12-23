@@ -85,8 +85,10 @@ test('objection cards: defaults, and watch must be exactly true', () => {
 
 test('parsePlanText: good text gives a plan, bad text gives a message Luke can act on', () => {
   assert.equal(MC.parsePlanText(JSON.stringify(SAMPLE)).plan.title, SAMPLE.title);
-  assert.match(MC.parsePlanText('{ "title": ').error, /JSON|Unexpected|end/i);
-  assert.equal(MC.parsePlanText('{"title":"x"}').error, 'Needs a "title" and at least one "checklist" item with a "label".');
+  assert.match(MC.parsePlanText('{ "title": ').error, /missing or mistyped/);
+  assert.equal(MC.parsePlanText('{"title":"x"}').error, 'It needs a name and at least one topic to cover.');
+  for (const t of ['Hey, are we still on for Tuesday?', '', 'asdf']) assert.equal(MC.parsePlanText(t).error, 'There\'s no plan in it. A plan has a "With:" line and a "Cover:" list.', t);
+  assert.equal(MC.parsePlanText('{"title":"x", "checklist": [').error, 'Part of it is missing or mistyped. Copy the whole message and try again.');
   assert.equal(MC.parsePlanText(' '.repeat(MC.MAX_PLAN_CHARS + 1)).error, 'That plan is too big.');
 });
 

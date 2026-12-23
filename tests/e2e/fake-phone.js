@@ -31,6 +31,7 @@ export class Phone {
   async call(plugin, method, opts = {}) {
     this.calls.push(plugin + '.' + method);
     if (plugin === 'Link' && method === 'take') { const s = this.shared; this.shared = {}; return s; }
+    if (plugin === 'Update') return (method === 'check' ? this.update : this.install) || {};
     if (plugin !== 'Speech') return {};
     if (method === 'checkPermissions') return { microphone: this.mic, notifications: this.mic };
     if (method === 'requestPermissions') { this.asked++; if (this.hold) await this.hold; this.mic = this.answer; return { microphone: this.mic, notifications: this.mic }; }

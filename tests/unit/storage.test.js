@@ -191,7 +191,7 @@ test('filing the notes on a nearly full phone: the meeting\'s own backup makes w
   const sized = max => { const m = new Map(), used = () => [...m.values()].reduce((n, v) => n + v.length, 0);
     return { getItem: k => m.get(k) ?? null, removeItem: k => m.delete(k), setItem: (k, v) => { if (used() - (m.get(k) || '').length + String(v).length > max) throw new DOMException('quota', 'QuotaExceededError'); m.set(k, String(v)); }, raw: m }; };
   const M = Object.assign(newMeeting(1.8e12), { consent: true }); M.chunks.push({ t: 5, text: 'x'.repeat(4000), src: 'speech' });
-  const note = { id: 'n1', title: 'Demo', notes: 'y'.repeat(4000), at: 1.8e12 };
+  M.id = 'n1'; const note = { id: 'n1', title: 'Demo', notes: 'y'.repeat(4000), at: 1.8e12 };
   const roomy = sized(1e6); storage.saveDraft(M, SAMPLE, true, roomy); const backup = [...roomy.raw.values()].join('').length;
   const tight = sized(backup + 1000); assert.equal(storage.saveDraft(M, SAMPLE, true, tight), true); assert.equal(storage.putNote(note, tight), false, 'no room for both');
   assert.equal(storage.fileNote(note, tight), true); assert.equal(storage.getNote('n1', tight).notes, note.notes); assert.equal(storage.loadDraft(tight), null, 'the backup has done its job');
@@ -202,4 +202,15 @@ test('settings: rubbish in storage is no settings, and changing one keeps the re
   const ls = fakeStorage(); assert.deepEqual(storage.loadPrefs(ls), {});
   for (const bad of ['[1]', '"x"', 'null', '{oops']) { ls.setItem(storage.KEYS.prefs, bad); assert.deepEqual(storage.loadPrefs(ls), {}, bad); }
   storage.setPref('facts', true, ls); storage.setPref('keys', false, ls); assert.deepEqual(storage.loadPrefs(ls), { facts: true, keys: false });
+});
+test('filing notes clears that meeting\'s backup, never somebody else\'s', () => {
+  const ls = fakeStorage(), M = newMeeting(); M.consent = true; M.chunks.push({ t: 1, text: 'second client', src: 'speech' }); storage.saveDraft(M, SAMPLE, false, ls);
+  assert.equal(storage.fileNote({ id: 'another', title: 'First', notes: 'n', follow: '', transcript: '' }, ls), true);
+  assert.equal(storage.loadDraft(ls).m.id, M.id); storage.clearDraft(ls, 'another'); assert.ok(storage.loadDraft(ls));
+  storage.fileNote({ id: M.id, title: 'Second', notes: 'n', follow: '', transcript: '' }, ls); assert.equal(storage.loadDraft(ls), null);
+});
+test('a meeting that has only just started can be kept too, but isn\'t offered as unfinished', () => {
+  const ls = fakeStorage(), M = newMeeting(); M.consent = true;
+  assert.equal(storage.saveDraft(M, SAMPLE, false, ls, Date.now(), true), true);
+  assert.equal(storage.loadDraft(ls), null); assert.equal(storage.loadDraft(ls, true).m.id, M.id);
 });

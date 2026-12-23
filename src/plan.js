@@ -274,7 +274,7 @@ export function parsePlanText(text) {
   const from = text.indexOf('{'), to = text.lastIndexOf('}');
   if (from > 0 && to > from) text = text.slice(from, to + 1);
   let raw;
-  try { raw = JSON.parse(text); } catch (e) { return { error: e.message }; }
+  try { raw = JSON.parse(text); } catch { return { error: /\{\s*"/.test(text) ? 'Part of it is missing or mistyped. Copy the whole message and try again.' : 'There\'s no plan in it. A plan has a "With:" line and a "Cover:" list.' }; }
   const plan = cleanPlan(raw);
-  return plan ? { plan, cuts: planCuts(raw) } : { error: 'Needs a "title" and at least one "checklist" item with a "label".' };
+  return plan ? { plan, cuts: planCuts(raw) } : { error: 'It needs a name and at least one topic to cover.' };
 }

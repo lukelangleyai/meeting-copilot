@@ -219,5 +219,6 @@ export function within(q, text) {
   }
   return '';
 }
-export const differs = (q, was, now) => q.kind === 'choice' ? named(q, was) !== named(q, now) || (!bestOption(q.ab, was) && !!bestOption(q.ab, now)) :
+const clocks = t => (numerals(t).match(/\d{1,2}(?::\d\d)?/g) || []).join();
+export const differs = (q, was, now) => q.kind === 'choice' ? named(q, was) !== named(q, now) || (openShut(q) && !!clocks(was) && !!clocks(now) && clocks(was) !== clocks(now)) || (!bestOption(q.ab, was) && !!bestOption(q.ab, now)) :
   literal(q.kind, was) || literal(q.kind, now) ? literal(q.kind, was).replace(/\s/g, '') !== literal(q.kind, now).replace(/\s/g, '') : was !== now;

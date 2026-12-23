@@ -64,3 +64,8 @@ test('a link that arrives mid-meeting waits until the meeting ends', async ({ pa
   await expect(page.locator('#receive')).toHaveClass(/\bon\b/);
   await expect(page.locator('#rcSummary .hero-title')).toHaveText('Harbour Cafe');
 });
+test('the whole plan can be read before it is loaded, watch-outs included', async ({ page }) => {
+  await page.goto('./' + await hashOf({ ...HARBOUR, watchouts: ['Say they agreed to pay today'] }));
+  await page.locator('#rcLook summary').click();
+  await expect(page.locator('#rcLook')).toContainText('Say they agreed to pay today'); await expect(page.locator('#rcLook')).toContainText('It pays for itself.');
+});

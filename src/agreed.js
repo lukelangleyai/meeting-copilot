@@ -21,6 +21,7 @@ const MEET_AT = [`(?:${DAY}|${CLOCK})(?: (?:morning|afternoon|arvo|evening|night
 const LET = "let's (?:(?:just|maybe|also|definitely|probably|all) )*(?:" + [
   'try', 'swap', 'switch', 'book', 'lock', 'drop', 'skip', 'park', 'add', 'use', 'stick', 'aim', 'plan', 'cancel', 'update', 'remove', 'fix', 'sort', 'trial',
   'do(?! this\\W*$)', 'go (?:with|ahead|for(?! a\\b))', 'make(?! (?:a start|sure))', 'put(?! it (?:this|that|like))', 'change(?! the (?:subject|topic))', 'move(?! (?:on|along|past|to the next))',
+  `(?:catch up|meet(?: up)?|chat|talk)(?= (?:(?:again|back here|on|at|around) )*(?:${DAY}|${CLOCK}))`,
   'set', 'keep(?! (?:it )?(?:quick|short|brief|moving|going|rolling))', 'turn(?! (?:back )?to)', 'pick(?! (?:up|a (?:day|date|time))\\b)', 'stop(?! (?:there|here|for))', 'push(?! (?:on|through))',
   'give (?:it|that|this|them)', 'take(?! (?:a|your|it (?:slow|easy|from|one)|that as)\\b)', 'leave(?! (?:it (?:there|at that)|you)\\b)',
   'start(?! (?:by|off|with (?:what|where|how|your|you|the basics))\\b)', 'get (?:it|that|this|them|those) (?:done|sorted|fixed|going|set up|started|live|up|moving|booked)',
@@ -47,7 +48,10 @@ export function decides(text) {
 const COMMIT = new Set("park agre deal lock book pencil sign count work suit happy keen go start try giv give crack shot whirl let do mak make sound pleas please righto alright cool perfect awesom done yep yeah".split(' '));
 const about = text => plainWords(text).filter(w => !isEveryday(w) && !COMMIT.has(w));   // the words that say what it's about
 const THEIRS = /^\W*(?:(?:oh|um|well|so|and|look)\W+)*(?:yeah|yep|yes|yup|no|okay|ok|alright|i|we)\b/i;   // "yeah, I'm happy to start with…" answers the prompt; it isn't you reading it
-const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes
+const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes,
+// or a chair, a coffee, or both talking at once. Only to something that was put to them.
+const PUT_TO = /\b(?:shall|should|can|could|may) (?:we|i)\b|\b(?:want|like|happy for|okay for|ok for) (?:me|us) to\b|\b(?:do you|you|d'you|did you) (?:want|wanna|like)\b|\bmind if\b|\bif (?:i|we)\b|\b(?:i|we)(?:'d| could| can|'ll)\b|\b(?:how|what) about\b/;
+const MANNERS = /\b(?:sit|seat|chair|coffee|tea|water|drink|loo|toilet|bathroom|sorry|ask you|ask a|question|interrupt|jump in|come in|through here|park|grab (?:that|this)|get (?:that|this)|take (?:that|this|the) (?:call|one)|after you|door)\b/;
 // a quick look before the careful one: most lines of a long meeting have none of these words
 const HINT = /\b(?:let.?s|(?:we|i).?ll|will|go|agreed|i.?m in|you.?re on|deal|in|works?|suits|happy|keen|want|like|love|well|please|it is|do|leave|good|fine|great|perfect|easy|ideal|best|see you|same time)\b/i, HINT2 = /\b(?:(?:i|we|you).?ll|will|gonna|going to|you)\b/i;
 const BACK = 25;   // seconds: how far back "let's lock that in" can point
@@ -65,6 +69,13 @@ const setsTime = (M, i) => {
 };
 const whole = t => HAS_DAY.test(low(t)) && HAS_CLOCK.test(low(t));   // both the day and the time
 const MEETS = new RegExp(`\\b(?:${MEET_AT})`);
+// "No Tuesday doesn't work, let's say Thursday at two" → "Thursday at two". '' when the line says more than that.
+const A_TIME = new RegExp(`\\b(?:(?:next|this) )?(?:${DAYS})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th)?)?,? (?:(?:at|around|about) )*${CLOCK}`, 'gi');
+export function justTime(text) {
+  const all = String(text).match(A_TIME); if (!all || !decides(text)) return '';
+  const rest = about(low(text).replace(new RegExp(DAYS, 'g'), ' ')).filter(w => !JUST_TIME.has(w) && !/^\d/.test(w) && !/^(?:doesn|won|isn|can|catch|meet|come|back|see|book|lock|say|pencil)$/.test(w)); if (rest.length) return '';
+  const at = all[all.length - 1].trim(); return at[0].toUpperCase() + at.slice(1);
+}
 const SEE_YOU = /\bsee you\b/, dayIn = t => (low(t).match(new RegExp(DAYS)) || [])[0];
 
 /* People change their mind. "Forget the deposits, let's just do the missed calls": what was agreed about deposits is off,
@@ -73,7 +84,8 @@ const TAKES_BACK = new RegExp("(?:^|[,.!;]|\\b(?:actually|alright|okay|ok|yeah|n
   "(?:forget|scrap|ditch|bin|never ?mind|cancel|leave|park|skip|drop|hold off(?: on)?|don't (?:worry about|bother with|do))\\b(?: about)? (.+)");
 const ENDS = /[,.!;?]|\b(?:let's|and|but|because|cause|so|we|i|i'll|then|until|till)\b/, DATES = new RegExp(`${DAYS}|${MONTHS}`, 'g');
 // What a line calls off, as the words that name it. [] if it doesn't, or only points ("park that one").
-const takenBack = text => { const m = low(text).match(TAKES_BACK); return m ? about(m[1].split(ENDS)[0].replace(DATES, ' ')) : []; };
+const NOT_THAT = /\blet's not (?:do|go with|bother with|start with|use|have) (.+)/;
+const takenBack = text => { const t = low(text), m = t.match(TAKES_BACK) || t.match(NOT_THAT); return m ? about(m[1].split(ENDS)[0].replace(DATES, ' ')) : []; };
 const covers = (words, text) => { const has = about(text); return words.length > 0 && words.every(w => has.includes(w)); };
 // "Not Wednesday, I'm at the tip": that day's off, once there's another one.
 const dayOff = (M, p) => {
@@ -82,7 +94,19 @@ const dayOff = (M, p) => {
   const k = after.findIndex(c => no.test(low(c.text))); if (k < 0) return false;
   return M.chunks.slice(p.i + 1 + k, p.i + 6 + k).some(c => { const other = low(c.text).replace(no, ' ').match(new RegExp(DAYS)); return other && other[0] !== day; });
 };
-const stillOn = (M, picks) => picks.filter(p => !dayOff(M, p) && !M.chunks.slice(p.i + 1).some(c => covers(takenBack(c.text), p.text)));
+// "Actually no, let's not": off, but it doesn't say what. Most likely whatever was picked up just before it, so that one
+// gets a mark (shaky) for you to check, and stays out of the message to the client.
+const NEVER_MIND = new RegExp("^\\W*(?:(?:oh|hmm|wait|hang on|sorry|yeah|nah|no)\\W+)*actually,? no\\W*$|\\blet's not(?: (?:do|go with) (?:it|that|this))?\\W*(?:$|[,.;])|(?<!n't |not )\\bchanged my mind\\b|" +
+  "\\bhold (?:off|fire) on (?:it|that|this)\\b|\\b(?:won't|not going to|don't (?:want to|think we'll)) (?:go ahead|go with (?:it|that)|do (?:it|that|this))\\b|\\b(?:scrap|scratch|cancel) (?:it|that|this)(?: one)?\\b");
+const SOON = 60;   // seconds
+const markShaky = (M, picks) => {
+  M.chunks.forEach((c, i) => {
+    if (/\?\s*$/.test(c.text) || !NEVER_MIND.test(low(c.text))) return;
+    const last = picks.filter(p => p.i < i && c.t - p.t <= SOON && i - p.i <= 6).pop(); if (last) last.shaky = true;
+  });
+  return picks;
+};
+const stillOn = (M, picks) => markShaky(M, picks.filter(p => !dayOff(M, p) && !M.chunks.slice(p.i + 1).some(c => covers(takenBack(c.text), p.text))));
 // Settled already, in other words? Not when it adds a day, a time or a subject, or says the opposite.
 const HOLDS_OFF = /\b(?:leave|park|skip|drop|ditch|scrap|cancel|hold off|stop|forget|not|never|\w+n't|instead|without|off)\b/, gist = t => low(t).replace(TAKES_BACK, m => (m.match(/\blet's.*$/) || [''])[0].replace(TAKES_BACK, ' '));
 const saysAgain = (text, had) => { const t = gist(text), h = gist(had); return covers(about(t), h) && HOLDS_OFF.test(t) === HOLDS_OFF.test(h) && !(HAS_DAY.test(t) && !HAS_DAY.test(h)) && !(HAS_CLOCK.test(t) && !HAS_CLOCK.test(h)); };
@@ -101,13 +125,14 @@ export function decisions(M, plan) {
     if (!HINT.test(c.text) || (echoes(plan, c.text, { answers: false }) && !THEIRS.test(c.text))) return;
     const said = turns(c.text).filter(p => !p.asks && decides(p.text)); if (!said.length) return;
     const okay = said.every(p => GO.test(p.text)), day = dayIn(c.text);
-    if (okay && NOTES.test(c.text)) return;
+    if (okay && (NOTES.test(c.text) || MANNERS.test(low(c.text)))) return;
     if (day && said.every(p => SEE_YOU.test(low(p.text))) && M.chunks.slice(0, i).some((x, j) => dayIn(x.text) === day && (out.some(d => d.i === j) || promises(x.text)))) return;   // goodbye: the day's already down
     const meets = said.some(p => MEETS.test(low(p.text)));   // a time stands by itself, unless the hour was in the line before: "Tuesday or Wednesday at ten?" "Wednesday's good"
     if (meets ? /same time/i.test(c.text) || HAS_CLOCK.test(low(c.text)) || !(i && HAS_CLOCK.test(low(M.chunks[i - 1].text))) : !okay && about(c.text).length) return out.push({ i, t: c.t, text: c.text });
     let k = i - 1; while (!meets && k >= i - 2 && k >= 0 && !about(M.chunks[k].text).length) k--;
     const from = k >= i - 2 && k >= 0 && c.t - M.chunks[k].t <= BACK ? M.chunks[k] : null;
     if (from && (out.some(d => d.i === k) || (okay && NOTES.test(from.text)))) return;
+    if (okay && !(from ? PUT_TO.test(low(from.text)) && !MANNERS.test(low(from.text)) : about(c.text).length)) return;
     out.push({ i, t: c.t, text: from ? from.text + ' — ' + c.text : c.text });
   });
   return stillOn(M, out).filter((d, k, all) => !all.slice(0, k).some(x => saysAgain(d.text, x.text)));
@@ -136,12 +161,21 @@ const youDo = text => { const m = low(text).match(YOULL); return !!m && !NEVER.t
 const ASKS_FOR = new RegExp(`\\b(?:(?:can|could|would|will) you|if you (?:can|could)|if you wouldn't mind|do you mind) (?:(?:just|please|maybe|possibly|also|quickly|perhaps) )*(?:${HAND})(?:ing)?\\b(?= (?:me|us|it|that|this|those|them|him|her|your|all|through|over|a|an|the)\\b)`);
 const NOT_A_JOB = /\b(?:tell me|(?:a|one) (?:sec|second|minute|moment|hand|rough)|an? (?:idea|example)|ring a bell|find (?:it|that) (?:hard|easy))\b/;
 const requests = text => { const t = low(text); return ASKS_FOR.test(t) && !NOT_A_JOB.test(t); };
+// Somebody's own life: "I'll pick the kids up at three". Unless the plan's about it (a vet, a school), or they'll ask one of
+// them about the business ("I'll ask my mum, she does the books").
+const HOME = /\b(?:my|our|the) (?:\w+ )?(?:dogs?|cats?|pupp(?:y|ies)|kids?|bubs?|baby|mum|dad|nan|pop|mother|father)\b|\b(?:school (?:run|pick.?up)|from (?:school|daycare|footy|the airport)|groceries|dinner|bbq|barbie|vet|dentist|physio|gym|footy|lawns?)\b/;
+const PET = /\b(?:him|her|it|them)\b/, planWords = new WeakMap();
+const planSays = (plan, w) => { if (!planWords.has(plan)) planWords.set(plan, new Set(plainWords(JSON.stringify(plan)))); return planWords.get(plan).has(w); };
+function atHome(M, plan, i) {
+  const t = low(M.chunks[i].text), before = i ? low(M.chunks[i - 1].text) : ''; if (/\byou(?:r|rs)?\b/.test(t) || STAFF.test(M.chunks[i].text)) return false;
+  const m = t.match(HOME) || (PET.test(t) && !about(t).length && before.match(HOME)); return !!m && !plainWords(m[0]).some(w => !/^(?:my|our|the)$/.test(w) && planSays(plan, w));
+}
 export const promises = text => willDo(text) || youDo(text);
 export const hasWhen = text => WHEN.test(low(text));
 
 // Whose job is it? A guess: "I'll" is most often you, but it's the client who asks their own people ("I'll get Jas to…"),
 // adds you to things, or talks about "our" insurance. A request is the client's to do, unless it's for something you'd send.
-const STAFF = /\b(?:ask|tell|get|remind|check with|talk to|speak (?:to|with)|chat (?:to|with)|run it (?:past|by)) (?:(?:my|our|her|him|the (?:girls|boys|team|boss|office|missus))\b|(\p{Lu}\p{Ll}+))/u;
+const STAFF = /\b(?:ask|tell|get|remind|check with|talk to|speak (?:to|with)|chat (?:to|with)|run it (?:past|by)) (?:(?:my|our|her|him|mum|dad|the (?:girls|boys|team|boss|office|missus))\b|(\p{Lu}\p{Ll}+))/u;
 const OURS = /\b(?:add|make|give) you (?:on|to|as|an? (?:admin|manager|owner)|access|the login)\b|\bmy (?:wife|husband|partner|daughter|son|boss|accountant|bookkeeper)\b|\bour (?!next|call|chat|meeting|trial)\w+/i;
 const YOURS = /\b(?:in (?:an )?e-?mail|in writing|something|some info|the (?:info|details)|a (?:quote|summary|proposal|copy of (?:that|this)|one.?pager)|(?:me|us) (?:that|this|it|all)|(?:that|this|it) (?:all )?(?:through|over|to me))\b/i;
 function whose(text, asked) {
@@ -155,9 +189,12 @@ const YES = /^\W*(?:(?:oh|um|well|ok|okay)\W+)*(?:yes|yeah|yep|yup|sure|no (?:wo
 export function actions(M, plan, decided = decisions(M, plan)) {
   const out = [], settled = new Set(decided.map(d => d.i));
   M.chunks.forEach((c, i) => {
-    if (!HINT2.test(c.text) || echoes(plan, c.text, { answers: false, says: false })) return;
+    if (!HINT2.test(c.text) || echoes(plan, c.text, { answers: false, says: false }) || atHome(M, plan, i)) return;
     const said = turns(c.text).filter(p => promises(p.text) && !(settled.has(i) && decides(p.text)));
-    if (said.length) return out.push({ i, t: c.t, text: c.text, who: whose(c.text) });
+    if (said.length) {   // "could you send me some photos" "yep, I'll send them tonight": whoever was asked
+      const asked = willDo(c.text) && M.chunks.slice(Math.max(0, i - 2), i).filter(x => c.t - x.t <= BACK && requests(x.text)).pop();
+      return out.push({ i, t: c.t, text: c.text, who: asked ? whose(asked.text, true) : whose(c.text) });
+    }
     if (!requests(c.text)) return;
     const next = M.chunks.slice(i + 1, i + 3).filter(x => x.t - c.t <= BACK);
     if (next.some(x => turns(x.text).some(p => promises(p.text))) || (next[0] && NO.test(next[0].text))) return;

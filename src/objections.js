@@ -60,6 +60,15 @@ export function soundsLike(plan, text) {
   return out;
 }
 
+// Second thoughts said out loud: worth a line in the notes even when the plan has no card for them. Not a plain question.
+const HESITATES = ['price', 'think', 'partner', 'burned', 'busy', 'need', 'contract', 'control'].map(k => KINDS.indexOf(k)), DOUBT = .42;
+const PAUSE = /\blet me think\b(?! about| on | it over)/i;   // working out the answer, not putting you off
+const FINE = /(?:\bnot|\bnever|n['’]?t)\b[^,.]{0,14}\b(?:worried|fussed|bothered|burnt|burned|an? (?:issue|problem|worry))\b/i;   // "we're not worried about the price"
+export function hesitates(text) {
+  if (reassures(text) || PAUSE.test(text) || FINE.test(text)) return false;
+  const s = kindsOf(text), top = Math.max(...s); return top >= DOUBT && HESITATES.some(k => s[k] === top) && !/^\W*(?:how|what|is|are|do|does|can|will)\b/i.test(text);
+}
+
 // Spoken lines → one spelling: lower case, contractions spelled out, no punctuation.
 const plainText = t => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\bcan'?t\b/g, 'can not').replace(/\bwon'?t\b/g, 'will not')
   .replace(/n't\b/g, ' not').replace(/\b(do|does|did|is|are|was|were|have|has|would|could|should)nt\b/g, '$1 not').replace(/'s\b/g, ' is').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/'d\b/g, ' would').replace(/'m\b/g, ' am').replace(/'/g, '');

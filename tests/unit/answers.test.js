@@ -143,3 +143,9 @@ test('two different answers, well apart: the earlier one is kept, to check again
   const quick = play(plan, ['are you open Sundays', 'yeah we do Sundays', "actually no we don't do Sundays anymore"]);
   assert.equal(quick.was[0], undefined, 'put right in the same breath: nothing to check');
 });
+test('hours put right a moment later: the new ones are kept, for an open-or-closed box too', () => {
+  const ask = 'Saturday: open or closed?', first = ['are you open Saturdays', 'we do nine till three on Saturdays'];
+  assert.match(heard(ask, ...first, "oh no sorry, actually it's nine till two on Saturdays now"), /nine till two/);
+  assert.match(heard(ask, ...first, 'okay', "actually no, scratch that, it's nine till two"), /nine till two/);
+  assert.match(heard(ask, ...first, 'yeah nine till three'), /nine till three/);
+});

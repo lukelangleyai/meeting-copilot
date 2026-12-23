@@ -66,3 +66,13 @@ for (const [name, use] of [['phone', {}], ['laptop', { viewport: { width: 1440, 
     });
   });
 }
+test('Escape on the consent screen goes back; nothing starts', async ({ page }) => {
+  await page.goto('./'); await page.locator('#btnStart').click(); await expect(page.locator('#consent')).toHaveClass(/\bon\b/);
+  await page.keyboard.press('Escape'); await expect(page.locator('#home')).toHaveClass(/\bon\b/); expect(await page.evaluate(() => window.__speech.starts)).toBe(0);
+});
+test('a topic with nothing special to say shows once, not twice', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('smc.plan.v1', JSON.stringify({ title: 'Harbour Cafe', checklist: [{ id: 'a', label: 'Agree next step' }, { id: 'b', label: 'Hours', say: 'When are you open?' }] })));
+  await page.goto('./'); await startMeeting(page);
+  await expect(page.locator('#lvNow')).toHaveText('Agree next step'); await expect(page.locator('.now-say')).toBeHidden();
+  await page.locator('#lvNext').click(); await expect(page.locator('#lvSay')).toBeVisible();
+});

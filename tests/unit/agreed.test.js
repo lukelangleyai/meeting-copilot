@@ -138,3 +138,43 @@ test('settled twice is listed once, unless the second time adds something', () =
 test('"park that one": the line says what was parked', () => {
   assert.deepEqual(decided("while you're at it could you do the flyers for the school fete", "let's park that one and get the first thing right"), ["while you're at it could you do the flyers for the school fete — let's park that one and get the first thing right"]);
 });
+test('taken back in passing ("actually no, let\'s not"): still in the notes with a mark, but not sent to the client', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], followUp: 'Agreed:\n{decisions}\nMe:\n{actions}' });
+  for (const back of ["actually no, let's not", "nah I've changed my mind", "nah I've changed my mind, we won't go ahead", 'actually hold off on that', "on second thoughts we're not going to do that", 'hang on, scrap that', "actually no"]) {
+    const { notes, follow } = MC.buildNotes(meet("let's go with the monthly plan", 'righto', back), plan);
+    assert.match(notes, /- \(taken back\? check\) let's go with the monthly plan/, back); assert.ok(!follow.includes('monthly'), back + ' → ' + follow);
+  }
+  const { follow } = MC.buildNotes(meet("I'll email you the contract tonight", "actually no, let's not"), plan); assert.ok(!follow.includes('contract'), follow);
+});
+test('…but only what came just before it, and not when it is about something else', () => {
+  for (const t of ["should we hold off on that?", 'leave it with me', 'no worries', "let's not forget the photos", 'no', "I haven't changed my mind"])
+    assert.ok(!MC.decisions(meet("let's go with the monthly plan", t), PLAN)[0].shaky, t);
+  const [a, b] = MC.decisions(meet("let's start with the reminders", "and let's go with the monthly plan", 'actually scrap that'), PLAN); assert.ok(!a.shaky && b.shaky);
+  assert.ok(!MC.decisions(meet([5, "let's go with the monthly plan"], [300, "actually no, let's not"]), PLAN)[0].shaky, 'minutes later');
+});
+test('"no, let\'s not do deposits" takes the deposits off', () => {
+  assert.deepEqual(decided("let's start with the deposits", 'righto', "no let's not do the deposits"), ["no let's not do the deposits"]);
+});
+test('a promise that answers your request is theirs', () => {
+  assert.deepEqual(jobs('could you send me some photos of the shop', "yep I'll send you those tonight"), ["Them: yep I'll send you those tonight"]);
+  assert.deepEqual(jobs('can you send me something in writing', "yep I'll send you that tonight"), ["Me: yep I'll send you that tonight"]);
+});
+test('"go for it" counts when it answers something put to them, not a chair, a coffee or a sorry', () => {
+  assert.deepEqual(decided('shall we start with the missed calls', 'yeah go for it'), ['shall we start with the missed calls — yeah go for it']);
+  assert.deepEqual(decided('want me to fix the hours on Google then', 'go ahead'), ['want me to fix the hours on Google then — go ahead']);
+  for (const lines of [['go for it, do you want a coffee'], ['do you mind if I sit here', 'sure, go for it'], ['mind if I grab a seat', 'go for it, do you want a coffee'], ['we get a lot of walk-ins', 'oh sorry go ahead'], ['can I ask you something', 'yeah go for it'], ['it was a busy week at the shop', 'go ahead']])
+    assert.deepEqual(decided(...lines), [], lines.join(' / '));
+});
+test('promises: not what somebody is doing at home, unless it is what the meeting is about', () => {
+  for (const lines of [["my dog is going to the vet next week, I'll take him Friday"], ["I'll pick the kids up at three tomorrow"], ["the dog's at the vet", "I'll take him home tonight"], ["I'll cook dinner tonight"]]) assert.deepEqual(jobs(...lines), [], lines.join(' / '));
+  assert.deepEqual(jobs("I'll ask my mum tonight, she does the books"), ["Them: I'll ask my mum tonight, she does the books"]);
+  assert.deepEqual(jobs("I'll ask mum for the login"), ["Them: I'll ask mum for the login"]);
+  assert.deepEqual(jobs("the kids are off school", "I'll send you the photos tonight"), ["Me: I'll send you the photos tonight"]);
+  const vet = MC.cleanPlan({ title: 'Harbour Vet', checklist: [{ label: 'Dog photos for the vet page' }] });
+  assert.equal(MC.actions(meet("I'll take a photo of the dog for the vet page Friday"), vet).length, 1);
+});
+test('"let\'s catch up Tuesday at ten" is a time agreed; "let\'s catch up soon" isn\'t', () => {
+  for (const t of ["let's catch up Tuesday at ten", "let's catch up again on Tuesday at ten", "let's meet Thursday at two", "let's chat next week", "let's meet up on Friday then"]) assert.deepEqual(decided(t), [t], t);
+  for (const t of ["let's catch up soon", "let's meet the team", "let's chat about the hours", "let's talk about Tuesday"]) assert.deepEqual(decided(t), [], t);
+  assert.deepEqual(decided("let's catch up again Tuesday at ten", 'Tuesday is no good for me, can we do Thursday instead', 'Thursday at 2pm works'), ['Thursday at 2pm works']);
+});

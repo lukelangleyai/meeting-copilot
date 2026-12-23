@@ -118,3 +118,17 @@ test('a correction still lands when the page was refreshed just before it', () =
   MC.hearLine(back, plan, "no hang on it's more like six now", 'speech', T0 + 12000); assert.match(back.answers[0], /six/);
   assert.deepEqual(MC.parseDraft({ title: 't', m: { start: T0, chunks: [], got: { 0: 'x', 1: { at: -4 } }, was: { 0: { a: 1 } } } }).m.got, {}, 'mangled: left out');
 });
+test('a hesitation with no card for it still gets into the notes, in their words', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], objections: [{ title: 'Is it a lock-in contract?', answer: 'No.' }] }), M = MC.newMeeting(1.8e12); let t = 1.8e12;
+  for (const l of ["that's a bit steep for us", 'the driveway is a bit steep', "I'd have to talk it over with my husband", 'my husband does the books', 'is there a contract', 'how much is it', "we're not worried about the price", "I haven't been burnt before", 'uh let me think, maybe a dozen']) MC.hearLine(M, plan, l, 'speech', t += 6e4);
+  const said = MC.buildNotes(M, plan, t).notes.split('OBJECTIONS THAT CAME UP\n')[1];
+  assert.equal(said, `- "that's a bit steep for us" (1:00)\n- "I'd have to talk it over with my husband" (3:00)\n- Is it a lock-in contract? (5:00)`);
+});
+test('"Agree next step" needs a day or a deal: sending something tonight isn\'t one', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Agree next step' }] });
+  const ticks = (...lines) => { const M = MC.newMeeting(1.8e12); let t = 1.8e12; for (const l of [...lines, 'righto', 'cheers']) MC.hearLine(M, plan, l, 'speech', t += 6e3); return Object.keys(M.done).length; };
+  assert.equal(ticks("okay I'll text you a summary tonight"), 0); assert.equal(ticks("I'll come back Thursday with the tablet"), 1); assert.equal(ticks("let's catch up Tuesday at ten"), 1);
+});
+test('an old backup with no id gets the same one every time it is read', () => {
+  const d = { m: { start: 1.8e12, chunks: [] } }; assert.equal(MC.parseDraft(d).m.id, MC.parseDraft(d).m.id);
+});

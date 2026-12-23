@@ -86,27 +86,30 @@ export function restoreNote(note, at, ls) {
 /* ===================== the meeting that's running =====================
    Kept so a closed tab or a phone call doesn't lose it (text only, never audio). */
 // true = backed up. false = couldn't (storage full or blocked): the page says so. null = nothing worth keeping yet.
-export function saveDraft(M, plan, ended, ls, now = Date.now()) {
-  if (!M || !M.consent || !hasContent(M)) return null;
+// empty: keep it even before a word is heard. The Android app does, so it can find its way back if the page is closed.
+export function saveDraft(M, plan, ended, ls, now = Date.now(), empty = false) {
+  if (!M || !M.consent || !(empty || hasContent(M))) return null;
   return writeJSON(KEYS.live, { title: plan.title, ended: !!ended, seen: now, plan, m: M }, ls);
 }
 // The plan copy is cleaned like any stored plan; a backup without one (or with a broken one) gets plan: null.
-export function loadDraft(ls) {
+export function loadDraft(ls, empty = false) {
   const raw = readJSON(KEYS.live, ls), d = parseDraft(raw);
-  if (!d) return null;
+  if (!d || !(empty || hasContent(d.m))) return null;
   d.plan = cleanPlan(raw.plan);
   if (d.plan) d.title = d.plan.title;
   return d;
 }
-export const clearDraft = ls => remove(KEYS.live, ls);
+// id: only if it's that meeting's. Another tab may have left somebody else's here.
+const backupIs = (id, ls) => { const d = loadDraft(ls, true); return !d || d.m.id === id; };
+export const clearDraft = (ls, id) => (id === undefined || backupIs(id, ls)) && remove(KEYS.live, ls);
 // The meeting's over: its notes go in with the rest and its backup goes. On a nearly full phone the backup itself can
 // be what's in the way, so move it aside for a second try; if that fails too it goes back, and nothing is lost.
 export function fileNote(note, ls) {
-  let ok = putNote(note, ls);
-  if (!ok) {
+  let ok = putNote(note, ls); const own = backupIs(note.id, ls);
+  if (!ok && own) {
     let raw = null; try { raw = local(ls).getItem(KEYS.live); } catch {}
     if (raw) { clearDraft(ls); ok = putNote(note, ls); if (!ok) try { local(ls).setItem(KEYS.live, raw); } catch {} }
   }
-  if (ok) clearDraft(ls);
+  if (ok && own) clearDraft(ls);
   return ok;
 }

@@ -93,6 +93,8 @@ main:focus { outline: none; }                 /* focus lands here when the scree
   padding: 10px; margin: 0 -10px; border-radius: calc(var(--r-btn) + 10px);
   background: rgba(19, 19, 18, .95); box-shadow: 0 0 0 1px var(--hair), 0 -12px 28px rgba(0, 0, 0, .6); }
 .actions-sticky > .btn { padding: 0 12px; white-space: nowrap; }
+.actions-sticky:has(> .error:not(:empty)) { flex-wrap: wrap; }
+.actions-sticky > .error { flex: 0 0 100%; padding: 2px 6px; }
 
 /* ---------- boxes to type in ---------- */
 textarea, input[type=text] { width: 100%; background: var(--surface-1); border: 1px solid transparent; border-radius: var(--r-btn);
@@ -497,9 +499,10 @@ details[open] > summary .chev { transform: rotate(90deg); }
 }
 @media (min-width: 1100px) {
   body:has(#editor.on) { --wide: 1180px; }
-  #editor.on { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); gap: 16px 48px; align-items: start; align-content: start; }
+  #editor.on { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); gap: 16px 48px; align-items: start; align-content: start; grid-auto-flow: dense; }
   #editor > :not(.col) { grid-column: 1 / -1; }
-  .ed-side { position: sticky; top: 24px; }
+  .ed-side { position: sticky; top: 24px; grid-column: 2; }
+  .ed-main { grid-column: 1; }
   .ed-side .pf-advanced { border-top: 0; padding: 4px 16px; background: var(--surface-1); border-radius: var(--r-group); }
   .ed-side .pf-advanced[open] { padding-bottom: 16px; }
   .ed-side textarea { background: var(--surface-2); }
