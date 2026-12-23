@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 
-const FAKE_SPEECH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-speech.js');
+export const FAKE_SPEECH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-speech.js');
 
 export const test = base.extend({
   // Every page: fake speech, "Leave site?" accepted, and any console error, page error or CSP violation fails the test.

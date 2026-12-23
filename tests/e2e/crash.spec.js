@@ -5,10 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import { test, expect, startMeeting, listening, say, endMeeting } from './helpers.js';
-import { fileURLToPath } from 'node:url';
-
-const FAKE_SPEECH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-speech.js');
+import { test, expect, startMeeting, listening, say, endMeeting, FAKE_SPEECH } from './helpers.js';
 
 // The same browser Playwright runs headless: it sits beside the full one.
 function headlessShell() {

@@ -42,7 +42,7 @@ const disk = openDisk(reach('localStorage'), reach('indexedDB'), Object.values(s
 storage.useDisk(disk);
 let isReady = false;
 const ready = Promise.race([
-  disk.restore().then(newer => { if (newer) { plan = storage.loadPlan(); if (screenNow() === 'home') renderHome(); } }),
+  disk.restore().then(newer => { if (newer) plan = storage.loadPlan(); if ((newer || !storage.works()) && screenNow() === 'home') renderHome(); }),
   new Promise(res => setTimeout(res, 2000))
 ]).then(() => { isReady = true; });
 document.addEventListener('click', e => {
@@ -456,7 +456,11 @@ function openType(on, focus = true) {
 $('#btnType').onclick = () => openType(!$('#typeRow').classList.contains('on'));
 const typed = () => { const v = $('#typeIn').value.slice(0, 1000); $('#typeIn').value = ''; if (M) addLine(v, 'typed'); };
 $('#typeGo').onclick = typed;
-$('#typeIn').addEventListener('keydown', e => { if (e.key === 'Enter') typed(); if (e.key === 'Escape') { openType(false); $('#btnType').focus(); } });
+$('#typeIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') typed();
+  if (e.key !== 'Escape') return;
+  openType(false); $('#btnType').focus(); if (document.activeElement === e.target) $('#live').focus({ preventScroll: true });   // wide screens have no Type button: back to the shortcuts either way
+});
 
 function mark() { if (markMoment(M)) { toast('Marked at ' + mmss(elapsedOf(M))); backup(); } }
 $('#btnFlag').onclick = mark;
