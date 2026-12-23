@@ -4,6 +4,9 @@ import { elapsed } from './meeting.js?v=28';
 import { decisions as agreed, actions as jobs } from './agreed.js?v=28';
 import { splitQuestion } from './plan.js?v=28';
 
+const OWNER = /^- \[(Luke|Me|Them)\??\] /;
+const bare = l => l.replace(/ \(\d+:\d\d\)$/, '').replace(OWNER, '- ');   // a picked line as it goes in the follow-up: no owner, no time
+
 // Stretches it wasn't hearing (paused, no internet, the app closed) as [{ i: before line i, n: seconds, closed }].
 // The transcript shows them, so it never looks complete when it isn't.
 const MIN_GAP = 10;
@@ -56,7 +59,7 @@ export function buildNotes(M, plan, now = Date.now(), { me = '' } = {}) {
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
     '', 'OBJECTIONS THAT CAME UP', ...(objs.length ? objs : ['- none'])
   ].join('\n');
-  const strip = a => a.map(l => l.replace(/ \(\d+:\d\d\)$/, '').replace(/^- \[(Luke|Me|Them)\?\] /, '- ')).join('\n') || '- [add]';
+  const strip = a => a.map(bare).join('\n') || '- [add]';
   const name = greetName(plan.who);
   const follow = (plan.followUp || '').replace(/\[(?:their |client'?s? |first )*name\]/gi, m => name || m).replace(/\[your name\]/gi, m => me || m).replaceAll('{decisions}', () => strip(decisions)).replaceAll('{actions}', () => strip(actions.filter(a => a.startsWith('- [Me?]'))));
   const gapAt = i => missed.filter(g => g.i === i).map(g => `(${g.closed ? 'app closed' : 'not listening'} for ${howLong(g.n)})`);
@@ -95,37 +98,74 @@ ${((arr(watchouts).length ? 'MY WATCH-OUTS\n' + arr(watchouts).map(w => '- ' + w
 /* ===================== notes view: text → cards ===================== */
 // The text stays the record (it's what's saved and copied); cards are just a clearer view of it, so Luke's edits show up.
 export const NOTE_ICONS = [[/^MUST/, 'i-check'], [/^CONFIRMED/, 'i-help'], [/^MARKED/, 'i-flag'], [/^DECISION/, 'i-star'], [/^ACTION/, 'i-list'], [/^OBJECTION/, 'i-shield']];
+const NONE = /^[-•]\s*(\(none picked up\)|none)$/;
 const isHead = l => /[A-Z]{3}/.test(l) && !/[a-z]/.test(l.replace(/\(.*\)/, ''));
-// Notes text → { meta: 'date · mins · Disclosure given', cards: [{ head, name, hint, icon, count, lines }] }
+// Notes text → { meta: 'date · mins · Disclosure given', cards: [{ head, name, hint, icon, count, lines, at, picked }] }
+// at: each line's place in the text. picked: the app picked these lines out, so they can be taken out or handed over.
 export function parseNotes(text) {
-  const blocks = String(text).split(/\n\s*\n/).map(b => b.split('\n').filter(l => l.trim())).filter(b => b.length);
+  const blocks = []; let block = null;
+  String(text).split('\n').forEach((l, n) => {
+    if (!l.trim()) { block = null; return; }
+    if (!block) blocks.push(block = Object.assign([], { from: n }));
+    block.push(l);
+  });
   let meta = '';
   if (blocks.length && !blocks[0].slice(1).some(isHead) && blocks[0].length <= 4 && isHead(blocks[0][0])) {
     meta = blocks.shift().slice(1).map(l => l.replace(/^Disclosure given: yes.*$/, 'Disclosure given').replace(/^Disclosure given: no.*$/, 'No disclosure')).join(' · ');
   }
   const cards = blocks.map(b => {
-    const head = isHead(b[0]) ? b.shift() : '';
+    const head = isHead(b[0]) ? b.shift() : '', first = b.from + (head ? 1 : 0);
     const m = head.match(/^(.*?)\s*(?:\((.*)\))?$/), name = m ? m[1] : '', hint = m && m[2] ? m[2] : '';
     const icon = (NOTE_ICONS.find(([re]) => re.test(head)) || [, 'i-info'])[1];
     const all = b.filter(l => /^[✓✗] /.test(l)).length, ok = b.filter(l => /^✓ /.test(l)).length;
     const got = /^CONFIRMED/.test(head) ? b.filter(l => !/\(not captured — check\)/.test(l)).length : -1;
     const count = all ? `${ok} of ${all}` : got >= 0 ? `${got} of ${b.length}` : '';
-    return { head, name, hint, icon, count, lines: b };
+    return { head, name, hint, icon, count, lines: [...b], at: b.map((l, i) => first + i), picked: /^(DECISION|ACTION)/.test(head) };
   });
   return { meta, cards };
 }
 // One notes line → its list item HTML (escaped), with ticks, flags, owner tags and timestamps picked out.
-export function noteLineHtml(l) {
-  let cls = '', mk = 'dot', t = l;
+// n: its place in the text, for a line that can be taken out (×) or handed to the other person (tap the tag).
+export function noteLineHtml(l, n = -1) {
+  let cls = '', mk = 'dot', t = l; const fix = n >= 0 && !NONE.test(l);
   if (/^✓ /.test(t)) { mk = 'ok'; t = t.slice(2); } else if (/^✗ /.test(t)) { mk = 'no'; cls = 'miss'; t = t.slice(2); } else t = t.replace(/^[-•]\s*/, '');
-  if (/^\(none picked up\)$|^none$/.test(t)) cls = 'none';
+  if (NONE.test(l)) cls = 'none';
   const h = esc(t)
     .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
     .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
     .replace(/ \(heard — check\)$/, ' <span class="soft">· heard, check</span>')
-    .replace(/^\[(Luke|Me|Them)\?\] /, '<span class="tag">$1?</span> ')
+    .replace(/^\[(Luke|Me|Them)(\??)\] /, (m, who, q) => fix ? `<button class="tag" data-own="${n}" aria-label="${who}${q || '.'} Change to ${who === 'Them' ? 'me' : 'them'}">${who}${q}</button> ` : `<span class="tag">${who}${q}</span> `)
     .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
-  return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span></li>`;
+  const cut = fix ? `<button class="cut" data-cut="${n}" aria-label="Take out: ${esc(bare(l).slice(2))}"><svg class="ico"><use href="#i-x"/></svg></button>` : '';
+  return `<li class="${cls}"><span class="mk ${mk}"></span><span>${h}</span>${cut}</li>`;
+}
+
+/* ---------- putting a wrong pick right ---------- */
+const picksIn = notes => parseNotes(notes).cards.filter(c => c.picked).flatMap(c => c.at.filter((n, i) => !NONE.test(c.lines[i])));
+const MINE = /^- \[(Luke|Me)\??\] /;
+// The follow-up draft only ever loses or gains that exact line, so whatever was typed there stays.
+function without(follow, l) {
+  const f = follow.split('\n'), i = OWNER.test(l) ? f.lastIndexOf(bare(l)) : f.indexOf(bare(l)); if (i < 0) return follow;
+  if (/^- /.test(f[i - 1] || '') || /^- /.test(f[i + 1] || '')) f.splice(i, 1); else f[i] = '- [add]';
+  return f.join('\n');
+}
+// Takes out line n of the notes: something it picked up that wasn't a decision or a promise. → { notes, follow }
+export function dropPicked(notes, follow, n) {
+  if (!picksIn(notes).includes(n)) return { notes, follow };
+  const lines = notes.split('\n'), l = lines[n], only = isHead(lines[n - 1]) && !(lines[n + 1] || '').trim();
+  lines.splice(n, 1, ...(only ? ['- none'] : []));
+  return { notes: lines.join('\n'), follow: without(follow, l) };
+}
+// Line n is the other person's job. No question mark any more: that's been decided. The follow-up lists only yours.
+export function swapOwner(notes, follow, n) {
+  const lines = notes.split('\n'), l = lines[n];
+  if (!picksIn(notes).includes(n) || !OWNER.test(l)) return { notes, follow };
+  const mine = MINE.test(l); lines[n] = l.replace(OWNER, mine ? '- [Them] ' : '- [Me] ');
+  if (mine) return { notes: lines.join('\n'), follow: without(follow, l) };
+  const f = follow.split('\n'), add = f.lastIndexOf('- [add]');
+  const after = Math.max(-1, ...lines.filter((x, i) => i !== n && MINE.test(x)).map(x => f.lastIndexOf(bare(x))));   // next to your other jobs
+  if (f.includes(bare(l))) { /* it's in there already */ } else if (after >= 0) f.splice(after + 1, 0, bare(l)); else if (add >= 0) f[add] = bare(l);
+  return { notes: lines.join('\n'), follow: f.join('\n') };
 }
 // A plan fact "Phone: 0400 000 000" → { label: 'Phone', value: '0400 000 000', icon: 'i-phone' }
 export const FACT_ICONS = [[/^[^:]*(hour|open|closed)/i, 'i-clock'], [/^[^:]*(phone|mobile|call)/i, 'i-phone'], [/^[^:]*(insta|facebook|tiktok|social)/i, 'i-camera'],

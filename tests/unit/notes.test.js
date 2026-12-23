@@ -198,6 +198,53 @@ test('noteLineHtml: ticks, flags, owner tags and times, always escaped', () => {
   assert.equal(MC.noteLineHtml('- <img src=x onerror=alert(1)>'), '<li class=""><span class="mk dot"></span><span>&lt;img src=x onerror=alert(1)&gt;</span></li>');
 });
 
+/* ---------- putting a wrong pick right: gone, or the other person's job ---------- */
+const lineOf = (notes, re) => notes.split('\n').findIndex(l => re.test(l));
+const picked = () => MC.buildNotes(demoMeeting(), PLAN);
+
+test('picked lines can be taken out or handed over; the rest of the notes can\'t', () => {
+  const { notes } = picked(), all = notes.split('\n');
+  const { cards } = MC.parseNotes(notes);
+  for (const c of cards) assert.deepEqual(c.at.map(n => all[n]), c.lines, 'each line knows where it is in the text');
+  assert.deepEqual(cards.filter(c => c.picked).map(c => c.name), ['DECISIONS', 'ACTIONS / PROMISES']);
+  const act = MC.noteLineHtml('- [Them?] Send a "pic" (2:10)', 31);
+  assert.match(act, /<button class="tag" data-own="31" aria-label="Them\? Change to me">Them\?<\/button>/);
+  assert.match(act, /<button class="cut" data-cut="31" aria-label="Take out: Send a &quot;pic&quot;">/);
+  assert.match(MC.noteLineHtml('- [Me] Call her', 4), /aria-label="Me. Change to them">Me<\/button>/);
+  assert.ok(!/data-own/.test(MC.noteLineHtml('- Go with 12A (1:10)', 20)) && /data-cut="20"/.test(MC.noteLineHtml('- Go with 12A (1:10)', 20)));
+  assert.ok(!/<button/.test(MC.noteLineHtml('- (none picked up)', 20)) && !/<button/.test(MC.noteLineHtml('- none', 20)));
+});
+
+test('take out a wrong pick: gone from the notes and from the follow-up draft', () => {
+  const { notes, follow } = picked(), r = MC.dropPicked(notes, follow, lineOf(notes, /Instagram link/));
+  assert.ok(/Instagram link/.test(follow) && !/Instagram link/.test(r.notes + r.follow));
+  assert.match(r.notes, /check owners\)\n- \[Them\?\]/, 'the other one stays');
+  assert.match(r.follow, /What I'm doing next:\n- \[add\]\n/, 'nothing left in that list: say so, rather than send a gap');
+  const last = MC.dropPicked(notes, follow, lineOf(notes, /^- .*let's do that/));
+  assert.match(last.notes, /DECISIONS \(auto-picked — check\)\n- none\n\nACTIONS/);
+  assert.equal(last.notes.split('\n').length, notes.split('\n').length);
+});
+
+test('whose job it is: swapped with a tap, and the follow-up only lists yours', () => {
+  const { notes, follow } = picked(), n = lineOf(notes, /send me the screenshot/i), mine = lineOf(notes, /Instagram link/);
+  const a = MC.swapOwner(notes, follow, n);
+  assert.match(a.notes.split('\n')[n], /^- \[Me\] /, 'decided, so no question mark');
+  assert.match(a.follow, /doing next:\n- .*Instagram link.*\n- .*screenshot.*\n\n/i);
+  assert.deepEqual(MC.swapOwner(a.notes, a.follow, n), { notes: a.notes.replace(/\[Me\] /, '[Them] '), follow });
+  const b = MC.swapOwner(notes, follow, mine);   // the only one of yours becomes theirs, and back
+  assert.match(b.follow, /doing next:\n- \[add\]\n/);
+  assert.match(MC.swapOwner(b.notes, b.follow, mine).follow, /doing next:\n- .*Instagram link/);
+  assert.match(MC.swapOwner(notes.replace('[Me?]', '[Luke?]'), follow, mine).notes, /- \[Them\] .*Instagram/, 'notes from an old version');
+});
+
+test('a follow-up you\'ve worked on keeps every word you typed', () => {
+  const { notes, follow } = picked(), mine = lineOf(notes, /Instagram link/);
+  const edited = follow.replace(/- .*Instagram link.*/, '- Fix that Instagram link for you') + '\nPS: loved the coffee';
+  assert.equal(MC.dropPicked(notes, edited, mine).follow, edited); assert.equal(MC.swapOwner(notes, edited, mine).follow, edited);
+  assert.equal(MC.swapOwner(notes, 'Hi Sam, great to meet you.', lineOf(notes, /screenshot/)).follow, 'Hi Sam, great to meet you.');
+  for (const n of [-1, 0, 3, 9999]) assert.deepEqual([MC.dropPicked(notes, follow, n), MC.swapOwner(notes, follow, n)], [{ notes, follow }, { notes, follow }], 'only a picked line');
+});
+
 test('factParts: "Label: value" facts get a label and a fitting icon', () => {
   assert.deepEqual(MC.factParts('Phone: 0400 000 000'), { label: 'Phone', value: '0400 000 000', icon: 'i-phone' });
   assert.deepEqual(MC.factParts('Hours (Google): Tue–Fri 9am–7pm'), { label: 'Hours (Google)', value: 'Tue–Fri 9am–7pm', icon: 'i-clock' });

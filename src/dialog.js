@@ -44,6 +44,7 @@ export function toast(msg, { act = '', run: f = null } = {}) {
   $('#toast').classList.add('on');
   timer = setTimeout(gone, act ? 9000 : Math.max(2800, msg.length * 65));
 }
+export const untoast = () => gone();   // what it offered to undo has moved on
 $('#toastAct').addEventListener('click', () => { const f = run; gone(); if (f) f(); });
 for (const ev of ['pointerenter', 'focusin']) $('#toast').addEventListener(ev, () => clearTimeout(timer));
 for (const ev of ['pointerleave', 'focusout']) $('#toast').addEventListener(ev, () => { clearTimeout(timer); timer = setTimeout(gone, 4000); });

@@ -340,7 +340,7 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .note-cards { display: grid; gap: 10px; }
 .note-items { list-style: none; display: grid; gap: 9px; margin-top: 12px; }
 .note-items li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--t-md); line-height: 1.42; }
-.note-items li > :last-child { min-width: 0; overflow-wrap: anywhere; }
+.note-items li > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .note-items .mk { flex: 0 0 16px; height: 16px; margin-top: 3px; border-radius: 50%; position: relative; box-shadow: inset 0 0 0 1.5px var(--text-3); }
 .note-items .mk.dot { box-shadow: none; }
 .note-items .mk.dot::before { content: ""; position: absolute; left: 5.5px; top: 5.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); }
@@ -352,6 +352,12 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .note-items .soft, .note-items .ts, .soft { color: var(--text-3); }
 .note-items .ts { font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
 .note-items .tag { margin-right: 2px; vertical-align: 1px; max-width: none; }
+.note-items.picks { gap: 15px; }
+.note-items button.tag { position: relative; border: 0; overflow: visible; background: var(--surface-3); color: var(--text); }
+.note-items button.tag::after { content: ""; position: absolute; inset: -8px -10px -8px -26px; }   /* easier to hit than it looks */
+.cut { flex: 0 0 44px; display: grid; place-items: center; height: 36px; margin: -7px -14px -8px -4px; border: 0; border-radius: 12px; background: none; color: var(--text-3); }
+.cut .ico { width: 18px; height: 18px; }
+.cut:active { background: var(--surface-3); color: var(--text); }
 .sheet { min-height: 34vh; font-size: var(--t-md); line-height: 1.6; }
 .tile-write { display: flex; flex-direction: column; gap: 10px; }
 .tile-write .sheet { min-height: 14rem; padding: 4px 0 10px; background: none; border: 0; border-radius: 0; field-sizing: content; }
@@ -417,8 +423,9 @@ details[open] > summary .chev { transform: rotate(90deg); }
   .btn-tonal:hover, .btn-end:hover, .quick button:hover, .live-bar .btn-icon:hover, .tile-write .btn:hover { background: var(--surface-3); }
   .now .btn-tonal:hover, .choices button:hover, .ask .btn-tonal:hover, .mic-help .btn:hover { background: #383631; }
   .choices button.other:hover, .quick .more:hover { background: rgba(255, 248, 235, .06); }
-  .btn-quiet:not(.btn-danger):hover, .btn-icon-quiet:hover, .facts summary:hover, .pf-advanced summary:hover { color: var(--text); }
+  .btn-quiet:not(.btn-danger):hover, .btn-icon-quiet:hover, .cut:hover, .facts summary:hover, .pf-advanced summary:hover { color: var(--text); }
   .btn-quiet.btn-danger:hover { color: #ff9f99; }
+  .note-items button.tag:hover { background: #383631; }
   .steps button:hover, .list button.row-main:hover, .answers li.upcoming:hover { background: rgba(255, 248, 235, .035); }
 }
 
@@ -455,6 +462,7 @@ details[open] > summary .chev { transform: rotate(90deg); }
 
   #review.on { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   .rv-side { position: sticky; top: 24px; }
+  body:has(#review.on) .toast { left: calc(50% - min(var(--wide), 100%) / 4); bottom: 24px; }   /* under the notes, clear of Done */
 
   .live-top { padding-top: 16px; }
   .live-sub { flex-direction: row; align-items: center; gap: 32px; }

@@ -3830,6 +3830,48 @@ seller-ask	can you send me your logo when you get a chance
 seller-ask	could you email me a couple of photos of the shop
 seller-ask	can you text me the address and I'll put it in
 seller-ask	would you be able to send me your price list
+seller-ask	can you send me the screenshot
+seller-ask	can you send me a screenshot
+seller-ask	send me a screenshot
+seller-ask	send me the screenshot when you get a sec
+seller-ask	can you send me the screenshots tonight
+seller-ask	could you send me those screenshots
+seller-ask	would you mind sending me a screenshot of the insights page
+seller-ask	can you send me the photos
+seller-ask	can you send me some photos
+seller-ask	could you send me a few photos of your work
+seller-ask	send me your best three photos
+seller-ask	can you send us the logo
+seller-ask	could you send us your logo and your colours
+seller-ask	send me the logo as a file if you've got it
+seller-ask	can you send me the before photos
+seller-ask	would you mind sending me the before and after pics
+seller-ask	can you send me the pics from last week
+seller-ask	can you flick me a photo of the front of the shop
+seller-ask	can you flick me your menu
+seller-ask	flick me a pic of the sign and I'll sort it
+seller-ask	can you send me the menu so I can check the prices
+seller-ask	can you send me your price list so I can load it in
+seller-ask	could you send me a copy of your flyer
+seller-ask	can you send me the link to your booking page
+seller-ask	send me the link to your page and I'll have a look
+seller-ask	can you send me the roster so I know who's on
+seller-ask	can you send me the right opening hours and I'll update them
+seller-ask	could you send me the numbers from google
+seller-ask	can you send me last month's numbers
+seller-ask	can you text me a photo of it
+seller-ask	can you email me the logo
+seller-ask	could you email me the photos tonight
+seller-ask	when you get home can you send me that photo
+seller-ask	if you send me the photos I'll put them up
+seller-ask	if you can send me the logo I'll do the rest
+seller-ask	can you get me that screenshot before Friday
+seller-ask	can you send me the text the customer got
+seller-ask	can you send me the last few messages you got
+seller-ask	could you send me the review so I can reply to it
+seller-ask	would you be able to send me the video
+seller-ask	can you send me the names of the staff
+seller-ask	can you send me the address of the other shop
 seller-ask	if you could send me your opening hours that'd be great
 seller-ask	can you flick me the login page so I can see what it looks like
 seller-ask	could you forward me one of those emails
@@ -3917,6 +3959,18 @@ seller-says	people can opt out any time
 seller-says	we don't sell anything to anybody
 seller-says	your customers' details stay with you
 says-no	I don't need it in writing
+says-no	we don't need it in writing
+says-no	I don't need anything in writing
+says-no	you don't need to put it in writing
+says-no	no need to put it in writing
+says-no	I don't need it all written down
+says-no	don't worry about putting it in writing
+says-no	it doesn't have to be in writing
+says-no	I don't need you to send me anything
+says-no	you don't have to send me that
+says-no	no need to send me anything
+says-no	I don't need the details
+says-no	don't bother emailing me
 says-no	don't email me
 says-no	no need to email it
 says-no	don't send me anything

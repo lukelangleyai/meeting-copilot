@@ -9,14 +9,14 @@ import { newMeeting, elapsed as elapsedOf, resumeMeeting, hasContent, curItem as
   hearLine, mergeFinal, tapCard, quickCards, tickByHand, pickAnswer, openQuestions, markMoment, markPause } from './meeting.js?v=28';
 import { WRAP_UP, scripted } from './script.js?v=28';
 import { confirmIndexes, hearAnswers } from './answers.js?v=28';
-import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, factParts, placeholders, signedName } from './notes.js?v=28';
+import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, dropPicked, swapOwner, factParts, placeholders, signedName } from './notes.js?v=28';
 import * as storage from './storage.js?v=28';
 import { openDisk } from './disk.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
 import { micAllowed, askForMic, stopNative } from './native-speech.js?v=28';   // Android app: background listening that looks like Chrome's speech
 import { hasPlan, linkToPlan } from './planlink.js?v=28';
 import { makeListener } from './listen.js?v=28';
-import { ask, asking, closeAsk, toast } from './dialog.js?v=28';
+import { ask, asking, closeAsk, toast, untoast } from './dialog.js?v=28';
 import { cardKinds } from './objections.js?v=28';
 import { showCard, hideCard, cardUp } from './card.js?v=28';
 import { startUpdates } from './updates.js?v=28';
@@ -648,18 +648,31 @@ function sayWhetherSaved() {
 }
 for (const id of ['#rvNotes', '#rvFollow', '#rvTranscript']) $(id).addEventListener('input', () => {
   dirty = true; savedLine('Saving…', 'none'); $('#btnKeep').hidden = true; if (id === '#rvNotes') renderNoteCards();
+  untoast();   // an Undo from before would take this typing with it
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNote, 400);
 });
 // Notes text → cards. The text stays the record (it's what's saved and copied); cards are just a clearer view of it.
 function renderNoteCards() {
   const { meta, cards } = parseNotes($('#rvNotes').value);
   $('#rvMeta').textContent = meta;
-  $('#rvCards').innerHTML = cards.map(({ head, name, hint, icon: ic, count, lines }) =>
+  $('#rvCards').innerHTML = cards.map(({ head, name, hint, icon: ic, count, lines, at, picked }) =>
     `<section class="tile">${head ? `<h2 class="tile-head">${icon(ic)}<span>${esc(name[0] + name.slice(1).toLowerCase())}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>${count ? `<span class="count">${count}</span>` : ''}</h2>` : ''}
-      <ul class="note-items">${lines.map(noteLineHtml).join('')}</ul></section>`).join('');
+      <ul class="note-items${picked ? ' picks' : ''}">${lines.map((l, i) => noteLineHtml(l, picked ? at[i] : -1)).join('')}</ul></section>`).join('');
 }
+// Picked up wrongly? × takes the line out; tapping Me or Them gives the job to the other person. The follow-up draft keeps up.
+$('#rvCards').addEventListener('click', e => {
+  const b = e.target.closest('[data-cut], [data-own]'); if (!b) return;
+  const kind = b.dataset.cut !== undefined ? 'cut' : 'own', alike = () => [...document.querySelectorAll(`#rvCards [data-${kind}]`)], nth = alike().indexOf(b);
+  const n = note, was = { notes: $('#rvNotes').value, follow: $('#rvFollow').value };
+  const use = v => {
+    $('#rvNotes').value = v.notes; $('#rvFollow').value = v.follow; $('#btnKeep').hidden = true; renderNoteCards(); saveNote(true);
+    const all = alike(); (all[nth] || all[nth - 1] || $('#review')).focus({ preventScroll: true });   // the list was drawn again: stay where you were
+  };
+  use((kind === 'cut' ? dropPicked : swapOwner)(was.notes, was.follow, +b.dataset[kind]));
+  if (kind === 'cut') toast('Taken out', { act: 'Undo', run: () => { if (note === n) use(was); } }); else untoast();
+});
 async function leaveReview() {
-  saveNote();
+  saveNote(); untoast();
   if (!saved && !await ask({ title: 'These notes aren\'t saved', text: `This ${DEVICE} is out of space. Copy them somewhere first, or delete some old notes.`, yes: 'Leave anyway', no: 'Stay', danger: true })) return;
   const done = fresh && storage.getNote(note.id);
   goHome();
