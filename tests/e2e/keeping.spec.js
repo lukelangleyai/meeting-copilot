@@ -287,6 +287,7 @@ test('Send follow-up: only what you tick goes to the client', async ({ page }) =
   await page.goto('./'); await startMeeting(page); await listening(page);
   await say(page, "let's start with the missed calls"); await say(page, "I'll send you the summary tonight"); await endMeeting(page);
   await page.locator('#btnShareFollow').click(); await expect(page.locator('#sendBox')).toBeVisible();
+  await expect(page.locator('#sendList h3')).toHaveText(['Quick recap of what we agreed', "What I'm doing next"]);
   const lines = page.locator('#sendList label'); await expect(lines).toHaveCount(2); await expect(page.locator('#sendList input:checked')).toHaveCount(0);
   await lines.filter({ hasText: 'missed calls' }).click(); await page.locator('#sendYes').click();
   const fix = page.locator('#ask'); if (await fix.isVisible()) await no(page);   // "[Your name]" is still in it
@@ -294,4 +295,13 @@ test('Send follow-up: only what you tick goes to the client', async ({ page }) =
   const sent = await page.evaluate(() => window.__shared[0]); expect(sent).toContain('missed calls'); expect(sent).not.toContain('summary tonight');
   await expect(page.locator('#rvFollow')).toHaveValue(sent); await expect(page.locator('#rvNotes')).toHaveValue(/summary tonight/);
   await page.locator('#btnShareFollow').click(); await expect(page.locator('#sendBox')).toBeHidden();   // you've said so already
+});
+test('Send follow-up: closing the share sheet changes nothing, and a small edit by hand gets nothing past the ticks', async ({ page }) => {
+  await page.addInitScript(() => { window.__shared = []; navigator.share = async d => { window.__shared.push(d.text); throw new DOMException('closed', 'AbortError'); }; });
+  await page.goto('./'); await startMeeting(page); await listening(page); await say(page, "let's start with the missed calls"); await say(page, "I'll send you the summary tonight"); await endMeeting(page);
+  const box = page.locator('#rvFollow'); await box.fill((await box.inputValue()).replace('summary tonight', 'summary tonight.').replace(/\[[^\]]+\]/g, 'Sam')); const before = await box.inputValue();
+  await page.locator('#btnShareFollow').click(); await expect(page.locator('#sendList input')).toHaveCount(2); await page.locator('#sendYes').click();
+  await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
+  const sent = await page.evaluate(() => window.__shared[0]); expect(sent).not.toContain('missed calls'); expect(sent).not.toContain('summary'); expect(sent).not.toContain('[add]');
+  await expect(box).toHaveValue(before);
 });

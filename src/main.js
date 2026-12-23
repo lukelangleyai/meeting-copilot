@@ -704,9 +704,9 @@ $('#btnDiscard').onclick = async () => {
 };
 
 /* ---------- out of the app ---------- */
-const allText = () => joinNotes($('#rvNotes').value, $('#rvFollow').value, $('#rvTranscript').value);
+const allText = () => joinNotes($('#rvNotes').value, $('#rvFollow').value, $('#rvTranscript').value, unticked().length > 0);
 async function copy(text, msg) {
-  try { await navigator.clipboard.writeText(text); toast(msg); } catch (e) { toast('Couldn\'t copy. Open Edit notes text, then select and copy it by hand.'); }
+  try { await navigator.clipboard.writeText(text); toast(msg); return true; } catch (e) { toast('Couldn\'t copy. Open Edit notes text, then select and copy it by hand.'); return false; }
 }
 // One tap: Android's share sheet (pick Claude, Muse, Messages…). The web version uses the phone's share sheet where
 // there is one, otherwise the clipboard. Luke always picks who gets it and sends it himself.
@@ -715,34 +715,39 @@ async function share(text, title, copied) {
   try {
     if (isApp) return await window.Capacitor.nativePromise('Link', 'share', { text, title });
     if (navigator.share && DEVICE === 'phone') return await navigator.share({ text });
-  } catch (e) { if (e && e.name === 'AbortError') return; }   // closed the share sheet: nothing to do
-  copy(text, copied);
+  } catch (e) { if (e && e.name === 'AbortError') return 'closed'; }   // closed the share sheet: nothing to do
+  return await copy(text, copied) ? 'copied' : 'closed';
 }
 $('#btnCopyNotes').onclick = () => copy(allText(), 'Notes, follow-up and transcript copied');
 $('#btnCopyClaude').onclick = () => share(claudePrompt(note.watchouts, allText()), 'Send notes to', 'Copied. Paste it into Claude.');
 // A guess by ear never goes to a client by itself: each picked-up line gets a tick from you first, once.
 let ticked = new Set(), tickedFor = '';
+const inDraft = () => { if (tickedFor !== note.id) { ticked = new Set(); tickedFor = note.id; } return inMessage($('#rvNotes').value, $('#rvFollow').value); };
+const unticked = () => inDraft().filter(x => !ticked.has(x.key));
+// → the message with only the ticked lines, or null for Back. The draft itself isn't touched until it's gone out.
 function checkLines() {
-  if (tickedFor !== note.id) { ticked = new Set(); tickedFor = note.id; }
-  const all = inMessage($('#rvNotes').value, $('#rvFollow').value); if (all.every(x => ticked.has(x))) return Promise.resolve(true);
-  $('#sendList').innerHTML = all.map(x => `<label><input type="checkbox"${ticked.has(x) ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('');
+  const all = inDraft(), draft = $('#rvFollow').value; if (!unticked().length) return Promise.resolve(draft);
+  $('#sendList').innerHTML = all.map((x, i) => (x.head && x.head !== (all[i - 1] || {}).head ? `<h3>${esc(x.head)}</h3>` : '') +
+    `<label><input type="checkbox"${ticked.has(x.key) ? ' checked' : ''}><span>${esc(x.text)}</span></label>`).join('');
   $('#sendBox').showModal(); $('#sendList input').focus();
   return new Promise(done => {
-    $('#sendBox').onclose = () => done(false); $('#sendNo').onclick = () => $('#sendBox').close();
+    $('#sendBox').onclose = () => done(null); $('#sendNo').onclick = () => $('#sendBox').close();
     $('#sendYes').onclick = () => {
-      const yes = [...document.querySelectorAll('#sendList input')].map(b => b.checked); ticked = new Set(all.filter((x, i) => yes[i]));
-      const out = all.filter((x, i) => !yes[i]); if (out.length) { $('#rvFollow').value = leaveOut($('#rvFollow').value, out); $('#btnKeep').hidden = true; saveNote(true); }
-      done(true); $('#sendBox').close();
+      const yes = [...document.querySelectorAll('#sendList input')].map(b => b.checked); ticked = new Set(all.filter((x, i) => yes[i]).map(x => x.key));
+      done(leaveOut(draft, all.filter((x, i) => !yes[i]))); $('#sendBox').close();
     };
   });
 }
 $('#btnShareFollow').onclick = async () => {
-  if (!await checkLines()) return;
-  const el = $('#rvFollow'), gaps = placeholders(el.value);   // "[Your name]" still in there
+  const text = await checkLines(); if (text === null) return;
+  const el = $('#rvFollow'), was = el.value, n = note, gaps = placeholders(text);   // "[Your name]" still in there
   if (gaps.length && await ask({ title: 'Not quite ready to send', text: `It still has ${gaps.join(' and ')} in it.${gaps.some(g => /your name/i.test(g)) ? ' Your name only needs filling in once.' : ''}`, yes: 'Fix it', no: 'Send as is' })) {
     const at = el.value.indexOf(gaps[0]); el.focus(); el.setSelectionRange(at, at + gaps[0].length); return;
   }
-  share(el.value, 'Send follow-up with', 'Follow-up copied. Paste it into your message.');
+  const how = await share(text, 'Send follow-up with', 'Follow-up copied. Paste it into your message.');
+  if (how === 'closed' || text === was || note !== n || el.value !== was) return;
+  const put = v => { if (note !== n) return; el.value = v; $('#btnKeep').hidden = true; saveNote(true); };
+  put(text); toast(how === 'copied' ? 'Follow-up copied. Paste it into your message.' : 'The draft now matches what you sent', { act: 'Undo', run: () => put(was) });
 };
 
 /* ===================== Back ===================== */

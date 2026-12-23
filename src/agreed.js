@@ -31,7 +31,7 @@ const YES_TO = [
   MEET_AT, `${NOT_ORDERED}do (?:it|that|this|those|them|both)(?: one)? (?:now|first|today)\\b`, `${NOT_ORDERED}leave (?:the (?:rest|others?)|everything else)\\b`,
   LET, "we(?:'ll| will) (?:just )?(?:go (?:with|ahead|for)|stick with|start(?! (?:by|off))|change|switch|swap|drop|skip|leave(?! you)|make it)\\b",
   "i(?:'ll| will) (?:just )?(?:go (?:with|ahead|for it)|stick with)\\b", '(?:go with (?:that|it|this|the|those)|go ahead|go for it)\\b',
-  "(?<!\\b(?:we|as|i|had|they|you|he|she|already|what was) )agreed\\b", "i'm in(?=\\W*$|[,.!]| let's)", "you're on\\W*$", '^(?:\\W*(?:ok|okay|alright|yeah|yep|yes|done|right|righto))*\\W*deal\\W*$',
+  "(?<!\\b(?:we|as|i|had|they|you|he|she|already|what was) )agreed\\b", "(?:i'm|we're) in(?=\\W*$|[,.!]| let's| for (?:the|a) (?:\\w+ ){0,2}(?:trial|pilot|month|year)\\b)", "you're on\\W*$", '^(?:\\W*(?:ok|okay|alright|yeah|yep|yes|done|right|righto))*\\W*deal\\W*$',
   '(?:lock|book|pencil) (?:it|that|this|me|us|them) in\\b', '(?:sign|count) (?:me|us) (?:up|in)\\b', '(?:works|suits)(?: for)? (?:me|us)\\b', 'that works(?=\\W*$| then| perfectly| fine|[,.!])', `${DAYS}[^.?!]{0,25} (?:works|suits)\\b`,
   '(?:happy|keen) (?:with that|with it|to (?:start|go|do|try|give|move|switch|change))\\b', "(?:we|i)(?:'ll| will) give (?:\\w+ ){1,5}a (?:crack|go|try|shot|whirl|run)\\b", 'happy for you to (?:change|start|set|do|go|update|fix|turn|put|add|use|take|swap|switch|run|try)\\b',
   "(?:want|like|love) to (?:start with|go ahead|go with|get started)\\b", 'might as well\\b',
@@ -46,7 +46,7 @@ export function decides(text) {
   const t = low(text), m = t.match(DECIDES);
   return !!m && !UNSURE.test(t.slice(0, m.index).split(/[,.!;]/).pop() || '');
 }
-const COMMIT = new Set("park agre deal lock book pencil sign count work suit happy keen go start try giv give crack shot whirl let do mak make sound pleas please righto alright cool perfect awesom done yep yeah".split(' '));
+const COMMIT = new Set("reckon worth doing park agre deal lock book pencil sign count work suit happy keen go start try giv give crack shot whirl let do mak make sound pleas please righto alright cool perfect awesom done yep yeah".split(' '));
 const about = text => plainWords(text).filter(w => !isEveryday(w) && !COMMIT.has(w));   // the words that say what it's about
 const THEIRS = /^\W*(?:(?:oh|um|well|so|and|look)\W+)*(?:yeah|yep|yes|yup|no|okay|ok|alright|i|we)\b/i;   // "yeah, I'm happy to start with…" answers the prompt; it isn't you reading it
 const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes,
@@ -58,7 +58,8 @@ const HINT = /\b(?:let.?s|(?:we|i).?ll|will|go|agreed|i.?m in|you.?re on|deal|in
 const BACK = 25;   // seconds: how far back "let's lock that in" can point
 // A line that's nothing but a day and a time ("okay so Thursday the 28th half one"), while you're working out when to meet.
 // Anywhere else it's as likely to be their opening hours.
-const JUST_TIME = new Set((`monday tuesday wednesday thursday friday saturday sunday ${MONTHS.replace(/\|/g, ' ')} may jan feb mar apr jun jul aug sep sept oct nov dec one two three four five six seven eight nine ten eleven twelve half past ` +
+const ORDER = 'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth';
+const JUST_TIME = new Set((`${ORDER.replace(/\|/g, ' ')} monday tuesday wednesday thursday friday saturday sunday ${MONTHS.replace(/\|/g, ' ')} may jan feb mar apr jun jul aug sep sept oct nov dec one two three four five six seven eight nine ten eleven twelve half past ` +
   'quarter to oclock am pm thirty fifteen midday lunchtime the of at on about around week next this morning afternoon arvo evening tomorrow again then that thats it its is same time lets say ' +
   'ok okay so yeah yep yes alright right righto great perfect lovely beauty beautiful cool done good sounds sweet no worries well').split(' '));
 const HAS_DAY = new RegExp(`\\b(?:${DAYS}|tomorrow|\\d{1,2}(?:st|nd|rd|th))\\b`), HAS_CLOCK = new RegExp(`\\b${CLOCK}\\b`), SPAN = new RegExp(`\\b(?:till?|until)\\b|\\b(?<!quarter |${DAYS} )${NUM}(?:am|pm)? to ${NUM}`);
@@ -79,7 +80,7 @@ const timeTaken = (M, i) => {
 const whole = t => HAS_DAY.test(low(t)) && HAS_CLOCK.test(low(t));   // both the day and the time
 const MEETS = new RegExp(`\\b(?:${MEET_AT})`);
 // "No Tuesday doesn't work, let's say Thursday at two" → "Thursday at two". '' when the line says more than that.
-const A_TIME = new RegExp(`\\b(?:(?:next|this) )?(?:${DAYS})(?: week)?(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th)?)?,? (?:(?:at|around|about) )*${CLOCK}`, 'gi');
+const A_TIME = new RegExp(`\\b(?:(?:next|this) )?(?:${DAYS})(?: week)?(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th)?)?,? (?:(?:at|around|about) )*${CLOCK}|\\b${CLOCK}(?: on)?,? (?:(?:next|this) )?(?:${DAYS})(?:,? (?:the )?(?:\\d{1,2}(?:st|nd|rd|th)|${ORDER}))?\\b`, 'gi');
 export function justTime(text) {
   const [first, then = ''] = String(text).split(' — '), moved = low(then).match(MAKE_IT);
   const all = first.match(A_TIME); if (!all || !(then || decides(text))) return '';
@@ -117,7 +118,8 @@ const THEN_NO = new RegExp("^(?:(?:let's|we'll|maybe|just|probably|can we|i thin
   "^(?:let me|i (?:need|want|have|'ll have|should|better)(?: to)?|we (?:need|should|better)(?: to)?|i'd better) (?:think (?:about|on)|sleep on|ask|check with|talk to|run (?:it|that|this) (?:by|past))\\b");
 const callsOff = text => { const t = low(text), cue = (t.match(TURNS) || [''])[0]; return NEVER_MIND.test(t) || ON_ICE.test(t) || (TURNED.test(cue) && THEN_NO.test(t.slice(cue.length))); };
 const ON_ICE = /\bsecond thoughts?,? (?:no|nah|maybe not)\W*$|\b(?:put|keep) (?:it|that|this|them|those) on (?:ice|hold|the back ?burner)\b/;
-const FORGET_DAY = new RegExp(`\\b(?:forget|scrap|scratch|cancel|not) (?:about )?(${DAYS})\\b`);
+const FORGET_DAY = new RegExp(`\\b(?:forget|scrap|scratch|cancel|not) (?:about )?(${DAYS})\\b`), MOVES_ON = new RegExp(`^.{0,30}\\b(?:forget|scrap|scratch|cancel) (?:about )?(?:${DAYS})\\b[\\s,.–—-]+(?=\\w+(?:['’]\\w+)? \\w)`, 'i');
+export const moveOn = text => String(text).replace(MOVES_ON, '');   // "actually forget Monday, I'll call you": only the last bit is news to a client
 const SOON = 60;   // seconds
 // others: lines picked for the other list. "I can't" after a promise is about the promise, not the decision before it.
 const markShaky = (M, picks, others = []) => {
@@ -220,7 +222,7 @@ export function actions(M, plan, decided = decisions(M, plan)) {
     if (!HINT2.test(c.text) || echoes(plan, c.text, { answers: false, says: false }) || atHome(M, plan, i)) return;
     const said = turns(c.text).filter(p => promises(p.text) && !(settled.has(i) && decides(p.text)));
     if (said.length) {   // "could you send me some photos" "yep, I'll send them tonight": whoever was asked
-      const asked = willDo(c.text) && M.chunks.slice(Math.max(0, i - 2), i).filter((x, k, near) => c.t - x.t <= BACK && requests(x.text) && !near.slice(k + 1).some(y => YES.test(y.text))).pop();   // …unless that was answered already
+      const asked = willDo(c.text) && M.chunks.slice(Math.max(0, i - 2), i).filter((x, k, near) => c.t - x.t <= BACK && requests(x.text) && !YES.test(x.text.split('?').pop()) && !near.slice(k + 1).some(y => YES.test(y.text))).pop();   // …unless that was answered already
       return out.push({ i, t: c.t, text: c.text, who: asked ? whose(asked.text, true) : whose(c.text) });
     }
     if (!requests(c.text)) return;

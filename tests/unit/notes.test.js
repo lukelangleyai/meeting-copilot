@@ -338,7 +338,27 @@ test('a day and time goes to the client as just that; the notes keep the words',
   const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], followUp: 'Agreed:\n{decisions}' });
   const both = (...lines) => { const M = MC.newMeeting(1.8e12); lines.forEach((text, i) => M.chunks.push({ t: 5 * i + 5, text, src: 'speech' })); return MC.buildNotes(M, plan); };
   const { notes, follow } = both('when suits', "no Tuesday doesn't work, let's say Thursday at two");
-  assert.match(notes, /no Tuesday doesn't work, let's say Thursday at two/); assert.equal(follow, 'Agreed:\n- Thursday at two');
-  assert.equal(both('Thursday at 2pm works').follow, 'Agreed:\n- Thursday at 2pm');
+  assert.match(notes, /no Tuesday doesn't work, let's say Thursday at two/); assert.equal(follow, 'Agreed:\n- Next catch-up: Thursday at two');
+  assert.equal(both('Thursday at 2pm works').follow, 'Agreed:\n- Next catch-up: Thursday at 2pm');
   assert.equal(both("let's start with the missed calls Thursday at two").follow, "Agreed:\n- Let's start with the missed calls Thursday at two");   // more than a time: all of it
+});
+const PICKED = 'T\n\nDECISIONS (auto-picked — check)\n- let\'s start with the missed calls (0:10)\n\nACTIONS / PROMISES (auto-picked — check owners)\n- [Me?] I\'ll send the photos (0:20)\n- [Me?] I\'ll ring Friday (0:30)';
+const DRAFT = 'Hi,\n\nWhat we agreed:\n- Let\'s start with the missed calls\n\nNext steps:\n- I\'ll send the photos\n- I\'ll ring Friday\n\nCheers';
+test('the lines to tick: each with its heading, and still found after a small edit by hand', () => {
+  assert.deepEqual(MC.inMessage(PICKED, DRAFT).map(x => [x.head, x.text]), [['What we agreed', "Let's start with the missed calls"], ['Next steps', "I'll send the photos"], ['Next steps', "I'll ring Friday"]]);
+  const edited = DRAFT.replace('missed calls', 'missed calls.').replace("- I'll send the photos", "*  I'll  send the photos!").replace("- I'll ring Friday", "I\u2019ll ring friday");
+  assert.equal(MC.inMessage(PICKED, edited).length, 3);
+  assert.doesNotMatch(MC.leaveOut(edited, MC.inMessage(PICKED, edited)), /missed|photos|ring/);
+});
+test('what is left out takes its empty heading with it; the rest stays word for word', () => {
+  const all = MC.inMessage(PICKED, DRAFT);
+  assert.equal(MC.leaveOut(DRAFT, all), 'Hi,\n\nCheers'); assert.equal(MC.leaveOut(DRAFT, []), DRAFT);
+  assert.equal(MC.leaveOut(DRAFT, [all[0]]), "Hi,\n\nNext steps:\n- I'll send the photos\n- I'll ring Friday\n\nCheers");
+  assert.equal(MC.leaveOut(DRAFT, [all[1]]), DRAFT.replace("- I'll send the photos\n", ''));
+});
+test('a copy of the notes says when the draft in it hasn\'t been checked', () => {
+  assert.match(MC.fullText('N', 'F', 'T', true), /\nFOLLOW-UP DRAFT \(picked up by ear, not checked yet\)\nF\n/); assert.match(MC.fullText('N', 'F', 'T'), /\nFOLLOW-UP DRAFT\nF\n/);
+});
+test('"Then: …" beside an answer is shown like "Earlier: …"', () => {
+  assert.match(MC.noteLineHtml('- Mobile: 0491 570 156 (heard — check. Then: no wait, last bit is 157)'), /class="soft">· heard, check\. Then: no wait, last bit is 157</);
 });

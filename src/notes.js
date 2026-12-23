@@ -1,7 +1,7 @@
 /* After the meeting: notes text, follow-up draft, transcript, and the notes shown as cards. No DOM. */
 import { arr, esc, mmss } from './util.js?v=28';
 import { elapsed } from './meeting.js?v=28';
-import { decisions as agreed, actions as jobs, justTime } from './agreed.js?v=28';
+import { decisions as agreed, actions as jobs, justTime, moveOn } from './agreed.js?v=28';
 import { splitQuestion, txt } from './plan.js?v=28';
 
 const OWNER = /^- \[(Luke|Me|Them)\??\] /;
@@ -18,7 +18,7 @@ export function neat(text) {
   const out = (rest.split(' ').length > 3 && (/[,.!;–—-]\s*$/.test(all) || BEGINS.test(rest)) ? rest : t.replace(UMS, '')) || t;
   return out.replace(/\bi(?=['’\s]|$)/g, 'I').replace(/^\p{Ll}/u, c => c.toUpperCase());
 }
-const bare = l => { const t = plain(l).slice(2); return '- ' + (justTime(t) || neat(t)); };
+const bare = l => { const t = moveOn(plain(l).slice(2)), at = justTime(t); return '- ' + (at ? 'Next catch-up: ' + at : neat(t)); };
 
 // Stretches it wasn't hearing (paused, no internet, the app closed) as [{ i: before line i, n: seconds, closed }].
 // The transcript shows them, so it never looks complete when it isn't.
@@ -86,7 +86,8 @@ export function coverage(notes) {
   const lines = String(notes || '').split('\n');
   return { ok: lines.filter(l => /^✓ /.test(l)).length, all: lines.filter(l => /^[✓✗] /.test(l)).length };
 }
-export const fullText = (notes, follow, transcript) => `${notes}\n\nFOLLOW-UP DRAFT\n${follow}\n\nTRANSCRIPT (auto, no speaker labels)\n${transcript}`;
+// unchecked: the draft still has lines picked up by ear that nobody has ticked.
+export const fullText = (notes, follow, transcript, unchecked = false) => `${notes}\n\nFOLLOW-UP DRAFT${unchecked ? ' (picked up by ear, not checked yet)' : ''}\n${follow}\n\nTRANSCRIPT (auto, no speaker labels)\n${transcript}`;
 // How you signed off: "Cheers,\nLuke" → "Luke", so the next draft can end the same way. '' if it isn't there.
 export const signedName = follow => ((String(follow).trimEnd().match(/\n *(?:cheers|thanks|thank you|kind regards|regards|talk soon|all the best|best),? *\n *([^\n[\]]{2,40})$/i) || [])[1] || '').trim();
 // What "Send to Claude" sends (or copies, where there's no share sheet). Everything that was heard, typed or sent in goes
@@ -146,7 +147,7 @@ export function noteLineHtml(l, n = -1) {
   const h = esc(t)
     .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
     .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
-    .replace(/ \(heard — check(\. Earlier: .*)?\)$/, (m, was) => ` <span class="soft">· heard, check${was || ''}</span>`)
+    .replace(/ \(heard — check(\. (?:Earlier|Then): .*)?\)$/, (m, was) => ` <span class="soft">· heard, check${was || ''}</span>`)
     .replace(/^\[(Luke|Me|Them)(\??)\] /, (m, who, q) => fix ? `<button class="tag" data-own="${n}" aria-label="${who}${q || '.'} Change to ${who === 'Them' ? 'me' : 'them'}">${who}${q}</button> ` : `<span class="tag">${who}${q}</span> `)
     .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
   const cut = fix ? `<button class="cut" data-cut="${n}" aria-label="Take out: ${esc(bare(l).slice(2))}"><svg class="ico"><use href="#i-x"/></svg></button>` : '';
@@ -162,9 +163,26 @@ function without(follow, l) {
   if (/^- /.test(f[i - 1] || '') || /^- /.test(f[i + 1] || '')) f.splice(i, 1); else f[i] = '- [add]';
   return f.join('\n');
 }
-// The auto-picked lines that are in the message, as the client would read them. leaveOut: takes them out of the message only.
-export const inMessage = (notes, follow) => { const l = notes.split('\n'), f = follow.split('\n'); return [...new Set(picksIn(notes).map(n => bare(l[n])).filter(x => f.includes(x)))].map(x => x.slice(2)); };
-export const leaveOut = (follow, lines) => lines.reduce((f, x) => without(f, '- ' + x), follow);
+// The auto-picked lines that are in the message → [{ n: its line there, key, text, head: 'Next steps' }]. A full stop, a
+// different bullet or a capital changed by hand doesn't hide one.
+const same = l => l.toLowerCase().replace(/[’‘]/g, "'").replace(/^[\s\-–—*•·>]+|[\s.,;:!]+$/g, '').replace(/\s+/g, ' ');
+export function inMessage(notes, follow) {
+  const l = notes.split('\n'), picked = new Set(picksIn(notes).flatMap(n => [same(bare(l[n])), same(plain(l[n]))])), out = []; let head = '';
+  follow.split('\n').forEach((x, n) => {
+    if (/:\s*$/.test(x)) head = x.trim().slice(0, -1);
+    else if (picked.has(same(x))) out.push({ n, key: same(x), text: x.replace(/^[\s\-–—*•·>]+/, '').trim(), head });
+  });
+  return out;
+}
+// The message without those lines, or a heading that had nothing else under it.
+export function leaveOut(follow, lines) {
+  const f = follow.split('\n'), gone = new Set(lines.map(x => x.n));
+  for (const { n } of lines) {
+    let a = n, b = n; while (gone.has(a - 1)) a--; while (gone.has(b + 1)) b++;
+    if (/:\s*$/.test(f[a - 1] || '') && !(f[b + 1] || '').trim()) { gone.add(a - 1); if (b + 1 < f.length) gone.add(b + 1); }
+  }
+  return f.filter((x, n) => !gone.has(n)).join('\n');
+}
 // Takes out line n of the notes: something it picked up that wasn't a decision or a promise. → { notes, follow }
 export function dropPicked(notes, follow, n) {
   if (!picksIn(notes).includes(n)) return { notes, follow };

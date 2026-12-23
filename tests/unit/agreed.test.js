@@ -196,8 +196,8 @@ test('…and a "no" or "actually" about something else leaves it alone', () => {
   const { notes } = mark(["let's start with the reviews", "I'll send you the photos tonight", "oh actually I can't"]); assert.match(notes, /- let's start with the reviews/); assert.match(notes, /taken back\? check\) I'll send you the photos/);   // the nearest one only
 });
 test('a time put to them and accepted, or changed as they accept it', () => {
-  assert.equal(mark(['how about I swing past again Wednesday week at seven', 'make it half past seven, see you then']).follow.split('\n')[0], '- Wednesday week at half past seven');
-  assert.equal(mark(['shall I come back Thursday at two', 'yep perfect']).follow.split('\n')[0], '- Thursday at two');
+  assert.equal(mark(['how about I swing past again Wednesday week at seven', 'make it half past seven, see you then']).follow.split('\n')[0], '- Next catch-up: Wednesday week at half past seven');
+  assert.equal(mark(['shall I come back Thursday at two', 'yep perfect']).follow.split('\n')[0], '- Next catch-up: Thursday at two');
   assert.deepEqual(decided('shall I come back Thursday at two', "no I'm away Thursday"), []);
   assert.deepEqual(decided('we do nine till three on Saturdays', 'actually make that half past two'), []);
 });
@@ -218,4 +218,12 @@ test('a change of tune: about the thing agreed, or about something else?', () =>
   const off = t => mark(["let's start with the missed call text back", t]).notes.includes('taken back');
   for (const t of ["actually, let's leave it", 'on second thoughts no', 'actually can we not', 'hang on, let me think about it first', 'oh wait, I need to ask my partner first', 'actually maybe next month', "let's put that on ice", "hmm, actually I don't think we should", "actually I can't, sorry"]) assert.ok(off(t), t);
   for (const t of ["sorry, I can't find my pen", "actually we can't keep up with the calls", "nah we don't want any contracts", "no we can't answer when we're cutting", "actually I don't think we've ever had a bad review", "oh sorry, we won't be open Monday", 'wait, how long does it take', "hang on, I'll grab my phone", 'actually maybe the blue one']) assert.ok(!off(t), t);
+});
+test('a bike shop: "we\'re in", what "it" was, and the next visit', () => {
+  assert.deepEqual(decided("alright, we're in for the trial month"), ["alright, we're in for the trial month"]);
+  for (const t of ["we're in for a wet week", "we're in the old shop", "we're in on Tuesdays"]) assert.deepEqual(decided(t), [], t);
+  assert.deepEqual(decided('we could put a booking button straight on your Google listing', "I reckon that's worth doing, let's put it on"), ["we could put a booking button straight on your Google listing — I reckon that's worth doing, let's put it on"]);
+  assert.match(mark(["when's good for me to drop back in", 'eight thirty Friday the eighth works for me']).follow, /^- Next catch-up: Eight thirty Friday the eighth$/m);
+  assert.match(mark(["let's catch up Monday at nine", "actually forget Monday, I'll call you"]).follow, /^- I'll call you$/m);
+  assert.deepEqual(jobs('can you send me the report on Friday? yep, will do', "I'm going to set up the review link this afternoon").pop(), "Me: I'm going to set up the review link this afternoon");
 });
