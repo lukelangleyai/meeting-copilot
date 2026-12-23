@@ -391,6 +391,10 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .ask .actions { margin-top: 22px; flex-wrap: wrap; }
 .ask .btn { padding: 0 14px; }
 .ask .btn-tonal { background: var(--surface-3); }
+.send-list { display: grid; margin-top: 16px; max-height: 46vh; overflow-y: auto; }
+.send-list label { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 2px; line-height: 1.4; cursor: pointer; overflow-wrap: anywhere; }
+.send-list label + label { border-top: 1px solid var(--hair); }
+.send-list input { flex: none; width: 24px; height: 24px; margin: 0 2px; accent-color: var(--accent); }
 .key-list { display: grid; gap: 10px; margin: 16px 0 10px; }
 .key-list div { display: grid; grid-template-columns: 76px 1fr; align-items: center; font-size: var(--t-md); }
 .key-list dt { color: var(--text-3); font-size: var(--t-sm); }

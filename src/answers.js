@@ -7,7 +7,7 @@ import { hits, plainWords, isEveryday, turns } from './match.js?v=28';
 import { promptItem, readsPrompt, scripted } from './script.js?v=28';
 import { aboutTopics, sameTopic } from './asks.js?v=28';
 import { questions, reply, states, holds, within, differs, putForward, named, literal, words, same, heardWords, count, topical, optWords,
-  NUMBER, SHUT, OPEN, ANY_YES_NO, DUNNO, REPORTED, CUT, TRAILS } from './replies.js?v=28';
+  clocksIn, NUMBER, SHUT, OPEN, ANY_YES_NO, DUNNO, REPORTED, CUT, TRAILS } from './replies.js?v=28';
 
 // Which boxes belong to a topic: each goes with the topic that shares the most words with it.
 function ownerOf(plan, i) {
@@ -27,6 +27,7 @@ const SAME = .3;     // a yes, though it says neither yes nor no ("we put the Af
 // Near enough to a question, if it's on the subject. Owners say "we", so "you" is mostly you asking.
 const ASKISH = /\byou(?:r|rs|'?re|'?ve|'?ll|'?d)?\b|\b(?:would|could|can|do|does|did|is|are|will|have|has|if) (?:you|anyone|anybody|someone|somebody|people|they|it|there|we|i|he|she|your|the|that)\b|\b(?:how|what|whats|who|whos|when|where|which|whereabouts)\b|\?\s*$/i;
 const ASIDE = /\b(?:you know|you see|if you count|thank you|see you|you wouldn't believe|you'd be surprised|mind you)\b/gi;
+const OPEN_ENDED = /^(?:\W*(?:so|and|okay|ok|well|then|but|right|now)\b)*\W*(?:what happens|what do you do|how do(?:es)?|how did|who|where|why)\b/i;
 const YOURS = /\b(?:you're|you are|you do|you have|you've|you get|you take|you charge|you run|you close|you open|your)\b/i;   // a guess put to them: "you do about ten a week yeah"
 const FOLLOWS = /\b(?:right|correct|which|sure)\b/i;   // "is that right", "which one is it": asks about the line before
 const JUDGES = /\b(?:hard|easy|easier|difficult|any good|good|bad|annoying|fiddly|slow|reliable|worth|happy with|like (?:it|using)|love|hate|expensive|cheap|better)\b/i;
@@ -43,9 +44,12 @@ function listen(part, lead, plan, qs) {
 }
 // Does this bit of talk use the box's own words to ask it? A yes/no box needs more than one: "is the booking thing hard
 // to use?" isn't "Is online booking switched on?" Once a box has a heard answer, it takes more to ask it again.
+const rareIn = (q, item) => count(q.rare, heardWords(item.say)) > 0;
 function raises(q, text, { asks, prompt, again }, plan) {
   const heard = heardWords(text), rare = count(q.rare, heard), all = count(q.all, heard);
-  if (prompt) { const mine = confirmIndexes(plan, prompt); return mine.includes(q.i) && (rare > 0 || mine.length === 1); }   // you're reading its topic's prompt
+  if (prompt) {   // you're reading its topic's prompt, or another's that asks nearly the same: "Google says you knock off at three, is that right"
+    const mine = confirmIndexes(plan, prompt); return mine.includes(q.i) ? rare > 0 || (mine.length === 1 && !(q.kind === 'yesno' && OPEN_ENDED.test(text))) : asks && rare > 0 && rare === q.rare.length && !rareIn(q, prompt);
+  }
   const said = words(text), bare = said.length > 0 && said.length < 4 && rare > 0 && said.every(w => isEveryday(w) || q.all.some(x => same(w, x)));   // "and Saturdays"
   if (bare && !literal(q.kind, text) && !(q.ab.length && named(q, text)) && ![NUMBER, SHUT, OPEN, ANY_YES_NO].some(re => re.test(text))) return true;
   if (!asks) return false;
@@ -66,6 +70,7 @@ function asksAbout(q, bit, M) {
   const had = M.answers[q.i], w = M.wait[q.i];
   if (bit.prompt || !bit.sounds(q, had ? AGAIN : ASKED)) return false;
   if (!bit.asks && (!bit.askish || (w && !w.told) || (!YOURS.test(bit.text) && (holds(q, bit.text) || states(q, bit.text))))) return false;   // more likely the reply
+  if (q.kind === 'yesno' && OPEN_ENDED.test(bit.text)) return false;   // "what happens to your calls when…" isn't after a yes or no
   if ((had && /yesno|open/.test(q.kind)) || (q.kind === 'yesno' && JUDGES.test(bit.text))) return false;             // no telling a new answer from the old one
   const wants = bit.asks && asksFor(bit.text);
   return !wants || wants === q.kind || !/who|number|when|phone|email/.test(q.kind) || (wants !== 'who' && /number|when/.test(q.kind));
@@ -78,7 +83,8 @@ function isAsked(q, bit, M, plan) {
 /* ===================== is it an answer? ===================== */
 const BUSY = /^\W*(?:sorry\W+)?(?:hang on|hold on|one sec|just a (?:sec|minute|tick))\b.*\b(?:customers?|clients?|someone|somebody|phone|door|kid|dog|delivery|truck|counter|call|mum|dad|boss|guy)\b/i;   // talking to someone else
 const WAS = /^\W*(?:(?:it|we|they) )?(?:was|were|used to|had)\b/i, NOWADAYS = /\b(?:now|switched|changed|moved|went (?:to|over)|these days|since|but it's|but we)\b/i;   // "Was on Square. Switched to Lightspeed in August"
-const CORRECTS = /\b(?:actually|no|nah|sorry|wait|scrap|instead|not that|i mean|make that|well|now|these days|lately|old|switched|changed|moved|pushed|went (?:up|to|over)|put it up|used to)\b/i;
+const PUTS_RIGHT = /^\W*(?:(?:oh|um|ah|yeah|no|well)\W+)*(?:wait|actually|sorry|hang on|scratch that|scrap that|my (?:mistake|bad)|i tell a lie|i mean|make (?:that|it))\b/i;   // about what was just said
+const CORRECTS = /\b(?:tell a lie|my (?:mistake|bad)|make it|actually|no|nah|sorry|wait|scrap|instead|not that|i mean|make that|well|now|these days|lately|old|switched|changed|moved|pushed|went (?:up|to|over)|put it up|used to)\b/i;
 const GLANCE = 140;   // as much as you can take in at a glance
 // "what no we're open" isn't a question; and speech can drop an apostrophe ("dont", "couldnt")
 const spoken = s => String(s).replace(/^\W*(?:what|oh|hey)\b[,\s]+(?=(?:no|nah|nope|yes|yeah|yep)\b)/i, '').replace(/\b(could|would|should|does|did|is|are|was|were|have|has|do|wo|ca)nt\b/gi, "$1n't");
@@ -88,6 +94,8 @@ const tidy = s => { const cut = s.trim().replace(/^(?:(?:um+|uh+|oh|ah|well|so|l
 function fill({ M, at, out, now }, q, value) {
   // something else was heard here a while ago: kept, so the notes can show both
   const old = M.prefill[q.i] ? M.answers[q.i] : ''; if (old && old !== tidy(value) && !(M.got[q.i] && at - M.got[q.i].at <= LISTEN)) M.was[q.i] = old;
+  if (old && !M.was[q.i] && clocksIn(old).length > clocksIn(value).length && old !== tidy(value)) M.was[q.i] = old;   // "my mistake, we close at two" says less than "nine till three" did
+  delete M.then[q.i];
   M.answers[q.i] = tidy(value); M.prefill[q.i] = true; M.got[q.i] = { at }; delete M.wait[q.i]; now.add(q.i);
   const had = out.find(f => f.i === q.i); if (had) had.value = M.answers[q.i]; else out.push({ i: q.i, value: M.answers[q.i] });
 }
@@ -151,7 +159,7 @@ function volunteered({ M, at }, q, bit) {
   const { text } = bit, old = M.answers[q.i], ago = old && M.got[q.i] ? at - M.got[q.i].at : Infinity;
   if (ago <= LISTEN && /^(?:open|choice|when|who)$/.test(q.kind) && WAS.test(old) && NOWADAYS.test(text) && !DUNNO.test(text) && topical(text)) return text;
   const only = !old && q.kind === 'choice' && !q.subject.length && bit.sounds(q, ASKED) && named(q, text);   // "Facebook or Insta?": the options are all there is to go on
-  const told = states(q, text) || (!old && bit.sounds(q, q.kind === 'yesno' ? SAME : TOLD) && holds(q, text) && text) || (only && text); if (told) return told;
+  const told = states(q, text) || (!old && bit.sounds(q, q.kind === 'yesno' ? SAME : TOLD) && (q.kind !== 'yesno' || count(q.all, bit.heard) > 0) && holds(q, text) && text) || (only && text); if (told) return told;
   return (ago <= LISTEN && !/yesno|open/.test(q.kind) && CORRECTS.test(text) && !BUSY.test(text) && reply(q, text, { first: ago < 2 })) || '';
 }
 
@@ -162,6 +170,7 @@ function volunteered({ M, at }, q, bit) {
 export function hearAnswers(M, plan, busy = () => false) {
   const at = M.chunks.length - 1, qs = questions(plan); if (at < 0 || !qs.length) return [];
   const ear = { M, plan, qs, at, out: [], now: new Set(), free: q => !busy(q.i) && (!M.answers[q.i] || M.prefill[q.i]) };   // now: boxes this same line has filled
+  for (const i in M.then) if (!M.prefill[i]) delete M.then[i];   // you've put it right yourself
   if (restOfNumber(ear)) return ear.out;
   const parts = turns(spoken(M.chunks[at].text));
   let prev = at ? M.chunks[at - 1].text : '', lead = '', raised = false;   // raised: earlier in this line ("when you take a learner out | how long have you got them for")
@@ -173,6 +182,9 @@ export function hearAnswers(M, plan, busy = () => false) {
     lead = bit.asks ? '' : bit.whole; prev = bit.text;
   });
   for (const i in M.wait) if (at - M.wait[i].from >= LISTEN) delete M.wait[i];
+  // "No wait, last bit is 157": it's about the answer just heard, but there's no telling how. Kept beside it to check.
+  const line = M.chunks[at].text, last = qs.find(q => ear.free(q) && M.got[q.i] && M.got[q.i].at === at - 1 && !ear.now.has(q.i));
+  if (last && PUTS_RIGHT.test(line) && NUMBER.test(line) && !parts.some(p => p.asks)) M.then[last.i] = line;
   return ear.out;
 }
 // Ticked by hand ("Done, next", or a tap): the reply may have just been said, or come next. Looks from just after the

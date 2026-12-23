@@ -23,6 +23,8 @@ A full check of the whole app: every screen, every button, whole meetings from s
 - **Answer cards** learned from thousands of made-up lines, so more ways of asking are caught and small talk sets off fewer. If it isn't sure, the button lights up instead of the card popping.
 - **Answer boxes** know the question by its subject, take a correction ("sorry, it's 12A"), and stay empty more often instead of guessing wrong. If the answer changed during the meeting, the notes show both.
 - **Notes:** decisions and promises are picked better, including the next meeting's day and time. Whatever was taken back is left out, or marked to check when it isn't clear, and never goes in the message. A coffee, a chair or the kids' pick-up isn't an agreement. "That's a bit steep" is noted in their words, even with no card for it. The follow-up reads like a message.
+- **Nothing goes to a client on a guess.** *Send follow-up* first lists what was picked up by ear. Tick what's right; the rest is left out.
+- A correction it can't work out ("no wait, last bit is 157") is shown beside the answer.
 
 **Easier to use**
 - **Built for bigger screens too:** laptop, split screen and ultrawide layouts, keyboard shortcuts, and pages that hold up when you zoom in.

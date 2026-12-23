@@ -66,7 +66,7 @@ export function buildNotes(M, plan, now = Date.now(), { me = '' } = {}) {
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     ...(off.length ? ['Gaps: ' + off.join(', ')] : []),
     '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text.replace(/[^?]$/, '$&:')} ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ` (heard — check${M.was && M.was[i] ? '. Earlier: ' + txt(M.was[i], 80) : ''})` : '') : '(not captured — check)'}`),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text.replace(/[^?]$/, '$&:')} ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ` (heard — check${M.was && M.was[i] ? '. Earlier: ' + txt(M.was[i], 80) : ''}${M.then && M.then[i] ? '. Then: ' + txt(M.then[i], 80) : ''})` : '') : '(not captured — check)'}`),
     ...(marks.length ? ['', 'MARKED MOMENTS', ...marks] : []),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
@@ -162,6 +162,9 @@ function without(follow, l) {
   if (/^- /.test(f[i - 1] || '') || /^- /.test(f[i + 1] || '')) f.splice(i, 1); else f[i] = '- [add]';
   return f.join('\n');
 }
+// The auto-picked lines that are in the message, as the client would read them. leaveOut: takes them out of the message only.
+export const inMessage = (notes, follow) => { const l = notes.split('\n'), f = follow.split('\n'); return [...new Set(picksIn(notes).map(n => bare(l[n])).filter(x => f.includes(x)))].map(x => x.slice(2)); };
+export const leaveOut = (follow, lines) => lines.reduce((f, x) => without(f, '- ' + x), follow);
 // Takes out line n of the notes: something it picked up that wasn't a decision or a promise. → { notes, follow }
 export function dropPicked(notes, follow, n) {
   if (!picksIn(notes).includes(n)) return { notes, follow };

@@ -10,7 +10,7 @@ import { hesitates } from './objections.js?v=28';
 
 const newId = now => 'm' + now.toString(36) + Math.random().toString(36).slice(2, 8);
 export function newMeeting(now = Date.now()) {
-  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, wait: {}, got: {}, was: {} };
+  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, wait: {}, got: {}, was: {}, then: {} };
 }
 // Seconds of meeting so far. Time the app was closed (away) doesn't count.
 export const elapsed = (M, now = Date.now()) => Math.max(0, Math.floor(((M.end || now) - M.start - (M.away || 0)) / 1000));
@@ -48,7 +48,7 @@ export function parseDraft(d) {
   }
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
-  for (const k in Object(d.m.was)) if (typeof d.m.was[k] === 'string') m.was[k] = txt(d.m.was[k], 200);
+  for (const f of ['was', 'then']) for (const k in Object(d.m[f])) if (typeof d.m[f][k] === 'string') m[f][k] = txt(d.m[f][k], 200);
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
   const last = m.chunks.length ? m.start + m.away + m.chunks[m.chunks.length - 1].t * 1000 : m.start;
   return { title: txt(d.title) || 'Meeting', ended: !!d.ended, seen: Math.max(+d.seen || 0, last), m };   // seen: when it was last running
@@ -118,7 +118,7 @@ export const cardTimeout = o => arr(o.points).length ? 60000 : 30000;
 // So do its words, when the line asks about it, has two of them, or sounds like an answer ("we're closed Saturdays"):
 // a passing "find us on instagram" doesn't. Words somebody chose for the plan are trusted more: any one of them will do
 // for the current item and the next. Words the app worked out from the label aren't, and an everyday one ("come", "week",
-// "call") never counts by itself. "Agree next step" is raised by a day or a deal, whatever the words. Hearing marks it
+// "call") never counts by itself. "Agree next step" is raised by a day agreed, whatever the words. Hearing marks it
 // "heard"; it ticks once one more sentence comes after, so reading your own prompt doesn't tick it before they answer.
 // prev: the line before, for a phrase split over two. Returns the items ticked just now.
 const NEXT_STEP = /\bnext steps?\b|\bwhat(?: happens|'s)? next\b|\bwhat to (?:start with|do first)\b|\bwhere to from here\b/i;
@@ -132,7 +132,7 @@ export function checkChecklist(M, plan, text, prev = '') {
   const heard = k => hits(text, [k]) || (hits(both, [k]) && !hits(prev, [k]));
   const alone = k => NAMED.has(k) && plan.checklist.filter(c => c.keywords.includes(k)).length === 1;
   const late = open.length <= Math.max(2, Math.ceil(plan.checklist.length / 2)), when = hasWhen(text), deal = decides(text), promise = promises(text);
-  const settles = c => late && ((NEXT_STEP.test(c.label) && (deal || (promise && when && !SENDS.test(text)))) || (NEXT_DATE.test(c.label) && when && (deal || MEET.test(text))));
+  const settles = c => late && ((NEXT_STEP.test(c.label) && when && (deal || (promise && !SENDS.test(text)))) || (NEXT_DATE.test(c.label) && when && (deal || MEET.test(text))));
   const raised = c => {
     if (c === read || settles(c)) return true;
     const got = c.keywords.filter(heard); if (!got.length) return false;
@@ -209,6 +209,6 @@ export function hearLine(M, plan, text, src = 'speech', now = Date.now(), busy) 
   const ticked = checkChecklist(M, plan, text, prev);
   const filled = hearAnswers(M, plan, busy); ticked.push(...tickAnswered(M, plan, filled));
   const own = scripted(plan, text), known = M.objHits.length, found = own ? [] : rankObjections(plan, text, false, carriesOn ? prev : ''), card = pickCard(M, found, true, now);
-  if (!own && !card && M.objHits.length === known && !decides(text) && !isQuestion(text) && hesitates(text)) M.objHits.push({ title: `"${text}"`, t });   // no card for it, but the notes should say so
+  if (!own && !card && M.objHits.length === known && !decides(text) && hesitates(text, prev, isQuestion(text))) M.objHits.push({ title: `"${text}"`, t });   // no card for it, but the notes should say so
   return { ticked, filled, card, maybe: own || card ? [] : hint(plan, found, text) };
 }

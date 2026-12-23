@@ -109,9 +109,10 @@ test('topics: an everyday word doesn\'t tick one, a question about it does', () 
   assert.deepEqual(ticked('do you get many reviews', 'a few'), ['Asking for reviews']);
   assert.deepEqual(ticked('I had a look at you on Google before I came in', 'what did it say', 'have you looked at your Google page lately', 'not for ages'), ['Google profile']);
 });
-test('topics: "Agree next step" ticks on a day or a deal near the end, whatever the words', () => {
+test('topics: "Agree next step" ticks on a day near the end, whatever the words; a yes with no day isn\'t a booking', () => {
   const lead = ['have you seen your Google profile', 'no', 'what happens with missed calls', 'they go to voicemail', 'do you take online bookings', 'not yet'];
-  assert.ok(ticked(...lead, "alright let's give it a crack with the missed calls", 'good man').includes('Agree next step'));
+  assert.ok(ticked(...lead, "alright let's give it a crack with the missed calls on Monday", 'good man').includes('Agree next step'));
+  assert.ok(!ticked(...lead, "alright let's give it a crack with the missed calls", 'good man').includes('Agree next step'));
   assert.ok(!ticked("let's do the missed calls thing one day", 'yeah'  ).includes('Agree next step'), 'not at the start');
 });
 
@@ -177,4 +178,39 @@ test('"let\'s catch up Tuesday at ten" is a time agreed; "let\'s catch up soon" 
   for (const t of ["let's catch up Tuesday at ten", "let's catch up again on Tuesday at ten", "let's meet Thursday at two", "let's chat next week", "let's meet up on Friday then"]) assert.deepEqual(decided(t), [t], t);
   for (const t of ["let's catch up soon", "let's meet the team", "let's chat about the hours", "let's talk about Tuesday"]) assert.deepEqual(decided(t), [], t);
   assert.deepEqual(decided("let's catch up again Tuesday at ten", 'Tuesday is no good for me, can we do Thursday instead', 'Thursday at 2pm works'), ['Thursday at 2pm works']);
+});
+const mark = l => MC.buildNotes(meet(...l), MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], followUp: '{decisions}\n{actions}' }));
+test('taken back in all sorts of words: marked, and not in the message', () => {
+  for (const [said, back, word] of [["let's do the missed call text back", "actually, let's leave it", 'missed'], ["I'll send you the photos tonight", "oh actually I can't, I haven't got them any more", 'photos'],
+    ["let's go ahead and update the Google hours", "wait, don't do that yet, I need to check with the staff", 'Google'], ["let's go with the yearly one", 'hmm hang on, maybe not', 'yearly'], ["I'll drop the flyers in Friday", "no sorry I won't be able to", 'flyers'],
+    ["let's book the photo shoot", "you know what, let's hold off", 'shoot'], ["let's start with the reviews", "actually I'd rather not", 'reviews'], ["let's catch up Monday at nine", "actually forget Monday, I'll call you", 'Monday at nine']]) {
+    const { notes, follow } = mark([said, back]); assert.ok(!follow.includes(word), back + ' → ' + follow); assert.match(notes, /taken back\? check/, back);
+  }
+});
+test('taken back later by name, though the agreed line never named it', () => {
+  const { follow } = mark(['how do you ask happy customers for a review', 'I forget every time', 'we can send them a text link after each job if you like', "yeah that'd be good, let's do that", "I'll set up the text back on Monday", "actually don't worry about the review texts just yet"]);
+  assert.ok(!follow.includes('each job'), follow); assert.match(follow, /text back on Monday/);
+});
+test('…and a "no" or "actually" about something else leaves it alone', () => {
+  for (const t of ["no it's fine, honestly", 'actually that reminds me, parking is out the back', "wait till you see the photos", "nah I'm not fussed about the colour", 'actually yeah, good idea', "sorry, I can't hear you", "I can't wait"]) assert.ok(!mark(["let's do the missed call text back", t]).notes.includes('taken back'), t);
+  const { notes } = mark(["let's start with the reviews", "I'll send you the photos tonight", "oh actually I can't"]); assert.match(notes, /- let's start with the reviews/); assert.match(notes, /taken back\? check\) I'll send you the photos/);   // the nearest one only
+});
+test('a time put to them and accepted, or changed as they accept it', () => {
+  assert.equal(mark(['how about I swing past again Wednesday week at seven', 'make it half past seven, see you then']).follow.split('\n')[0], '- Wednesday week at half past seven');
+  assert.equal(mark(['shall I come back Thursday at two', 'yep perfect']).follow.split('\n')[0], '- Thursday at two');
+  assert.deepEqual(decided('shall I come back Thursday at two', "no I'm away Thursday"), []);
+  assert.deepEqual(decided('we do nine till three on Saturdays', 'actually make that half past two'), []);
+});
+test('more ways to say yes', () => {
+  for (const t of ["yeah let's get started on the Google profile", 'happy for you to change the hours on Facebook', "let's get going on the reviews"]) assert.deepEqual(decided(t), [t], t);
+  assert.equal(jobs('can you send me the report on Friday? yep, will do').length, 1);   // whose it is, there's no telling
+  assert.deepEqual(jobs('can you send me your logo', 'yep no worries', "I'm going to set up the review link this afternoon").pop(), "Me: I'm going to set up the review link this afternoon");
+});
+test('small talk that sounds like a promise', () => {
+  for (const t of ["don't mind if I do, I'll have two", "we're going to Noosa on Friday, I can't wait", "we're going to the Broncos game Friday", "I'll grab us a couple of waters", "I'll have a flat white thanks"]) assert.deepEqual(jobs(t), [], t);
+  assert.deepEqual(decided('my husband will kill me if I forget the milk', 'yeah go ahead, plug your laptop in there'), []);
+});
+test('"we\'ll give it a crack" is something agreed, not a job', () => {
+  for (const t of ["alright, we'll give the free month a crack", "yeah we'll give it a go", "I'll give the text back a try"]) { assert.deepEqual(decided(t), [t], t); assert.deepEqual(jobs(t), [], t); }
+  assert.deepEqual(decided("I'll give the bloke a call"), []);
 });

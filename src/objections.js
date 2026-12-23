@@ -61,12 +61,16 @@ export function soundsLike(plan, text) {
 }
 
 // Second thoughts said out loud: worth a line in the notes even when the plan has no card for them. Not a plain question.
-const HESITATES = ['price', 'think', 'partner', 'burned', 'busy', 'need', 'contract', 'control'].map(k => KINDS.indexOf(k)), DOUBT = .42;
+const HESITATES = ['price', 'think', 'partner', 'burned', 'busy', 'need', 'contract', 'control'].map(k => KINDS.indexOf(k)), DOUBT = .42, BUSY = KINDS.indexOf('busy');
 const PAUSE = /\blet me think\b(?! about| on | it over)/i;   // working out the answer, not putting you off
 const FINE = /(?:\bnot|\bnever|n['’]?t)\b[^,.]{0,14}\b(?:worried|fussed|bothered|burnt|burned|an? (?:issue|problem|worry))\b/i;   // "we're not worried about the price"
-export function hesitates(text) {
+const SAID = /\b(?:more than (?:i|we) (?:was |were )?(?:expect\w*|thought|budget\w*|hoped)(?! more)|stretch to (?:that|it)|(?:can|could|let|i'll|i'd|to) (?:i |me |us |we )?(?:just )?(?:sit|sleep) on it(?! it)|(?:that|it|that'd|it'd) adds? up|out of (?:our|my) (?:budget|price|range)|(?:bit|too|pretty) (?:steep|pricey|rich|dear|exy) for (?:us|me)|(?:talk|chat) it over|run it (?:past|by))\b/i;
+const HOW_ARE_YOU = /\b(?:how(?:'s|s| is| are| have| has)?\b.*\b(?:week|month|day|going|you|been|things|business|life|christmas)|been busy|keeping busy|busy (?:week|day|time))\b/i;   // "flat out": how they are, not a no
+export function hesitates(text, prev = '', asks = false) {
   if (reassures(text) || PAUSE.test(text) || FINE.test(text)) return false;
-  const s = kindsOf(text), top = Math.max(...s); return top >= DOUBT && HESITATES.some(k => s[k] === top) && !/^\W*(?:how|what|is|are|do|does|can|will)\b/i.test(text);
+  if (SAID.test(text) && !/\byou can\b/i.test(text)) return true;
+  const s = kindsOf(text), top = Math.max(...s); if (s[BUSY] === top && HOW_ARE_YOU.test(prev)) return false;
+  return !asks && top >= DOUBT && HESITATES.some(k => s[k] === top) && !/^\W*(?:how|what|is|are|do|does|can|will)\b/i.test(text);
 }
 
 // Spoken lines → one spelling: lower case, contractions spelled out, no punctuation.

@@ -132,3 +132,15 @@ test('"Agree next step" needs a day or a deal: sending something tonight isn\'t 
 test('an old backup with no id gets the same one every time it is read', () => {
   const d = { m: { start: 1.8e12, chunks: [] } }; assert.equal(MC.parseDraft(d).m.id, MC.parseDraft(d).m.id);
 });
+test('hesitations in more words; "flat out" about their week isn\'t one', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], objections: [{ title: 'How much is it?', answer: 'Free to start.' }] });
+  const objs = (...lines) => { const M = MC.newMeeting(1.8e12); let t = 1.8e12; for (const l of lines) MC.hearLine(M, plan, l, 'speech', t += 6e4); return M.objHits.length; };
+  for (const t of ["hmm that's a bit steep for us at the moment", "ooh, that's more than I was expecting", "I'm not sure we can stretch to that right now", 'can I sit on it for a bit', 'geez, that adds up over a year', "that's a bit out of our budget", "let me sleep on it"]) assert.equal(objs(t), 1, t);
+  assert.equal(objs("how's your week been", 'oh flat out'), 0); assert.equal(objs('have you been busy', 'yeah flat out as usual'), 0);
+  for (const t of ['we expected more rain than that', 'you can sit on it, it folds out', 'the stairs are a bit steep']) assert.equal(objs(t), 0, t);
+});
+test('"Agree next step" waits for a day, or for them to say so', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Agree next step' }] });
+  const ticks = (...lines) => { const M = MC.newMeeting(1.8e12); let t = 1.8e12; for (const l of [...lines, 'righto', 'cheers']) MC.hearLine(M, plan, l, 'speech', t += 6e3); return Object.keys(M.done).length; };
+  assert.equal(ticks('and the missed call text back, want me to set it up', "yeah let's do that"), 0); assert.equal(ticks("let's do that, start on Monday"), 1); assert.equal(ticks("so what's the next step"), 1);
+});

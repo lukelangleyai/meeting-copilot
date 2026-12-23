@@ -9,7 +9,7 @@ import { newMeeting, elapsed as elapsedOf, resumeMeeting, hasContent, curItem as
   hearLine, mergeFinal, tapCard, quickCards, tickByHand, pickAnswer, openQuestions, markMoment, markPause } from './meeting.js?v=28';
 import { WRAP_UP, scripted } from './script.js?v=28';
 import { confirmIndexes, hearAnswers } from './answers.js?v=28';
-import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, dropPicked, swapOwner, factParts, placeholders, signedName } from './notes.js?v=28';
+import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, noteLineHtml, dropPicked, swapOwner, inMessage, leaveOut, factParts, placeholders, signedName } from './notes.js?v=28';
 import * as storage from './storage.js?v=28';
 import { openDisk } from './disk.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
@@ -720,7 +720,24 @@ async function share(text, title, copied) {
 }
 $('#btnCopyNotes').onclick = () => copy(allText(), 'Notes, follow-up and transcript copied');
 $('#btnCopyClaude').onclick = () => share(claudePrompt(note.watchouts, allText()), 'Send notes to', 'Copied. Paste it into Claude.');
+// A guess by ear never goes to a client by itself: each picked-up line gets a tick from you first, once.
+let ticked = new Set(), tickedFor = '';
+function checkLines() {
+  if (tickedFor !== note.id) { ticked = new Set(); tickedFor = note.id; }
+  const all = inMessage($('#rvNotes').value, $('#rvFollow').value); if (all.every(x => ticked.has(x))) return Promise.resolve(true);
+  $('#sendList').innerHTML = all.map(x => `<label><input type="checkbox"${ticked.has(x) ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('');
+  $('#sendBox').showModal(); $('#sendList input').focus();
+  return new Promise(done => {
+    $('#sendBox').onclose = () => done(false); $('#sendNo').onclick = () => $('#sendBox').close();
+    $('#sendYes').onclick = () => {
+      const yes = [...document.querySelectorAll('#sendList input')].map(b => b.checked); ticked = new Set(all.filter((x, i) => yes[i]));
+      const out = all.filter((x, i) => !yes[i]); if (out.length) { $('#rvFollow').value = leaveOut($('#rvFollow').value, out); $('#btnKeep').hidden = true; saveNote(true); }
+      done(true); $('#sendBox').close();
+    };
+  });
+}
 $('#btnShareFollow').onclick = async () => {
+  if (!await checkLines()) return;
   const el = $('#rvFollow'), gaps = placeholders(el.value);   // "[Your name]" still in there
   if (gaps.length && await ask({ title: 'Not quite ready to send', text: `It still has ${gaps.join(' and ')} in it.${gaps.some(g => /your name/i.test(g)) ? ' Your name only needs filling in once.' : ''}`, yes: 'Fix it', no: 'Send as is' })) {
     const at = el.value.indexOf(gaps[0]); el.focus(); el.setSelectionRange(at, at + gaps[0].length); return;
@@ -733,6 +750,7 @@ $('#btnShareFollow').onclick = async () => {
 window.mcBack = () => {
   if ($('#keysBox').open) { $('#keysBox').close(); return true; }
   if (asking()) { closeAsk(); return true; }
+  if ($('#sendBox').open) { $('#sendBox').close(); return true; }
   const cur = screenNow();
   if (!cur || cur === 'home') return false;
   if (cur === 'live') { if (cardUp()) hideCard(); else toast('The meeting\'s still going. End meeting finishes it.'); }   // never leave one by accident

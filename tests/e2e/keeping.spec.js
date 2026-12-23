@@ -282,3 +282,16 @@ test('typed lines work with the mic paused, and a long answer shows in full in i
   await box.fill('Open from seven until about two most Saturdays, but only until noon when there is a home game on at the oval');
   expect(await box.evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(2);
 });
+test('Send follow-up: only what you tick goes to the client', async ({ page }) => {
+  await page.addInitScript(() => { window.__shared = []; navigator.share = async d => { window.__shared.push(d.text); }; });
+  await page.goto('./'); await startMeeting(page); await listening(page);
+  await say(page, "let's start with the missed calls"); await say(page, "I'll send you the summary tonight"); await endMeeting(page);
+  await page.locator('#btnShareFollow').click(); await expect(page.locator('#sendBox')).toBeVisible();
+  const lines = page.locator('#sendList label'); await expect(lines).toHaveCount(2); await expect(page.locator('#sendList input:checked')).toHaveCount(0);
+  await lines.filter({ hasText: 'missed calls' }).click(); await page.locator('#sendYes').click();
+  const fix = page.locator('#ask'); if (await fix.isVisible()) await no(page);   // "[Your name]" is still in it
+  await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
+  const sent = await page.evaluate(() => window.__shared[0]); expect(sent).toContain('missed calls'); expect(sent).not.toContain('summary tonight');
+  await expect(page.locator('#rvFollow')).toHaveValue(sent); await expect(page.locator('#rvNotes')).toHaveValue(/summary tonight/);
+  await page.locator('#btnShareFollow').click(); await expect(page.locator('#sendBox')).toBeHidden();   // you've said so already
+});

@@ -149,3 +149,30 @@ test('hours put right a moment later: the new ones are kept, for an open-or-clos
   assert.match(heard(ask, ...first, 'okay', "actually no, scratch that, it's nine till two"), /nine till two/);
   assert.match(heard(ask, ...first, 'yeah nine till three'), /nine till three/);
 });
+test('put right in other words', () => {
+  assert.match(heard('Address: 8 or 8A?', 'is it 8 or 8A Example Lane', "it's 8A", "hang on, I tell a lie, it's just 8"), /just 8/);
+  assert.match(heard('Saturday hours: 9 till 1 or 9 till 3?', 'Saturday, is it nine till one or nine till three', 'nine till three', 'my bad, nine till one'), /nine till one/);
+  assert.match(heard('What time do you knock off?', 'right, and Google says you knock off at three, is that right', 'nah we go till five, sometimes six'), /till five/);
+  assert.match(heard('What time do you knock off?', 'what time do you knock off', 'we go till five', 'actually make that half past four, I promised the missus'), /half past four/);
+});
+test('a correction it can\'t work out is shown with the answer, never dropped', () => {
+  const said = (ask, ...lines) => { const plan = planOf(ask), M = MC.newMeeting(T0); let t = T0; for (const l of lines) MC.hearLine(M, plan, l, 'speech', t += 5000); return MC.buildNotes(M, plan, t).notes.split('CONFIRMED IN THE ROOM\n')[1].split('\n')[0]; };
+  assert.match(said('Best mobile number?', "what's your mobile", "it's 0491 570 156", 'no wait, last bit is 157'), /156.*heard — check.*Then: no wait, last bit is 157/);
+  assert.match(said('Saturday: open or closed?', 'are you open Saturdays', 'nine till three', 'my mistake, we close at two'), /close at two.*nine till three/);
+  assert.doesNotMatch(said('Best mobile number?', "what's your mobile", "it's 0491 570 156", 'no worries, got it'), /Then:/);
+  assert.doesNotMatch(said('Best mobile number?', "what's your mobile", "it's 0491 570 156", 'actually do you want the landline too?'), /Then:/);
+});
+test('a whole visit: each answer in its own box, even when a topic\'s prompt asks nearly the same thing', () => {
+  const plan = MC.parsePlanText(`With: Example Plumbing
+Cover:
+- Missed calls | What happens to calls when you're under a house?
+- Google hours | Google says you close at 3. Is that right?
+Confirm:
+- Weekend call-outs: yes or no?
+- What time do you knock off?`).plan;
+  const a = lines => play(plan, lines).answers;
+  assert.deepEqual(a(["so what happens to your calls when you're under a house", 'they go to voicemail and half of them never leave a message']), {});
+  assert.match(a(['right, and Google says you knock off at three, is that right', 'nah we go till five, sometimes six'])[1], /till five/);
+  assert.match(a(['right, and Google says you knock off at three, is that right', 'nah we go till five, sometimes six', 'actually make that half past four, I promised the missus'])[1], /half past four/);
+  assert.match(a(['do you do weekend call outs', 'yeah nah, not anymore'])[0], /not anymore/);
+});
