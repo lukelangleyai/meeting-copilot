@@ -143,3 +143,11 @@ test('HTML in a plan is shown as text, never run', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit meeting plan' }).click();
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
 });
+
+test('a box stops at what can be saved, so nothing typed is cut off later', async ({ page }) => {
+  await page.getByLabel("What it's for").fill('');
+  await page.getByLabel("What it's for").pressSequentially('x'.repeat(205));
+  const typed = await page.getByLabel("What it's for").inputValue(); expect(typed).toHaveLength(200);
+  await page.locator('#btnSavePlan').click(); await expect(page.locator('#home')).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('smc.plan.v1')).purpose)).toBe(typed);
+});

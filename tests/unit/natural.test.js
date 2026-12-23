@@ -22,3 +22,8 @@ test('isQuestion: plain speech with no question mark', () => {
   for (const t of ['so is it free', 'can you email me', 'wait are you recording', 'what if it looks worse']) assert.ok(MC.isQuestion(t), t);
   for (const t of ['do that one first', 'okay do it now', 'we are closed on saturday', 'I think the reviews are good', 'yeah that sounds fine']) assert.ok(!MC.isQuestion(t), t);
 });
+
+test('isQuestion: starting like a question isn\'t enough', () => {
+  for (const t of ["what I'd do is start with the phone", 'when we opened it was just me', "what, no, we're open Saturdays", 'should be fine by Friday', 'will do', 'could do Friday']) assert.ok(!MC.isQuestion(t), t);
+  for (const t of ['where do you want it', 'okay and how do people book', 'is that your number', 'would you want me to do it', 'closed Sundays?', '']) assert.equal(MC.isQuestion(t), t !== '', t);
+});
