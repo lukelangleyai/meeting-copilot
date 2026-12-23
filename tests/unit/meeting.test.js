@@ -96,3 +96,16 @@ test('a meeting that was cut off comes back waiting for the same answers', () =>
   M.wait = { 0: { from: 0, said: 5, trail: { x: 1 }, told: 'yes' } };   // mangled: safe shapes, never a crash
   assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m.wait[0], { from: 0, said: '5', passed: false, told: true, trail: '' });
 });
+
+test('topics named after things JavaScript already knows ("constructor", "__proto__") tick like any other', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: ['constructor', '__proto__', 'toString', 'hours'].map(id => ({ id, label: 'Topic ' + id, keywords: ['zz' + id] })) });
+  const ids = plan.checklist.map(c => c.id); assert.equal(new Set(ids).size, 4); for (const id of ids) assert.equal(({})[id], undefined, id);
+  const M = Object.assign(MC.newMeeting(1.8e12), { consent: true }); MC.tickByHand(M, plan, ids[0]);
+  assert.deepEqual(ids.filter(id => M.done[id]), [ids[0]]);
+});
+test('two people in one heard line are told apart: where the question starts, and where its answer does', () => {
+  const t = s => MC.turns(s).map(x => (x.asks ? 'Q ' : 'A ') + x.text);
+  assert.deepEqual(t("is Instagram still your main page yes that's the one"), ['Q is Instagram still your main page', "A yes that's the one"]);
+  assert.deepEqual(t('yeah closed Saturdays and do you take walk-ins'), ['A yeah closed Saturdays', 'Q and do you take walk-ins']);
+  assert.deepEqual(t('we open at nine'), ['A we open at nine']);
+});

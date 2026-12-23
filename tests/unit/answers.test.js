@@ -108,3 +108,12 @@ test('small talk that shares a word with a box leaves it alone', () => {
   assert.equal(heard('Open weekends?', 'how was your weekend', 'yeah good thanks'), '');
   assert.equal(heard('How many staff', 'how many kids have you got', 'three and one on the way'), '');
 });
+
+test('they correct themselves: the box follows, for a little while and only when it is a correction', () => {
+  const sat = ['Saturday opening time?', 'what time do you open Saturdays', "8 o'clock"];
+  assert.equal(heard(...sat, 'actually no sorry half eight'), 'actually no sorry half eight');
+  assert.equal(heard('How many staff?', 'how many staff have you got', 'six', 'oh hang on seven now with Jess'), 'seven now with Jess');
+  assert.equal(heard('Best email?', "what's the best email", 'hello@example.com', 'actually use bookings@example.com that one gets checked'), 'actually use bookings@example.com that one gets checked');
+  for (const next of ["and parking's out the back", 'no worries let me write that down', "no I said we'd never do Sundays again"]) assert.equal(heard(...sat, next), "8 o'clock", next);
+  assert.equal(heard(...sat, 'and Sundays', 'nine'), "8 o'clock", 'the next question\'s answer');
+});
