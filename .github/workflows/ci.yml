@@ -61,7 +61,7 @@ jobs:
           retention-days: 7
 
   android:
-    name: Android build (debug)
+    name: Android tests + build (debug)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -79,7 +79,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
       - run: npm ci
       - run: npm run android:sync
-      - name: Build
+      - name: Test and build
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew :app:testDebugUnitTest assembleDebug --no-daemon
 

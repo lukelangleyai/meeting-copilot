@@ -88,3 +88,11 @@ test('a short answer is its own line, even when the next phrase starts with the 
   assert.equal(MC.mergeFinal(line('No'), 'No', 'No, not on Sundays'), 'replace');
   assert.equal(MC.mergeFinal(line('we can do it'), 'we can do it', 'we can do it next week'), 'replace');
 });
+
+test('a meeting that was cut off comes back waiting for the same answers', () => {
+  const M = MC.newMeeting(T0); M.chunks.push({ t: 1, text: 'Fridays we go till', src: 'speech' });
+  M.wait = { 0: { from: 0, said: '', passed: false, told: true, trail: 'Fridays we go till' }, 1: { from: 0, said: 'six', passed: true, told: false, trail: '' } };
+  assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m.wait, M.wait);
+  M.wait = { 0: { from: 0, said: 5, trail: { x: 1 }, told: 'yes' } };   // mangled: safe shapes, never a crash
+  assert.deepEqual(MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m.wait[0], { from: 0, said: '5', passed: false, told: true, trail: '' });
+});

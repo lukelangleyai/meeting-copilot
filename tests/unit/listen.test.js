@@ -8,7 +8,7 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 // Small steps: Node's fake clock jumps to the end of a tick before running what was due inside it.
 const tick = async ms => { for (let left = ms; left > 0; left -= 250) { mock.timers.tick(Math.min(250, left)); await flush(); } };
 
-function setup({ native = false, stuck = false, perm = '' } = {}) {
+function setup({ native = false, stuck = false, perm = '', askMic } = {}) {
   const made = [], log = [], lines = [], partials = [];
   class SR {
     constructor() { this.running = false; this.starts = 0; made.push(this); }
@@ -20,7 +20,7 @@ function setup({ native = false, stuck = false, perm = '' } = {}) {
     hear(...rs) { this.onresult({ results: rs.map(([t, f, at]) => Object.assign([{ transcript: t }], { isFinal: f, at })) }); }
   }
   SR.native = native;
-  const l = makeListener({ SR, onLine: (t, o) => lines.push([t, o.lastFinal, o.at]), onPartial: t => partials.push(t), onState: s => log.push(s), askState: async () => perm });
+  const l = makeListener({ SR, onLine: (t, o) => lines.push([t, o.lastFinal, o.at]), onPartial: t => partials.push(t), onState: s => log.push(s), askState: async () => perm, askMic });
   return { l, made, log, lines, partials, SR };
 }
 
@@ -92,6 +92,43 @@ test('waiting for "allow the mic?" is not a failure', async () => {
   made[0].onstart({}); assert.equal(log.at(-1), 'on'); l.stop();
 });
 
+test('the app asks Android for the mic first, however long that takes, and only then turns it on', async () => {
+  let answer; const { l, made, log } = setup({ native: true, perm: 'prompt', askMic: () => new Promise(r => { answer = r; }) });
+  l.start(); await flush(); await tick(600000);
+  assert.deepEqual([made.length, made[0].starts, log.at(-1)], [1, 0, 'asking']);
+  answer('granted'); await flush(); await tick(1);
+  assert.equal(made[0].starts, 1); assert.deepEqual(log, ['starting', 'asking', 'starting', 'on']); l.stop();
+});
+
+test('…says no: blocked, and it never starts; ended while asking: nor then', async () => {
+  const no = setup({ native: true, perm: 'denied', askMic: async () => 'denied' });
+  no.l.start(); await flush(); await tick(20000);
+  assert.deepEqual([no.log.at(-1), no.l.wanted, no.made[0].starts], ['blocked', false, 0]);
+  let answer; const late = setup({ native: true, perm: 'prompt', askMic: () => new Promise(r => { answer = r; }) });
+  late.l.start(); await flush(); late.l.stop(); answer('granted'); await flush(); await tick(20000);
+  assert.equal(late.made[0].starts, 0);
+});
+
+test('already allowed: the app doesn\'t ask again', async () => {
+  let asked = 0; const { l, log } = setup({ native: true, perm: 'granted', askMic: async () => { asked++; return 'granted'; } });
+  l.start(); await flush(); await tick(1);
+  assert.deepEqual([asked, log], [0, ['starting', 'on']]); l.stop();
+});
+
+test('the app\'s service keeps trying by itself: no flicker to "on" between tries, and "on" once it lasts', async () => {
+  const { l, made, log } = setup({ native: true });
+  l.start(); await flush(); await tick(3000);
+  for (let i = 0; i < 4; i++) { made[0].fail('network'); await tick(1000); made[0].onback(); await tick(800); }   // ready again, then the same trouble
+  assert.deepEqual(log.slice(2), Array(4).fill('offline'));
+  await tick(2000); assert.equal(log.at(-1), 'on'); assert.equal(made.length, 1); l.stop();
+});
+
+test('the app\'s recogniser gets longer to start than a browser\'s', async () => {
+  const { l, made } = setup({ native: true, stuck: true });
+  l.start(); await flush(); await tick(14000); assert.equal(made.length, 1);
+  await tick(3000); assert.equal(made.length, 2); l.stop();
+});
+
 test('blocked: says so, stops trying, and start() tries again', async () => {
   const { l, made, log } = setup();
   l.start(); await flush(); await tick(1);
@@ -116,4 +153,13 @@ test('no speech recognition at all', async () => {
 test('stop leaves no timers behind', async () => {
   const { l, made } = setup(); l.start(); await flush(); await tick(1); l.stop();
   await tick(300000); assert.equal(made.length, 1); assert.equal(made[0].starts, 1);
+});
+
+test('the app: once the service has said what is wrong, it is left to try again by itself (no mic off and on)', async () => {
+  const { l, made, log } = setup({ native: true, stuck: true });
+  l.start(); await flush(); await tick(3000);
+  made[0].fail('network'); await tick(120000);
+  assert.deepEqual([made.length, made[0].aborted, log.at(-1)], [1, undefined, 'offline']);
+  made[0].onback({}); await tick(3000); assert.equal(log.at(-1), 'on');
+  l.stop();
 });

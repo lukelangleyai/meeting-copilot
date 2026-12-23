@@ -32,19 +32,23 @@ import java.util.ArrayList;
  * The recogniser still ends sessions now and then (after a quiet spell, or each phrase where it can't do long
  * sessions), but the mic no longer switches off and on, and words said during a changeover are kept. If the
  * recogniser won't take piped sound, it goes back to using the mic itself.
+ *
+ * It tells the page how it's going: "listening" only once the recogniser says it's ready, "error" when it can't hear
+ * (and it keeps trying), "stopped" when it's over. It stops when the app is swiped away: with no screen there's nothing
+ * to show that it's listening.
  */
 public class SpeechService extends Service {
     static final String ACTION_STOP = "io.github.lukelangleyai.meetingcopilot.STOP";
+    static final String MEETING = "meeting";   // the start intent's extra: which meeting to listen to
     private static final String CHANNEL = "listening";
-    private static final int NOTE_ID = 1;
+    private static final int NOTE_ID = 1, STOPPED_ID = 2;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private SpeechRecognizer recognizer;
     private boolean onDevice = false;
     private boolean triedCloudFallback = false;
-    private int fails = 0;
-    private boolean stopping = false;
-    private long lastLevelAt = 0;
+    private int fails = 0;                 // in a row
+    private boolean deaf = false;          // a call or another app has the mic, or it has gone
     private static final String TAG = "MCSpeech";   // logs say what the recogniser did, never what was said
     private static final long SESSION_MS = 30L * 60 * 1000;   // a segmented session's length; a new one follows straight on
     private boolean segmented = Build.VERSION.SDK_INT >= 33;
@@ -63,19 +67,47 @@ public class SpeechService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        startInForeground();
-        if (!SpeechHub.running) {
-            SpeechHub.newRun();
-            SpeechHub.running = true;
-            stopping = false;
-            fails = 0;
-            createRecognizer(SpeechRecognizer.isOnDeviceRecognitionAvailable(this));
-            if (Build.VERSION.SDK_INT >= 33) { feed = new MicFeed(this); if (!feed.start()) feed = null; }
-            Log.i(TAG, feed != null ? "mic held by the app" : "mic held by the recogniser");
-            listen();
+        try { startInForeground(); }
+        catch (RuntimeException e) {   // Android won't turn the mic on for an app that isn't on the screen
+            Log.i(TAG, "can't start: " + e.getClass().getSimpleName());
+            stopSelf(); return START_NOT_STICKY;   // onDestroy tells the page
         }
+        String meeting = intent == null ? null : intent.getStringExtra(MEETING);
+        SpeechHub.listenTo(meeting == null ? "" : meeting);
+        if (SpeechHub.running) { SpeechHub.repeatState(); return START_NOT_STICKY; }   // the page was closed and is back
+        SpeechHub.running = true;
+        clearStoppedNote(this);
+        createRecognizer(SpeechRecognizer.isOnDeviceRecognitionAvailable(this));
+        if (Build.VERSION.SDK_INT >= 33) { feed = new MicFeed(this, micNews); if (!feed.start()) feed = null; }
+        Log.i(TAG, feed != null ? "mic held by the app" : "mic held by the recogniser");
+        listen();
         return START_NOT_STICKY;   // if Android kills it, don't restart on its own: the meeting may be over
     }
+
+    /** Swiped away from the recent apps. What was heard is saved in the app; say that it stopped, in case that wasn't meant. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (SpeechHub.running) getSystemService(NotificationManager.class).notify(STOPPED_ID, note()
+            .setContentTitle("Notes stopped").setContentText("The app was closed. Tap to carry on with the meeting.").setAutoCancel(true).build());
+        stopSelf();
+    }
+
+    static void clearStoppedNote(android.content.Context c) { c.getSystemService(NotificationManager.class).cancel(STOPPED_ID); }
+
+    private final MicFeed.Listener micNews = new MicFeed.Listener() {
+        @Override public void onMic(boolean hearing) { main.post(() -> {
+            if (!SpeechHub.running) return;
+            deaf = !hearing;
+            if (deaf) SpeechHub.state("error", "busy"); else sayListening();
+        }); }
+        @Override public void onStuck() { main.post(() -> {
+            if (!SpeechHub.running) return;
+            Log.i(TAG, "recogniser stuck: a new one");
+            if (feed != null) feed.endSession();
+            SpeechHub.state("error", "service");
+            createRecognizer(onDevice); retry();
+        }); }
+    };
 
     private void startInForeground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -85,21 +117,24 @@ public class SpeechService extends Service {
             ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
             nm.createNotificationChannel(ch);
         }
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent openPi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop = new Intent(this, SpeechService.class).setAction(ACTION_STOP);
         PendingIntent stopPi = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_notes)
+        Notification n = note()
             .setContentTitle("Notes running")
-            .setContentIntent(openPi)
             .addAction(new Notification.Action.Builder(null, "Stop", stopPi).build())
             .setOngoing(true)
-            .setVisibility(Notification.VISIBILITY_SECRET)
-            .setCategory(Notification.CATEGORY_SERVICE)
             .build();
-        if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-        else startForeground(NOTE_ID, n);
+        startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+    }
+
+    /** A notification that opens the app when tapped and never shows on a locked screen. */
+    private Notification.Builder note() {
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return new Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_notes)
+            .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setCategory(Notification.CATEGORY_SERVICE);
     }
 
     private void createRecognizer(boolean wantOnDevice) {
@@ -107,7 +142,6 @@ public class SpeechService extends Service {
         onDevice = wantOnDevice;
         recognizer = onDevice ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(listener);
-        SpeechHub.state("mode", onDevice ? "on-device" : "cloud");
     }
 
     private Intent recogniseIntent() {
@@ -119,7 +153,7 @@ public class SpeechService extends Service {
         // Names and numbers from the plan ("Example Ave", "31a"), so the recogniser leans towards them. One that
         // doesn't support hints ignores them.
         if (Build.VERSION.SDK_INT >= 33 && !SpeechHub.hints.isEmpty())
-            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new java.util.ArrayList<>(SpeechHub.hints));
+            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new ArrayList<>(SpeechHub.hints));
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice);
         // give people time to pause mid-thought before the recogniser calls it a phrase
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
@@ -160,21 +194,29 @@ public class SpeechService extends Service {
         if (feedEnd != null) { try { feedEnd.close(); } catch (java.io.IOException e) { } feedEnd = null; }
     }
 
+    /** "online": this recogniser needs the internet, so without it the page won't take our word for it. */
+    private void sayListening() { SpeechHub.state("listening", onDevice ? "" : "online"); }
+
+    /** Can't hear, and trying again. One hiccup goes unmentioned: it's usually over in a tenth of a second. */
+    private void trouble(String what) {
+        if (fails > 0) SpeechHub.state("error", what);
+        retry();
+    }
+
     private void retry() {
         if (!SpeechHub.running) return;
+        main.removeCallbacks(again);
         fails++;
         long delay = fails <= 1 ? 100 : Math.min(5000, 250L * fails * fails);
-        main.postDelayed(this::listen, delay);
+        main.postDelayed(again, delay);
     }
+    private final Runnable again = this::listen;
 
     private final RecognitionListener listener = new RecognitionListener() {
         @Override public void onReadyForSpeech(Bundle params) { closeFeedEnd(); onReady(); }
-        private void onReady() { SpeechHub.state("listening", onDevice ? "on-device" : "cloud"); }
+        private void onReady() { Log.i(TAG, "ready"); if (!deaf) sayListening(); }
         @Override public void onBeginningOfSpeech() {}
-        @Override public void onRmsChanged(float rmsdB) {
-            long now = System.currentTimeMillis();
-            if (now - lastLevelAt > 80) { lastLevelAt = now; SpeechHub.level(rmsdB); }
-        }
+        @Override public void onRmsChanged(float rmsdB) {}
         @Override public void onBufferReceived(byte[] buffer) {}   // audio buffers are ignored, never stored
         @Override public void onEndOfSpeech() {}
         @Override public void onPartialResults(Bundle partial) {
@@ -184,7 +226,7 @@ public class SpeechService extends Service {
         @Override public void onSegmentResults(Bundle results) {   // segmented session: a phrase ended, still listening
             fails = 0; quickSegmentedFails = 0; quickFeedFails = 0;
             String t = first(results);
-            if (t != null) SpeechHub.line(t);
+            if (t != null) SpeechHub.line(t, System.currentTimeMillis());
             SpeechHub.partial("");
         }
         @Override public void onEndOfSegmentedSession() {
@@ -199,7 +241,7 @@ public class SpeechService extends Service {
             // a segmented session that ended after one phrase means this recogniser doesn't do them: stop asking
             if (segmented && System.currentTimeMillis() - sessionStartedAt < SESSION_MS - 5000) { segmented = false; Log.i(TAG, "no segmented sessions here"); }
             String t = first(results);
-            if (t != null) SpeechHub.line(t);
+            if (t != null) SpeechHub.line(t, System.currentTimeMillis());
             SpeechHub.partial("");
             main.post(SpeechService.this::listen);
         }
@@ -247,17 +289,18 @@ public class SpeechService extends Service {
                 case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
                 case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
                     if (onDevice && !triedCloudFallback) { triedCloudFallback = true; createRecognizer(false); main.post(SpeechService.this::listen); return; }
-                    SpeechHub.state("error", "language"); retry(); return;
+                    trouble("language"); return;   // no internet, usually: the page knows
                 case SpeechRecognizer.ERROR_NETWORK:
                 case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
-                case SpeechRecognizer.ERROR_SERVER:
                     SpeechHub.state("error", "network"); retry(); return;
+                case SpeechRecognizer.ERROR_AUDIO:   // it holds the mic itself, and a call or another app has it
+                    trouble(feed == null ? "busy" : "service"); return;
                 case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
                 case SpeechRecognizer.ERROR_TOO_MANY_REQUESTS:
                     if (recognizer != null) recognizer.cancel();
-                    retry(); return;
-                default:   // audio (e.g. a phone call has the mic), client, server-disconnected
-                    SpeechHub.state("error", "audio"); retry();
+                    trouble("service"); return;
+                default:   // client, server, server-disconnected
+                    trouble("service");
             }
         }
         @Override public void onEvent(int eventType, Bundle params) {}
@@ -279,6 +322,7 @@ public class SpeechService extends Service {
         closeFeedEnd();
         if (recognizer != null) { try { recognizer.cancel(); recognizer.destroy(); } catch (RuntimeException e) { } recognizer = null; }
         SpeechHub.state("stopped", "");
+        SpeechHub.gone();
         super.onDestroy();
     }
 }

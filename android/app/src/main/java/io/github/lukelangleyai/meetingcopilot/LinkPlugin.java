@@ -21,33 +21,23 @@ public class LinkPlugin extends Plugin {
 
     private static final Pattern PLAN_LINK = Pattern.compile("https?://\\S*#plan=1\\.[A-Za-z0-9_-]+");
     private static final int MAX_LEN = 30000;
-    private String pending = null;       // a plan link
-    private String pendingText = null;   // or shared text with no link in it: maybe a plain-text plan
+    private JSObject pending = null;   // { url }, { text } (maybe a plain-text plan) or { tooLong }
 
-    @Override
-    public void load() {
-        Intent intent = getActivity().getIntent();
-        pending = fromIntent(intent);
-        pendingText = pending == null ? sharedText(intent) : null;
-        if (pending != null || pendingText != null) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));   // don't offer it again after a rotation
-    }
-
+    /** Also called with whatever opened the app. */
     @Override
     protected void handleOnNewIntent(Intent intent) {
-        String url = fromIntent(intent), text = url == null ? sharedText(intent) : null;
-        if (url == null && text == null) return;
-        pending = url; pendingText = text;
+        JSObject in = read(intent);
+        if (in == null) return;
+        pending = in;
         notifyListeners("link", new JSObject());
     }
 
-    /** What's waiting to be shown, once: { url } or { text } or {}. */
+    /** What's waiting to be shown, once: { url }, { text }, { tooLong } or {}. */
     @PluginMethod
     public void take(PluginCall call) {
-        JSObject ret = new JSObject();
-        if (pending != null) ret.put("url", pending);
-        else if (pendingText != null) ret.put("text", pendingText);
-        pending = null; pendingText = null;
-        call.resolve(ret);
+        JSObject in = pending == null ? new JSObject() : pending;
+        pending = null;
+        call.resolve(in);
     }
 
     /** Notes or a follow-up going out: Android's share sheet, so Luke picks the app and sends it himself. Leaves this app off the list. */
@@ -62,19 +52,14 @@ public class LinkPlugin extends Plugin {
         call.resolve();
     }
 
-    private static String sharedText(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
-        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
-        return text == null || text.trim().isEmpty() || text.length() > MAX_LEN ? null : text;
-    }
-
-    private static String fromIntent(Intent intent) {
+    private static JSObject read(Intent intent) {
         if (intent == null) return null;
-        String text = null;
-        if (Intent.ACTION_VIEW.equals(intent.getAction())) text = intent.getDataString();
-        else if (Intent.ACTION_SEND.equals(intent.getAction())) text = intent.getStringExtra(Intent.EXTRA_TEXT);
-        if (text == null || text.length() > MAX_LEN) return null;
+        boolean shared = Intent.ACTION_SEND.equals(intent.getAction());
+        String text = shared ? intent.getStringExtra(Intent.EXTRA_TEXT) : Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getDataString() : null;
+        if (text == null || text.trim().isEmpty()) return null;
+        if (text.length() > MAX_LEN) return new JSObject().put("tooLong", true);
         Matcher m = PLAN_LINK.matcher(text);
-        return m.find() ? m.group() : null;
+        if (m.find()) return new JSObject().put("url", m.group());
+        return shared ? new JSObject().put("text", text) : null;
     }
 }

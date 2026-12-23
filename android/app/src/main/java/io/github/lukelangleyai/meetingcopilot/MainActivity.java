@@ -1,5 +1,6 @@
 package io.github.lukelangleyai.meetingcopilot;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
@@ -13,6 +14,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeechPlugin.class);
         registerPlugin(LinkPlugin.class);
         registerPlugin(UpdatePlugin.class);
+        // Opened again from the recent apps, or after Android closed it: it hands over the same message again (a plan,
+        // see LinkPlugin), and that one has been dealt with.
+        if (savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
+            setIntent(new Intent(Intent.ACTION_MAIN));
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Back: ask the page first. It steps back to Home from the other screens, asks before dropping plan

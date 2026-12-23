@@ -13,7 +13,7 @@ import { buildNotes, coverage, fullText as joinNotes, claudePrompt, parseNotes, 
 import * as storage from './storage.js?v=28';
 import { openDisk } from './disk.js?v=28';
 import { buildForm, readForm, formProblem, leftOut } from './plan-form.js?v=28';
-import { nativeRunning, stopNative } from './native-speech.js?v=28';   // Android app: background listening that looks like Chrome's speech
+import { micAllowed, askForMic, stopNative } from './native-speech.js?v=28';   // Android app: background listening that looks like Chrome's speech
 import { hasPlan, linkToPlan } from './planlink.js?v=28';
 import { makeListener } from './listen.js?v=28';
 import { ask, asking, closeAsk, toast } from './dialog.js?v=28';
@@ -394,9 +394,11 @@ let hearing = 0;
 function pulse() {   // the dot swells while words are coming in: a glance says it's hearing you
   $('#lvMic').classList.add('hearing'); clearTimeout(hearing); hearing = setTimeout(() => $('#lvMic').classList.remove('hearing'), 900);
 }
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;   // Chrome's, or in the Android app its own (native-speech.js)
 const mic = makeListener({
-  SR: window.SpeechRecognition || window.webkitSpeechRecognition,
-  askState: isApp ? undefined : micPermission,
+  SR,
+  askState: micPermission,
+  askMic: isApp ? askForMic : undefined,
   onState: setMic,
   onPartial(text) {
     M.interim = text; if (text) pulse();
@@ -415,20 +417,21 @@ const mic = makeListener({
     renderLive(); backup();
   }
 });
-async function micPermission() { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return ''; } }
+// Is the mic allowed? 'granted', 'prompt' (it will ask), 'denied', or '' when there's no telling.
+async function micPermission() { try { return isApp ? await micAllowed() : (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return ''; } }
 
 // What the mic pill says, and the plain line (and one button) under it when it isn't listening.
 const allowIn = isApp ? 'Allow the microphone in Settings › Apps › Meeting Copilot' : 'Allow the microphone in the browser\'s settings for this site';
 const MIC = {
   starting: ['wait', 'Starting…'],
-  asking: ['wait', 'Waiting for the mic', 'Tap Allow, so it can listen.'],
+  asking: ['wait', 'Waiting for the mic', isApp ? 'Tap “While using the app”, so it can listen.' : 'Tap Allow, so it can listen.'],
   on: ['on', 'Listening'],
   off: ['off', 'Paused', 'Not listening. Nothing is being heard or written down.', 'Listen again'],
   stopped: ['off', 'Paused', 'Listening was stopped from the notification.', 'Listen again'],
   retry: ['err', 'Not hearing', 'It\'s trying again. Type anything important for now.'],
   offline: ['err', 'No internet', 'It can\'t hear without it, and starts again by itself when it\'s back. Type anything important for now.'],
   nomic: ['err', 'No microphone', 'Check it\'s plugged in and switched on. It keeps trying.'],
-  busy: ['err', 'Mic in use', 'A call or another app has the microphone. It carries on when that ends.'],
+  busy: ['err', 'Mic in use', 'A call or another app has the microphone, or your phone\'s mic switch is off. It carries on by itself after.'],
   blocked: ['err', 'Mic blocked', allowIn + ', then tap Try again.', 'Try again'],
   none: ['err', 'Can\'t listen here', 'This browser can\'t turn speech into text. Use Chrome, or type what\'s said.']
 };
@@ -445,7 +448,7 @@ function setMic(state) {
   if (look === 'on') markPause(M, true); else if (look !== 'wait') markPause(M, false);   // the transcript shows the gap
   if (state === 'stopped') backup();
 }
-const listen = () => mic.start({ hints: planHints(mplan) });
+const listen = () => mic.start({ hints: planHints(mplan), key: M.id });
 function togglePause() {
   if (!live) return;
   if (mic.wanted) {
@@ -501,11 +504,11 @@ function backup(ended = false) {
   if (ok) disk.settled().then(say); else say(false);
 }
 // Two tabs can't run a meeting each: they'd write over one another. The browser holds this for as long as the tab is
-// open, so a crash frees it.
+// open, so a crash frees it. The app has only the one page; if Android restarts it, the old one can linger a few seconds.
 let release = null, starting = false;
 const free = () => { if (release) release(); release = null; };
 async function claim() {
-  if (release || !navigator.locks) return true;
+  if (isApp || release || !navigator.locks) return true;
   const got = await new Promise(res => navigator.locks.request('mc-meeting', { ifAvailable: true }, lock => {
     res(!!lock); return lock && new Promise(r => { release = r; });
   }).catch(() => res(true)));
@@ -513,7 +516,7 @@ async function claim() {
   return got;
 }
 async function runningElsewhere() {
-  try { return !release && (await navigator.locks.query()).held.some(l => l.name === 'mc-meeting'); } catch (e) { return false; }
+  try { return !isApp && !release && (await navigator.locks.query()).held.some(l => l.name === 'mc-meeting'); } catch (e) { return false; }
 }
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
@@ -528,9 +531,9 @@ function toConsent(what) {
 // Only says something when something's wrong: better found out here than two minutes in.
 async function checkReady() {
   const line = (id, text) => { $(id).hidden = !text; $(id + ' span').textContent = text; };
-  line('#chkNet', navigator.onLine === false ? 'No internet. It can\'t hear without it, but you can still type.' : '');
-  const p = isApp ? '' : await micPermission();
-  line('#chkMic', p === 'denied' ? 'The microphone is blocked. ' + allowIn + ' first.' : p === 'prompt' ? 'The browser will ask for the microphone. Tap Allow.' : '');
+  line('#chkNet', navigator.onLine !== false ? '' : isApp ? 'No internet. It can only hear if this phone has the offline speech pack. You can still type.' : 'No internet. It can\'t hear without it, but you can still type.');
+  const p = await micPermission();
+  line('#chkMic', p === 'denied' ? 'The microphone is blocked. ' + allowIn + ' first.' : p !== 'prompt' ? '' : isApp ? 'Android will ask for the microphone. Tap “While using the app”.' : 'The browser will ask for the microphone. Tap Allow.');
   $('#chkMic').classList.toggle('bad', p === 'denied');
 }
 async function begin() {
@@ -787,11 +790,16 @@ if (isApp) ready.then(() => {
   window.Capacitor.addListener('Link', 'link', take);   // arrived while open
   take();                                                // opened the app
   startUpdates(inMeeting);
-  // Android can restart the page while the listening service carries on. Go straight back to the meeting: it must
-  // never be listening with nothing on the screen to say so.
-  nativeRunning().then(on => {
-    if (!on || live) return;
-    const draft = storage.loadDraft();
-    if (draft && !draft.ended) { next = { draft: { ...draft, seen: Date.now() } }; begin(); } else stopNative();
-  });
+  // Android can close the page while the listening service carries on. Then go straight back to the meeting: it must
+  // never be listening with nothing on the screen to say so. If it has stopped since, what it heard goes into the meeting.
+  const d = storage.loadDraft(), open = d && !d.ended;
+  SR.unheard(open ? d.m.id : '').then(({ running, mine, lines }) => {
+    if (live) return;
+    if (running && !(open && mine)) return stopNative();
+    if (running) { next = { draft: { ...d, seen: Date.now() } }; return begin(); }
+    if (!open || !lines.length) return;
+    for (const l of lines) hearLine(d.m, d.plan || plan, l.text, 'speech', l.at);
+    storage.saveDraft(d.m, d.plan || plan, false, undefined, lines[lines.length - 1].at);
+    if (!note) renderHome();
+  }).catch(() => {});
 });

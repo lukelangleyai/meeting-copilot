@@ -39,7 +39,9 @@ export function parseDraft(d) {
   for (const k of ['done', 'manual', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
   if (!cut) {   // these point at lines by number: no use once lines were dropped
     for (const k in Object(d.m.heard)) if (+d.m.heard[k] >= 0) m.heard[k] = +d.m.heard[k];
-    for (const k in Object(d.m.wait)) if (d.m.wait[k] && +d.m.wait[k].from >= 0) m.wait[k] = { from: +d.m.wait[k].from, said: txt(d.m.wait[k].said, 200) };
+    for (const k in Object(d.m.wait)) if (d.m.wait[k] && +d.m.wait[k].from >= 0) {
+      const { from, said, passed, told, trail } = d.m.wait[k]; m.wait[k] = { from: +from, said: txt(said, 200), passed: !!passed, told: !!told, trail: txt(trail, 200) };
+    }
   }
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
