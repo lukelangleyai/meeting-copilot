@@ -168,3 +168,13 @@ test('two topics with the same id get different ones, so ticking one never ticks
   assert.equal(new Set(c.checklist.map(x => x.id)).size, 4);
   assert.ok(!c.checklist.some(x => x.id === '__proto__'));
 });
+
+test('something too long is cut at a word and says so, so half a sentence never looks like the whole of it', () => {
+  const title = 'The Extraordinarily Long-Named Harbourside Cafe, Bakery and Function Centre of Upper Sampletown — first visit and walkthrough';
+  const p = MC.cleanPlan({ title, checklist: [{ label: 'x' }], objections: [{ title: 'How much?', triggers: ['how much'], answer: 'It is free. '.repeat(60) }] });
+  assert.equal(p.title, 'The Extraordinarily Long-Named Harbourside Cafe, Bakery and Function Centre of Upper Sampletown — first visit and…');
+  assert.match(p.objections[0].answer, /It is free\. It is…$|It is free\.…$|It…$/); assert.ok(p.objections[0].answer.length <= MC.LIMITS.answer);
+  assert.deepEqual(MC.cleanPlan(p), p, 'cleaning it again changes nothing');
+  const face = MC.txt('x'.repeat(8) + '\u{1F600}'.repeat(5), 12); assert.ok(face.length <= 12); assert.doesNotThrow(() => encodeURIComponent(face), 'never half an emoji');
+  assert.equal(MC.txt('exactly ten', 11), 'exactly ten'); assert.equal(MC.txt(12), '12'); assert.equal(MC.txt(null), '');
+});

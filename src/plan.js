@@ -125,7 +125,12 @@ export const STARTER = {
 export const LIMITS = { title: 120, when: 120, where: 200, who: 200, purpose: 200, line: 400, label: 120, keyword: 60, say: 300,
   card: 80, trigger: 80, answer: 500, point: 200, disclosure: 200, followUp: 3000, topics: 20, cards: 30, lines: 50, points: 8 };
 // Keep only the fields the app knows, as plain text, with size limits, so a bad paste can't break or bloat it.
-export function txt(v, max = 400) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : ''; }
+// Too long: cut at a word, with "…", so half a sentence never looks like all of it.
+export function txt(v, max = 400) {
+  const s = typeof v === 'string' || typeof v === 'number' ? String(v) : ''; if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1).replace(/[\ud800-\udbff]$/, ''), word = cut.search(/\s\S*$/);   // never half an emoji
+  return (word > max / 2 && /\S/.test(s[cut.length]) ? cut.slice(0, word) : cut).trimEnd() + '…';
+}
 export function txts(a, max) { return arr(a).map(v => txt(v, max)).filter(Boolean).slice(0, LIMITS.lines); }
 // A topic with no "words that tick it off" (plans sent as a message have none) gets them from its own label, plus any
 // house-number-like word in its prompt ("31a"). Without them the topic can't tick itself by voice and its "still to

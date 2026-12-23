@@ -17,7 +17,7 @@ for (const [name, width, height] of [['small phone', 360, 640], ['half a laptop'
     test.use({ viewport: { width, height }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     test('every screen fits, with the buttons that matter in view', async ({ page }) => {
       await seed(page); await page.goto('./');
-      await noSideways(page, 'Home');
+      await noSideways(page, 'Home'); await expect(page.locator('#btnStart')).toBeInViewport({ ratio: 1 });
       await page.locator('#btnEditPlan').click(); await noSideways(page, 'the plan editor'); await expect(page.locator('#btnSavePlan')).toBeInViewport();
       await page.locator('#btnCancelPlan').click();
       await page.locator('#btnStart').click(); await noSideways(page, 'the consent screen'); await expect(page.locator('#btnConsentYes')).toBeInViewport();
@@ -41,6 +41,13 @@ test.describe('on a desktop', () => {
     const [a, b, c] = [await box(page, '.now'), await box(page, '#checklist'), await box(page, '#heardCard')];
     expect(a.x + a.width).toBeLessThanOrEqual(b.x); expect(b.x + b.width).toBeLessThanOrEqual(c.x);
     expect(Math.abs(a.y - b.y)).toBeLessThan(40);
+  });
+
+  test('an answer comes up right under what you\'re reading, not at the bottom of the screen', async ({ page }) => {
+    await seed(page); await page.goto('./'); await startMeeting(page); await listening(page);
+    await say(page, 'so how much is it'); await expect(page.locator('#objCard')).toHaveClass(on); await page.waitForTimeout(350);
+    const [q, card] = [await box(page, '#lvQuick'), await box(page, '#objCard')];
+    expect(card.y).toBeGreaterThanOrEqual(q.y + q.height); expect(card.y - q.y - q.height).toBeLessThan(40);
   });
 
   test('the whole meeting runs from the keyboard', async ({ page }) => {

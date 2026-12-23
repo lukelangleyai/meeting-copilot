@@ -75,13 +75,13 @@ function goHome() { M = null; note = null; next = null; renderHome(); show('home
 
 /* ===================== home ===================== */
 // The big plan summary card: on Home and on the "New plan" screen.
-function heroHtml(p, label) {
+function heroHtml(p, label, h = 'h1') {
   const { name, kind } = splitTitle(p.title);   // "Demo Café — walkthrough" → name + kind of meeting
   const line = (ic, text) => text ? `<li><svg class="ico"><use href="#${ic}"/></svg><span>${esc(text)}</span></li>` : '';
   const meta = line('i-cal', p.when) + line('i-pin', p.where) + line('i-user', p.who);
   return `
     <p class="hero-when">${esc(label)}</p>
-    <h1 class="hero-title">${esc(name)}</h1>
+    <${h} class="hero-title">${esc(name)}</${h}>
     ${kind ? `<p class="hero-kind">${esc(kind)}</p>` : ''}
     ${p.purpose ? `<p class="hero-purpose">${esc(p.purpose)}</p>` : ''}
     ${meta ? `<ul class="hero-meta">${meta}</ul>` : ''}`;
@@ -771,7 +771,7 @@ function offerPlan() {
   $('#btnSkipPlan').textContent = r.plan ? 'Not now' : 'OK';
   if (r.plan) {
     const p = r.plan, n = p.checklist.length, o = p.objections.length, q = p.toConfirm.length;
-    $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you') +
+    $('#rcSummary').innerHTML = heroHtml(p, 'Sent to you', 'h2') +
       `<p class="hero-count" id="rcCount">${n} to cover · ${o} ${o === 1 ? 'answer' : 'answers'} ready${q ? ` · ${q} to confirm` : ''}</p>`;
     $('#rcCuts').hidden = !r.cuts; $('#rcCuts').textContent = r.cuts ? 'Check this one: ' + r.cuts + '.' : '';
     const same = storage.planKey(p) === storage.planKey(plan), old = splitTitle(plan.title).name;
