@@ -9,7 +9,7 @@ import { decides, promises, hasWhen } from './agreed.js?v=28';
 
 const newId = now => 'm' + now.toString(36) + Math.random().toString(36).slice(2, 8);
 export function newMeeting(now = Date.now()) {
-  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, wait: {}, got: {} };
+  return { id: newId(now), start: now, away: 0, chunks: [], marks: [], done: {}, manual: {}, heard: {}, objHits: [], shown: {}, logged: {}, consent: false, interim: '', answers: {}, prefill: {}, wait: {}, got: {}, was: {} };
 }
 // Seconds of meeting so far. Time the app was closed (away) doesn't count.
 export const elapsed = (M, now = Date.now()) => Math.max(0, Math.floor(((M.end || now) - M.start - (M.away || 0)) / 1000));
@@ -39,12 +39,14 @@ export function parseDraft(d) {
   for (const k of ['done', 'manual', 'shown', 'logged']) if (d.m[k] && typeof d.m[k] === 'object') m[k] = d.m[k];
   if (!cut) {   // these point at lines by number: no use once lines were dropped
     for (const k in Object(d.m.heard)) if (+d.m.heard[k] >= 0) m.heard[k] = +d.m.heard[k];
+    for (const k in Object(d.m.got)) if (d.m.got[k] && +d.m.got[k].at >= 0) m.got[k] = { at: +d.m.got[k].at };
     for (const k in Object(d.m.wait)) if (d.m.wait[k] && +d.m.wait[k].from >= 0) {
       const { from, said, passed, told, trail } = d.m.wait[k]; m.wait[k] = { from: +from, said: txt(said, 200), passed: !!passed, told: !!told, trail: txt(trail, 200) };
     }
   }
   if (d.m.answers && typeof d.m.answers === 'object') for (const k in d.m.answers) m.answers[k] = txt(d.m.answers[k], 200);
   if (d.m.prefill && typeof d.m.prefill === 'object') for (const k in d.m.prefill) if (d.m.prefill[k] === true) m.prefill[k] = true;
+  for (const k in Object(d.m.was)) if (typeof d.m.was[k] === 'string') m.was[k] = txt(d.m.was[k], 200);
   m.objHits = arr(d.m.objHits).filter(o => o && typeof o.title === 'string');
   const last = m.chunks.length ? m.start + m.away + m.chunks[m.chunks.length - 1].t * 1000 : m.start;
   return { title: txt(d.title) || 'Meeting', ended: !!d.ended, seen: Math.max(+d.seen || 0, last), m };   // seen: when it was last running

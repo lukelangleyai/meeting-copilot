@@ -2,10 +2,23 @@
 import { arr, esc, mmss } from './util.js?v=28';
 import { elapsed } from './meeting.js?v=28';
 import { decisions as agreed, actions as jobs } from './agreed.js?v=28';
-import { splitQuestion } from './plan.js?v=28';
+import { splitQuestion, txt } from './plan.js?v=28';
 
 const OWNER = /^- \[(Luke|Me|Them)\??\] /;
-const bare = l => l.replace(/ \(\d+:\d\d\)$/, '').replace(OWNER, '- ');   // a picked line as it goes in the follow-up: no owner, no time
+const plain = l => l.replace(/ \(\d+:\d\d\)$/, '').replace(OWNER, '- ');   // a picked line without its owner and time
+// …and as it goes in the follow-up, which a client reads: without the "okay cool so" it started with, and with a capital.
+const UM = "oh|um+|uh+|ah|er|okay|ok|alright|all right|yeah|yep|yup|yes|nah|righto";
+const FILLER = UM + '|so|and|but|well|look|now|then|right|no|cool|great|perfect|lovely|beautiful|beauty|awesome|sweet|easy|done|nice|good|sure|(?:of )?course|no (?:worries|problem|dramas|stress)|sounds good|too easy|absolutely|definitely|exactly|mate';
+const run = words => new RegExp(`^(?:(?:${words})(?![\\w'’])[\\s,.!;–—-]*)+`, 'i');
+const UMS = run(UM), FILLERS = run(FILLER);
+const BEGINS = /^(?:(?:i|we|you|they|he|she|it|that|there)(?:['’](?:ll|m|d|ve|re|s))?|let['’]?s|(?:can|could|would|will|shall) (?!do\b)|if|this|the|an?|my|our|your|what|when|how|just|start|leave|do|go|make|take|put|use|keep|drop|skip|forget|scrap|send|text|call|ring)(?![\w'’])/i;
+export function neat(text) {
+  const t = String(text).trim(), all = (t.match(FILLERS) || [''])[0], rest = t.slice(all.length);
+  // "good Friday works", "no deposits for now": there that word means something, so only when a sentence starts after it
+  const out = (rest.split(' ').length > 3 && (/[,.!;–—-]\s*$/.test(all) || BEGINS.test(rest)) ? rest : t.replace(UMS, '')) || t;
+  return out.replace(/\bi(?=['’\s]|$)/g, 'I').replace(/^\p{Ll}/u, c => c.toUpperCase());
+}
+const bare = l => '- ' + neat(plain(l).slice(2));
 
 // Stretches it wasn't hearing (paused, no internet, the app closed) as [{ i: before line i, n: seconds, closed }].
 // The transcript shows them, so it never looks complete when it isn't.
@@ -53,7 +66,7 @@ export function buildNotes(M, plan, now = Date.now(), { me = '' } = {}) {
     `Disclosure given: ${M.consent ? 'yes' : 'no'} — "${plan.disclosure || ''}"`,
     ...(off.length ? ['Gaps: ' + off.join(', ')] : []),
     '', 'MUST-COVER', ...covered,
-    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ' (heard — check)' : '') : '(not captured — check)'}`),
+    '', 'CONFIRMED IN THE ROOM', ...arr(plan.toConfirm).map((x, i) => `- ${splitQuestion(x).text}: ${(M.answers[i] || '').trim() ? M.answers[i].trim() + (M.prefill[i] ? ` (heard — check${M.was && M.was[i] ? '. Earlier: ' + txt(M.was[i], 80) : ''})` : '') : '(not captured — check)'}`),
     ...(marks.length ? ['', 'MARKED MOMENTS', ...marks] : []),
     '', 'DECISIONS (auto-picked — check)', ...(decisions.length ? decisions : ['- (none picked up)']),
     '', 'ACTIONS / PROMISES (auto-picked — check owners)', ...(actions.length ? actions : ['- (none picked up)']),
@@ -133,7 +146,7 @@ export function noteLineHtml(l, n = -1) {
   const h = esc(t)
     .replace(/\(not captured — check\)/g, '<span class="flag">not captured — check</span>')
     .replace(/ \(heard\)$/, ' <span class="soft">· heard</span>')
-    .replace(/ \(heard — check\)$/, ' <span class="soft">· heard, check</span>')
+    .replace(/ \(heard — check(\. Earlier: .*)?\)$/, (m, was) => ` <span class="soft">· heard, check${was || ''}</span>`)
     .replace(/^\[(Luke|Me|Them)(\??)\] /, (m, who, q) => fix ? `<button class="tag" data-own="${n}" aria-label="${who}${q || '.'} Change to ${who === 'Them' ? 'me' : 'them'}">${who}${q}</button> ` : `<span class="tag">${who}${q}</span> `)
     .replace(/ \((\d+:\d\d)\)$/, ' <span class="ts">$1</span>');
   const cut = fix ? `<button class="cut" data-cut="${n}" aria-label="Take out: ${esc(bare(l).slice(2))}"><svg class="ico"><use href="#i-x"/></svg></button>` : '';
@@ -145,7 +158,7 @@ const picksIn = notes => parseNotes(notes).cards.filter(c => c.picked).flatMap(c
 const MINE = /^- \[(Luke|Me)\??\] /;
 // The follow-up draft only ever loses or gains that exact line, so whatever was typed there stays.
 function without(follow, l) {
-  const f = follow.split('\n'), i = OWNER.test(l) ? f.lastIndexOf(bare(l)) : f.indexOf(bare(l)); if (i < 0) return follow;
+  const f = follow.split('\n'), i = [bare(l), plain(l)].map(x => OWNER.test(l) ? f.lastIndexOf(x) : f.indexOf(x)).find(x => x >= 0) ?? -1; if (i < 0) return follow;   // plain: how older notes had it
   if (/^- /.test(f[i - 1] || '') || /^- /.test(f[i + 1] || '')) f.splice(i, 1); else f[i] = '- [add]';
   return f.join('\n');
 }

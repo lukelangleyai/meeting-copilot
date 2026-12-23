@@ -307,3 +307,23 @@ test('"I\'ll keep it quick" is small talk, not an action', () => {
   const text = n.notes || n;
   assert.ok(!/keep it quick/.test(text) && /send the drafts by Friday/.test(text), text);
 });
+
+test('an answer that changed during the meeting shows what it was before', () => {
+  const M = demoMeeting(); M.was = { 0: 'it is 12' };
+  const { notes } = MC.buildNotes(M, PLAN), line = "- The right address (12 or 12A): It's 12a (heard — check. Earlier: it is 12)";
+  assert.ok(notes.includes(line), notes); assert.match(MC.noteLineHtml(line), /It's 12a <span class="soft">· heard, check\. Earlier: it is 12<\/span>/);
+  M.prefill = {}; assert.ok(!MC.buildNotes(M, PLAN).notes.includes('Earlier'), 'typed over: settled');
+});
+test('the follow-up reads like a message: no "okay cool so", and a capital to start', () => {
+  const is = (heard, sent) => assert.equal(MC.neat(heard), sent);
+  is("beautiful I'll send you a one pager on it this afternoon", "I'll send you a one pager on it this afternoon"); is('yep that works i\'ll put it in the book', "That works I'll put it in the book");
+  is("Done. I'll have the two messages written up by Wednesday.", "I'll have the two messages written up by Wednesday."); is("okay so let's say Tuesday at 10", "Let's say Tuesday at 10");
+  for (const t of ['Good Friday works', 'No deposits for now', 'Easy one first', "Not Wednesday, let's say Thursday", 'No can do Friday, make it Monday', 'Great Southern gets the first one']) is(t, t);   // that first word means something
+  is("Sounds good, let's do that", "Sounds good, let's do that"); is('yeah', 'Yeah'); is('', '');   // too short to trim
+});
+test('taking a line out of the notes takes the tidied one out of the follow-up, and notes saved before the tidying still work', () => {
+  const notes = 'DEMO — VISIT\nToday\n\nACTIONS / PROMISES (auto-picked — check owners)\n- [Me?] okay cool I\'ll send the list (1:00)\n- [Me?] I\'ll ring Friday (2:00)', n = 4;
+  for (const line of ["- I'll send the list", "- okay cool I'll send the list"]) assert.equal(MC.dropPicked(notes, `Hi\n${line}\n- I'll ring Friday\nCheers`, n).follow, "Hi\n- I'll ring Friday\nCheers", line);
+  const swapped = MC.swapOwner(notes, "Hi\n- I'll send the list\n- I'll ring Friday\nCheers", n); assert.equal(swapped.follow, "Hi\n- I'll ring Friday\nCheers");
+  assert.equal(MC.swapOwner(swapped.notes, swapped.follow, n).follow, "Hi\n- I'll ring Friday\n- I'll send the list\nCheers");
+});

@@ -117,3 +117,29 @@ test('they correct themselves: the box follows, for a little while and only when
   for (const next of ["and parking's out the back", 'no worries let me write that down', "no I said we'd never do Sundays again"]) assert.equal(heard(...sat, next), "8 o'clock", next);
   assert.equal(heard(...sat, 'and Sundays', 'nine'), "8 o'clock", 'the next question\'s answer');
 });
+
+test('"the one near the highway" is not the number one', () => {
+  const hours = ['Saturday hours: 8 to 12 or 8 to 1?', 'what are your Saturday hours', '8 to 1'];
+  assert.equal(heard(...hours, 'so what does someone do now if they ring at ten at night', "They're meant to go to the animal hospital, you know, the one near the highway. They're twenty four hours."), '8 to 1');
+  assert.equal(heard(...hours, 'and what are the Saturday hours at that one over the road', 'no one knows'), '8 to 1');
+  assert.equal(heard('Closing time: 1 or 2?', 'what time do you close Saturdays', 'we shut at one'), 'we shut at one', 'still a number when it is one');
+});
+test('a box that lists its options is still known by its subject, asked in other words', () => {
+  assert.equal(heard('Closing time: 4 or 5?', 'what time do you shut', 'five'), 'five');
+  assert.equal(heard('Closing time (4 or 5)', 'when do you knock off', 'we shut at five'), 'we shut at five');
+  assert.equal(heard('Closing time: 4 or 5?', 'how long have you been here', 'five years'), '');
+});
+test('a question that lists both options is not its own answer', () => {
+  const area = 'Service area: Gold Coast only or Brisbane too?';
+  for (const asked of ['Do you cover just the Gold Coast or up to Brisbane as well?', 'do you cover just the Gold Coast or up to Brisbane as well']) {
+    assert.equal(heard(area, asked), '', asked);
+    assert.equal(heard(area, asked, 'Just the Gold Coast these days.'), 'Just the Gold Coast these days.', asked);
+  }
+});
+test('two different answers, well apart: the earlier one is kept, to check against', () => {
+  const plan = planOf('Sundays: open or closed?'), far = Array(6).fill('and how long have you been in this shop');
+  const M = play(plan, ['are you open Sundays', 'yeah we do Sundays', ...far, "that Sunday thing, we don't do Sundays anymore"]);
+  assert.equal(M.answers[0], "that Sunday thing, we don't do Sundays anymore"); assert.equal(M.was[0], 'yeah we do Sundays');
+  const quick = play(plan, ['are you open Sundays', 'yeah we do Sundays', "actually no we don't do Sundays anymore"]);
+  assert.equal(quick.was[0], undefined, 'put right in the same breath: nothing to check');
+});

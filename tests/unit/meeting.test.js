@@ -109,3 +109,12 @@ test('two people in one heard line are told apart: where the question starts, an
   assert.deepEqual(t('yeah closed Saturdays and do you take walk-ins'), ['A yeah closed Saturdays', 'Q and do you take walk-ins']);
   assert.deepEqual(t('we open at nine'), ['A we open at nine']);
 });
+
+test('a correction still lands when the page was refreshed just before it', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'Hello' }], toConfirm: ['How many staff?'] }), M = Object.assign(MC.newMeeting(T0), { consent: true });
+  MC.hearLine(M, plan, 'how many staff have you got', 'speech', T0 + 4000); MC.hearLine(M, plan, 'nine or ten', 'speech', T0 + 8000);
+  M.was = { 0: 'six' }; const back = MC.parseDraft(JSON.parse(JSON.stringify({ title: 't', m: M }))).m;
+  assert.deepEqual([back.got, back.was], [M.got, M.was]);
+  MC.hearLine(back, plan, "no hang on it's more like six now", 'speech', T0 + 12000); assert.match(back.answers[0], /six/);
+  assert.deepEqual(MC.parseDraft({ title: 't', m: { start: T0, chunks: [], got: { 0: 'x', 1: { at: -4 } }, was: { 0: { a: 1 } } } }).m.got, {}, 'mangled: left out');
+});

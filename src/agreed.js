@@ -44,7 +44,7 @@ export function decides(text) {
   const t = low(text), m = t.match(DECIDES);
   return !!m && !UNSURE.test(t.slice(0, m.index).split(/[,.!;]/).pop() || '');
 }
-const COMMIT = new Set("agre deal lock book pencil sign count work suit happy keen go start try giv give crack shot whirl let do mak make sound pleas please righto alright cool perfect awesom done yep yeah".split(' '));
+const COMMIT = new Set("park agre deal lock book pencil sign count work suit happy keen go start try giv give crack shot whirl let do mak make sound pleas please righto alright cool perfect awesom done yep yeah".split(' '));
 const about = text => plainWords(text).filter(w => !isEveryday(w) && !COMMIT.has(w));   // the words that say what it's about
 const THEIRS = /^\W*(?:(?:oh|um|well|so|and|look)\W+)*(?:yeah|yep|yes|yup|no|okay|ok|alright|i|we)\b/i;   // "yeah, I'm happy to start with…" answers the prompt; it isn't you reading it
 const GO = /\bgo (?:for it|ahead)\b(?! with\b)/i, NOTES = /\b(?:notes?|record(?:s|ing)?|app|phone)\b/i;   // "go for it": to what? Not to taking notes
@@ -66,11 +66,34 @@ const setsTime = (M, i) => {
 const whole = t => HAS_DAY.test(low(t)) && HAS_CLOCK.test(low(t));   // both the day and the time
 const MEETS = new RegExp(`\\b(?:${MEET_AT})`);
 const SEE_YOU = /\bsee you\b/, dayIn = t => (low(t).match(new RegExp(DAYS)) || [])[0];
+
+/* People change their mind. "Forget the deposits, let's just do the missed calls": what was agreed about deposits is off,
+   and the line that says so takes its place. */
+const TAKES_BACK = new RegExp("(?:^|[,.!;]|\\b(?:actually|alright|okay|ok|yeah|nah|no|look|just|so|and|but|let's|we'll|we can|can we|maybe|you know what|thoughts?)\\b)\\W*(?:(?:let's|we'll|we can|can we|just|maybe|actually|probably) )*" +
+  "(?:forget|scrap|ditch|bin|never ?mind|cancel|leave|park|skip|drop|hold off(?: on)?|don't (?:worry about|bother with|do))\\b(?: about)? (.+)");
+const ENDS = /[,.!;?]|\b(?:let's|and|but|because|cause|so|we|i|i'll|then|until|till)\b/, DATES = new RegExp(`${DAYS}|${MONTHS}`, 'g');
+// What a line calls off, as the words that name it. [] if it doesn't, or only points ("park that one").
+const takenBack = text => { const m = low(text).match(TAKES_BACK); return m ? about(m[1].split(ENDS)[0].replace(DATES, ' ')) : []; };
+const covers = (words, text) => { const has = about(text); return words.length > 0 && words.every(w => has.includes(w)); };
+// "Not Wednesday, I'm at the tip": that day's off, once there's another one.
+const dayOff = (M, p) => {
+  const day = dayIn(p.text); if (!day) return false;
+  const no = new RegExp(`\\b(?:not|can't (?:do|make)|cannot (?:do|make))\\b(?: \\w+)? ${day}\\b|\\b${day}(?:'s| is|s are)? (?:no good|out|won't work|doesn't work)\\b`), after = M.chunks.slice(p.i + 1, p.i + 5).filter(c => c.t - p.t <= 60);
+  const k = after.findIndex(c => no.test(low(c.text))); if (k < 0) return false;
+  return M.chunks.slice(p.i + 1 + k, p.i + 6 + k).some(c => { const other = low(c.text).replace(no, ' ').match(new RegExp(DAYS)); return other && other[0] !== day; });
+};
+const stillOn = (M, picks) => picks.filter(p => !dayOff(M, p) && !M.chunks.slice(p.i + 1).some(c => covers(takenBack(c.text), p.text)));
+// Settled already, in other words? Not when it adds a day, a time or a subject, or says the opposite.
+const HOLDS_OFF = /\b(?:leave|park|skip|drop|ditch|scrap|cancel|hold off|stop|forget|not|never|\w+n't|instead|without|off)\b/, gist = t => low(t).replace(TAKES_BACK, m => (m.match(/\blet's.*$/) || [''])[0].replace(TAKES_BACK, ' '));
+const saysAgain = (text, had) => { const t = gist(text), h = gist(had); return covers(about(t), h) && HOLDS_OFF.test(t) === HOLDS_OFF.test(h) && !(HAS_DAY.test(t) && !HAS_DAY.test(h)) && !(HAS_CLOCK.test(t) && !HAS_CLOCK.test(h)); };
 // [{ i, t, text }]: the lines that settle something. One that only points back ("let's lock that in") brings the line it's
 // about with it; if that's in the list already, it adds nothing and is left out.
 export function decisions(M, plan) {
-  const out = [];
+  const out = [], promised = [];
   M.chunks.forEach((c, i) => {
+    const off = takenBack(c.text);
+    if (off.length && [...out, ...promised].some(d => covers(off, d.text))) return out.push({ i, t: c.t, text: c.text });
+    if (promises(c.text)) promised.push(c);
     if (setsTime(M, i)) {   // said twice, once each: one line will do
       const last = out[out.length - 1]; if (last && whole(last.text) && c.t - last.t <= BACK) return;
       return out.push({ i, t: c.t, text: c.text });
@@ -87,7 +110,7 @@ export function decisions(M, plan) {
     if (from && (out.some(d => d.i === k) || (okay && NOTES.test(from.text)))) return;
     out.push({ i, t: c.t, text: from ? from.text + ' — ' + c.text : c.text });
   });
-  return out;
+  return stillOn(M, out).filter((d, k, all) => !all.slice(0, k).some(x => saysAgain(d.text, x.text)));
 }
 
 /* ===================== promises ===================== */
@@ -141,5 +164,5 @@ export function actions(M, plan, decided = decisions(M, plan)) {
     const yes = next.find(x => YES.test(x.text) && hasWhen(x.text));
     out.push({ i, t: c.t, text: yes ? c.text + ' — ' + yes.text : c.text, who: whose(c.text, true) });
   });
-  return out;
+  return stillOn(M, out);
 }

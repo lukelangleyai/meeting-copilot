@@ -7,7 +7,9 @@ import { NUM_WORD, expand } from './script.js?v=28';
 import { TOPICS, aboutTopics } from './asks.js?v=28';
 
 /* ===================== which option a reply names ===================== */
-const numerals = s => String(s).replace(/\b[a-z]+\b/gi, w => NUM_WORD[w.toLowerCase()] || w);              // "twelve a" → "12 a"
+// "The one near the highway", "no one", "one of the girls": not the number.
+const ONE_THING = /\b(the|that|this|which|no|any|every|each|another|other|right|main|same|new|old|good|last|first|next|second|third) one\b|\bone (?=(?:of|near|thing|day|sec|second|moment|that|who|with)\b)/gi;
+const numerals = s => String(s).replace(ONE_THING, (m, lead) => lead || '').replace(/\b[a-z]+\b/gi, w => NUM_WORD[w.toLowerCase()] || w);   // "twelve a" → "12 a"
 const joinHouse = s => numerals(s).toLowerCase().replace(/\b(\d{1,4}) ([a-d])\b/g, '$1$2');               // → "12a"
 // Sound-alike for names speech gets wrong ("karawa" for "Kurrawa"): same first letter, same consonants in order.
 const skeleton = w => w.replace(/c/g, 'k').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
@@ -63,8 +65,9 @@ export function questions(plan) {
 }
 function understand(raw, i) {
   const { text, options } = splitQuestion(raw), ab = options.length ? options.filter(o => !/^(yes|no)$/i.test(o)) : eitherOr(text);
-  // a box is always about something, so what's left over for "none of the topics" is shared out
-  const odds = aboutTopics(text), sure = odds.reduce((a, x) => a + x, 0), about = sure > .3 ? odds.map(x => x / sure) : odds;
+  // a box is always about something, so what's left over for "none of the topics" is shared out. The options can drown out
+  // the subject ("Closing time: 4 or 5?"), so it's heard without them too, and the surer of the two counts
+  const alone = text.replace(/\s*(?::|\(|\s[–—-]\s).*\sor\s.*$/i, ''), odds = [text, alone || text].map(aboutTopics).sort((a, b) => Math.max(...b) - Math.max(...a))[0], sure = odds.reduce((a, x) => a + x, 0), about = sure > .3 ? odds.map(x => x / sure) : odds;
   const most = Math.max(...about), topic = most > .4 ? TOPICS[about.indexOf(most)] : '';
   const kind = kindOf(text, options.length ? options : ab), inOptions = new Set(ab.flatMap(words));
   const all = [...new Set([...words(text), ...ab.flatMap(words)])].filter(w => !GLUE.has(w));
@@ -103,9 +106,12 @@ const CLOCK = new Set(['closing', 'hours']), noDays = t => t.replace(/\b(?:mon|t
 const OPENS = /^open\b/i, SHUTS = /^(?:closed?|shut)\b/i;
 const openShut = q => q.ab.length === 2 && q.ab.some(o => OPENS.test(o)) && q.ab.some(o => SHUTS.test(o));
 function sense(q, text) {
-  const part = String(text).split(/\bbut\b|,/i), about = part.length > 1 && part.find(p => count(q.rare, heardWords(p))), t = numerals(about || text);
-  const shut = SHUT.test(t), open = OPEN.test(t.replace(SHUT, ' '));
-  return shut === open ? '' : q.ab.find(o => OPENS.test(o) === open);
+  // the part that names the day, if that says it: "that Sunday thing, we don't do Sundays any more"
+  const part = String(text).split(/\bbut\b|,/i), about = part.length > 1 ? part.filter(p => count(q.rare, heardWords(p))) : [];
+  for (const p of about.length ? about : [text]) {
+    const t = numerals(p), shut = SHUT.test(t), open = OPEN.test(t.replace(SHUT, ' ')); if (shut !== open) return q.ab.find(o => OPENS.test(o) === open);
+  }
+  return '';
 }
 // The option a reply names, or ''. A number in the option has to be heard: "8" alone isn't "8 to 1".
 export function named(q, text) {
@@ -128,7 +134,8 @@ function aPerson(q, text) {
 }
 export const literal = (kind, text) => kind === 'phone' ? phoneIn(text) : kind === 'email' ? emailIn(text) : '';
 // What a question itself puts forward: "you're closed Sundays, right?", "is it still 0400 000 123?" Then a plain "yeah" means that.
-const oneOption = (q, text) => { const heard = optWords(text), all = q.ab.filter(o => optWords(o).some(w => heard.includes(w) && !optWords(q.ab.filter(x => x !== o).join(' ')).includes(w))); return all.length > 1 ? '' : named(q, text); };
+const optionsIn = (q, text) => { const heard = optWords(text); return q.ab.filter(o => optWords(o).some(w => heard.includes(w) && !optWords(q.ab.filter(x => x !== o).join(' ')).includes(w))).length; };
+const oneOption = (q, text) => optionsIn(q, text) > 1 ? '' : named(q, text);
 const untag = s => String(s).replace(/[\s,]*\b(?:is that (?:right|correct)|that's right|right|correct|yeah|yep)?[\s?]*$/i, '');
 export const putForward = (q, text) => q.kind === 'choice' ? oneOption(q, text) : q.kind === 'when' ? (says(TIME, text) && /\d/.test(numerals(text)) ? untag(text) : '') :
   literal(q.kind, text) || (q.kind === 'number' && (String(text).match(/\$?\d[\d,.]*/) || [''])[0]) || '';
@@ -203,6 +210,7 @@ export function within(q, text) {
     const p = w[i - 1].replace(/[^\w$']/g, ''), rest = w.slice(i).join(' ');
     const clause = /^(?:we|i|it|she|he|they|there)(?:'ve|'re|'s|'m|\s+(?:use|do|have|got|just|go|get|run|had|only|usually|mostly))\b/i.test(rest) && !/^(?:when|if|that|what|how|because|as|than|do|does|did|are|is|were|was|have|has|can|could|would|should|will|who|where|why|and|or|so|like|think|know|reckon|guess)$/i.test(p);   // "…the invoices on | we've got a spreadsheet"
     if (!STARTS.test(rest) || (LEADS_ON.test(p) && !clause) || NUMBERED.test(p)) continue;
+    if (/\?\s*$/.test(rest) || (/\bor\b/i.test(rest) && optionsIn(q, rest) > 1)) continue;   // still asking: "do you cover | just the Gold Coast or up to Brisbane?"
     const asked = w.slice(0, i).join(' ');
     if (!isQuestion(asked) && !/^(?:how|what|who|when|which|where)/i.test(asked)) continue;
     if (q.ab.some(o => optWords(o).includes(optWords(p)[0])) && !named(q, rest.replace(/^\W*only\b/i, ''))) continue;   // "…or delivery | only"

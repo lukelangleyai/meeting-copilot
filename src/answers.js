@@ -86,6 +86,8 @@ const spoken = s => String(s).replace(/^\W*(?:what|oh|hey)\b[,\s]+(?=(?:no|nah|n
 const tidy = s => { const cut = s.trim().replace(/^(?:(?:um+|uh+|oh|ah|well|so|look|hang on|what)\b[,.\s]*)+(?=\S)/i, ''); return (/^[A-Z]/.test(s.trim()) ? cut[0].toUpperCase() + cut.slice(1) : cut).slice(0, 200); };
 
 function fill({ M, at, out, now }, q, value) {
+  // something else was heard here a while ago: kept, so the notes can show both
+  const old = M.prefill[q.i] ? M.answers[q.i] : ''; if (old && old !== tidy(value) && !(M.got[q.i] && at - M.got[q.i].at <= LISTEN)) M.was[q.i] = old;
   M.answers[q.i] = tidy(value); M.prefill[q.i] = true; M.got[q.i] = { at }; delete M.wait[q.i]; now.add(q.i);
   const had = out.find(f => f.i === q.i); if (had) had.value = M.answers[q.i]; else out.push({ i: q.i, value: M.answers[q.i] });
 }
@@ -154,7 +156,8 @@ function volunteered({ M, at }, q, bit) {
 }
 
 /* The newest line, heard: fill any box it answers. Updates M.answers and M.prefill (heard, so you check it), M.wait
-   (questions asked, waiting for a reply) and M.got (which line filled a box, so a quick correction can replace it).
+   (questions asked, waiting for a reply), M.got (which line filled a box, so a quick correction can replace it) and M.was
+   (what a box said before, if they told you something else later on).
    busy(i): you're typing in box i. A box you typed or tapped is never touched. Returns [{ i, value }]. */
 export function hearAnswers(M, plan, busy = () => false) {
   const at = M.chunks.length - 1, qs = questions(plan); if (at < 0 || !qs.length) return [];

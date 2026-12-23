@@ -114,3 +114,27 @@ test('topics: "Agree next step" ticks on a day or a deal near the end, whatever 
   assert.ok(ticked(...lead, "alright let's give it a crack with the missed calls", 'good man').includes('Agree next step'));
   assert.ok(!ticked("let's do the missed calls thing one day", 'yeah'  ).includes('Agree next step'), 'not at the start');
 });
+
+test('they change their mind: what was taken back is left out, and the line that did it is in', () => {
+  const chat = Array(4).fill('and how long have you been in this shop');
+  assert.deepEqual(decided("let's start with the deposits", ...chat, "alright look forget the deposits let's just do the missed calls first"), ["alright look forget the deposits let's just do the missed calls first"]);
+  assert.deepEqual(decided("I'm happy to start with the reminders", ...chat, 'you know what scrap the reminders'), ['you know what scrap the reminders']);
+  assert.deepEqual(decided("let's start with the reminders", ...chat, "actually let's leave the reminders till March"), ["actually let's leave the reminders till March"]);
+  assert.deepEqual(jobs("I'll drop off some flyers on Friday", ...chat, "don't worry about the flyers", "I'll email you the list tonight"), ["Me: I'll email you the list tonight"]);
+});
+test('…but not by a line that only sounds like it', () => {
+  for (const t of ["don't forget the deposits", 'people always forget the deposits', 'half of them skip the deposits', 'forget the parking out the back', "let's leave the deposits the way they are on Facebook"])
+    assert.ok(decided("let's start with the deposits", 'righto', t).includes("let's start with the deposits"), t);
+});
+test('a day that no longer suits is left out once there is another', () => {
+  assert.deepEqual(jobs("I'll give you a buzz Wednesday to sort the wording", "not Wednesday I'm at the tip all day", "okay I'll ring you Thursday after lunch then"), ["Me: okay I'll ring you Thursday after lunch then"]);
+  assert.deepEqual(decided('when suits for a catch up', 'Wednesday at ten works for me', "oh hang on I can't do Wednesday it's payroll", 'Thursday at ten works'), ['Thursday at ten works']);
+  assert.deepEqual(jobs("I'll give you a buzz Wednesday to sort the wording", "not Wednesday I'm at the tip all day"), ["Me: I'll give you a buzz Wednesday to sort the wording"], 'no other day yet: better in than lost');
+});
+test('settled twice is listed once, unless the second time adds something', () => {
+  assert.deepEqual(decided("let's do the missed calls first", 'righto', "nah stuff it let's do the missed calls and see what happens"), ["let's do the missed calls first"]);
+  assert.deepEqual(decided("let's start with the quotes", 'righto', "we'll start with the quotes on Monday"), ["let's start with the quotes", "we'll start with the quotes on Monday"]);
+});
+test('"park that one": the line says what was parked', () => {
+  assert.deepEqual(decided("while you're at it could you do the flyers for the school fete", "let's park that one and get the first thing right"), ["while you're at it could you do the flyers for the school fete — let's park that one and get the first thing right"]);
+});
