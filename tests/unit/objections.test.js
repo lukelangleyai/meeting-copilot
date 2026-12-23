@@ -10,18 +10,14 @@ const meeting = () => Object.assign(MC.newMeeting(T0), { consent: true });
 const PLAN = MC.parsePlanText(TERSE_PLAN).plan, OTHER = MC.parsePlanText(OTHER_PLAN).plan;
 // a fresh meeting for each line, so the 45-second card rest never hides a card
 const cardFor = (plan, text) => { const r = MC.hearLine(meeting(), plan, text, 'speech', T0 + 1000); return r.card ? r.card.title : null; };
+const kindsBy = plan => Object.fromEntries([...MC.cardKinds(plan)].map(([o, ks]) => [o.title, ks.map(k => MC.KINDS[k]).join(',')]));
 const misses = (plan, cases) => cases.filter(([t, want]) => cardFor(plan, t) !== want).map(([t, want]) => `${t} -> ${cardFor(plan, t)} (want ${want})`);
 
 test('each card in a short plan is matched to the objection it answers', () => {
-  const fams = MC.cardFamilies(PLAN);
-  const ids = o => fams.get(o).map(f => f.id).join(',');
-  const by = Object.fromEntries(PLAN.objections.map(o => [o.title, ids(o)]));
-  assert.equal(by['How much is it?'], 'price');
-  assert.equal(by['Do you need my password?'], 'access');
-  assert.equal(by["I'm too busy right now"], 'busy');
-  assert.equal(by['Why is it free?'], 'trust');
-  assert.equal(by["What if it doesn't work?"], 'proof');
-  assert.equal(by['I already have someone for that'], 'someone');
+  const own = { ...kindsBy(PLAN), ...kindsBy(OTHER) };
+  for (const [title, kind] of [['How much is it?', 'price'], ['Do you need my password?', 'password'], ["I'm too busy right now", 'busy'], ['Why is it free?', 'catch'],
+    ["What if it doesn't work?", 'proof'], ['I already have someone for that', 'someone'], ['Email me', 'writing'], ['How long?', 'time'], ['Am I locked in?', 'contract']])
+    assert.equal(own[title].split(',')[0], kind, title);
 });
 
 test('everyday wordings of common objections pop the right card (short plan)', () => {
@@ -58,7 +54,8 @@ test('a half-heard "how much…" waits for the rest: it may be "how much time"',
   assert.equal(MC.checkObjections(M, PLAN, 'so how much', false, T0 + 1000), null, 'partial speech, could go either way');
   assert.equal(MC.checkObjections(M, PLAN, 'so how much time will', false, T0 + 1500).title, 'How long does it take?');
   assert.equal(MC.checkObjections(meeting(), PLAN, 'so how much', true, T0 + 2000).title, 'How much is it?', 'said and finished');
-  assert.equal(MC.checkObjections(meeting(), PLAN, 'how much would it', false, T0 + 2000).title, 'How much is it?', 'enough heard to be sure');
+  assert.equal(MC.checkObjections(meeting(), PLAN, 'how much would it be', false, T0 + 2000).title, 'How much is it?', 'enough heard to be sure');
+  for (const t of ['the week after that', 'I am in the', 'money is not really']) assert.equal(MC.checkObjections(meeting(), PLAN, t, false, T0 + 2000), null, t);
 });
 
 test('a whole conversation: each card pops on her line, not on the lines around it', () => {
@@ -125,11 +122,37 @@ test('emulator meeting 2 (cards titled differently): misheard words, each card o
   ]), []);
 });
 
-test('watch-outs get no everyday wordings; a card names its own family before one that only mentions it', () => {
-  const plan = { objections: [{ title: 'Watch-out: prices', watch: true, triggers: ['price list'] }, { title: 'Is there a contract?', triggers: ['how much to cancel'] },
-    { title: 'How much?', triggers: [] }] };
-  const fams = MC.cardFamilies(plan);
-  assert.deepEqual(fams.get(plan.objections[0]), undefined, 'watch-outs are left out');
-  assert.deepEqual(fams.get(plan.objections[1]).map(f => f.id), ['contract']);
-  assert.ok(fams.get(plan.objections[2]).some(f => f.id === 'price'), 'the title wins over another card\'s phrase');
+test('one card per question: watch-outs are left out, the plainest title wins, and an odd title goes by its phrases', () => {
+  const kinds = kindsBy({ objections: [{ title: 'Watch-out: prices', watch: true, triggers: ['price list'] }, { title: 'Is there a contract?', triggers: ['how much to cancel'] },
+    { title: 'Cost of the bigger one, roughly', triggers: [] }, { title: 'How much?', triggers: [] }, { title: 'Allergies', triggers: ['nuts', 'coeliac'] },
+    { title: 'Shaz', triggers: ['I have to ask Shaz', "I'd need to run it past my wife", 'she makes the decisions'] }] });
+  assert.deepEqual(kinds, { 'Is there a contract?': 'contract', 'Cost of the bigger one, roughly': '', 'How much?': 'price,after,paying', Allergies: '', Shaz: 'partner,think' });
+});
+
+test('no card for a question: the one with the nearest answer stands in, unless the plan has its own', () => {
+  const short = { objections: [{ title: 'I need to think about it' }, { title: 'How long does it take?' }, { title: 'How much is it?' }] };
+  assert.deepEqual(kindsBy(short), { 'I need to think about it': 'think,partner', 'How long does it take?': 'time,effort,start', 'How much is it?': 'price,after,paying' });
+  const full = kindsBy({ objections: [...short.objections, { title: 'I need to ask my husband' }, { title: 'What happens after the trial?' }, { title: 'How much work is it for me?' }] });
+  assert.equal(full['I need to think about it'], 'think'); assert.equal(full['How much is it?'], 'price,paying'); assert.equal(full['How long does it take?'], 'time,start');
+});
+
+test('not sure enough to pop a card: its button lights up instead, and a sure one pops without a light', () => {
+  const heard = t => { const r = MC.hearLine(meeting(), PLAN, t, 'speech', T0 + 1000); return { card: r.card && r.card.title, maybe: r.maybe.map(o => o.title) }; };
+  assert.deepEqual(heard('how much is it'), { card: 'How much is it?', maybe: [] });
+  assert.deepEqual(heard('we close at three on Saturdays'), { card: null, maybe: [] });
+  // nudge the bar rather than hunt for a line that sits between the two: whatever is learned next, this still holds
+  const line = MC.soundsLike(PLAN, "my thing is I'm flat strap as it is I can't be learning a whole new system"), busy = PLAN.objections.find(o => /busy/.test(o.title));
+  assert.ok(line.get(busy) >= MC.MAYBE, 'sounds a bit like busy: ' + line.get(busy));
+  assert.ok(MC.suspects(PLAN, "my thing is I'm flat strap as it is I can't be learning a whole new system").includes(busy));
+});
+
+test('asked again while its card is resting: nothing pops twice, but the button lights up', () => {
+  const M = meeting(); assert.equal(MC.hearLine(M, PLAN, 'how much is it', 'speech', T0 + 1000).card.title, 'How much is it?');
+  const again = MC.hearLine(M, PLAN, 'sorry how much was it', 'speech', T0 + 9000);
+  assert.equal(again.card, null); assert.deepEqual(again.maybe.map(o => o.title), ['How much is it?']);
+});
+
+test('only cards with something to read light up: not a watch-out, not a card with no answer yet', () => {
+  const plan = MC.parsePlanText(TERSE_PLAN).plan; plan.objections = [{ title: 'Watch-out: no prices', watch: true, triggers: ['price'], answer: 'Free pilot only.' }, { title: 'How long does it take?', answer: '', triggers: [] }];
+  const M = meeting(); for (const t of ['and how long does it take', 'what is the price', 'sorry how long does it take']) assert.deepEqual(MC.hearLine(M, plan, t, 'speech', T0 + 1000).maybe, [], t);
 });

@@ -17,6 +17,7 @@ import { nativeRunning, stopNative } from './native-speech.js?v=28';   // Androi
 import { hasPlan, linkToPlan } from './planlink.js?v=28';
 import { makeListener } from './listen.js?v=28';
 import { ask, asking, closeAsk, toast } from './dialog.js?v=28';
+import { cardKinds } from './objections.js?v=28';
 import { showCard, hideCard, cardUp } from './card.js?v=28';
 import { startUpdates } from './updates.js?v=28';
 
@@ -342,16 +343,25 @@ const typingIn = i => document.activeElement === box(i);
 function showFilled(filled) { for (const { i } of filled) showAnswer(i); if (filled.length) confirmState(); }
 
 /* ---------- facts, and answers to tap ---------- */
-const QUICK_FEW = 6;
-let quickAll = false;
+const QUICK_FEW = 6, LIT_FOR = 25000;
+let quickAll = false, brought = new Set(), lit = [], litTimer = 0;   // brought: tucked behind "more", until they came up
 function renderQuick() {
-  const cards = quickCards(mplan), few = quickAll || roomy.matches || cards.length <= QUICK_FEW + 1 ? cards : cards.slice(0, QUICK_FEW);
+  const cards = quickCards(mplan), all = quickAll || roomy.matches || cards.length <= QUICK_FEW + 1;
+  const few = cards.map((o, i) => i).filter(i => all || i < QUICK_FEW || brought.has(i));
   $('#quickCard').hidden = !cards.length;
-  $('#lvQuick').innerHTML = few.map((o, i) => `<button type="button" data-q="${i}">${i < 9 ? `<kbd aria-hidden="true">${i + 1}</kbd>` : ''}${esc(o.title)}</button>`).join('') +
+  $('#lvQuick').innerHTML = few.map(i => `<button type="button" data-q="${i}"${lit.includes(i) ? ' class="lit"' : ''}>${i < 9 ? `<kbd aria-hidden="true">${i + 1}</kbd>` : ''}${esc(cards[i].title)}</button>`).join('') +
     (few.length < cards.length ? `<button type="button" class="more" data-more>${cards.length - few.length} more</button>` : '');
 }
+// It might be one of these she's asking for, but not surely enough to pop it up: light the button, where it is, for a tap.
+function lightUp(cards) {
+  const all = quickCards(mplan); lit = cards.map(o => all.indexOf(o));
+  clearTimeout(litTimer); if (lit.length) litTimer = setTimeout(() => { if (live) lightUp([]); }, LIT_FOR);
+  if (lit.some(i => !$(`#lvQuick [data-q="${i}"]`))) { lit.forEach(i => brought.add(i)); settleTaps($('#live')); renderQuick(); }
+  document.querySelectorAll('#lvQuick [data-q]').forEach(b => b.classList.toggle('lit', lit.includes(+b.dataset.q)));
+}
+function pop(o) { showCard(o); lightUp([]); }
 function renderFacts() {
-  quickAll = false; renderQuick();
+  quickAll = false; brought = new Set(); lit = []; clearTimeout(litTimer); renderQuick();
   const group = (ic, cls, title, a) => arr(a).length ? `<section class="tile"><h2 class="tile-head">${icon(ic, cls)}${title}</h2><ul class="tile-list">${arr(a).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '';
   const fact = f => {
     const { label, value, icon: ic } = factParts(f);
@@ -363,11 +373,12 @@ function renderFacts() {
   $('#factsBox').open = storage.loadPrefs().facts === true;   // shut unless you left it open: watch-outs aren't for the client's eyes
 }
 $('#factsBox').addEventListener('toggle', () => { const open = $('#factsBox').open; if (live && open !== (storage.loadPrefs().facts === true)) storage.setPref('facts', open); });
-function tapAnswer(i) { const o = quickCards(mplan)[i]; if (o) { showCard(tapCard(M, o)); backup(); } }
+function tapAnswer(i) { const o = quickCards(mplan)[i]; if (o) { pop(tapCard(M, o)); backup(); } }
 $('#lvQuick').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !M) return;
   if (b.dataset.more === undefined) return tapAnswer(+b.dataset.q);
-  quickAll = true; renderQuick(); $(`#lvQuick [data-q="${QUICK_FEW}"]`).focus({ preventScroll: true });
+  const first = quickCards(mplan).findIndex((o, i) => !$(`#lvQuick [data-q="${i}"]`));   // the first of the ones it brings out
+  quickAll = true; renderQuick(); $(`#lvQuick [data-q="${first}"]`).focus({ preventScroll: true });
 });
 wide.addEventListener('change', () => { if (live) renderTail(); });
 roomy.addEventListener('change', () => { if (live) renderQuick(); });
@@ -376,7 +387,7 @@ roomy.addEventListener('change', () => { if (live) renderQuick(); });
 function addLine(text, src, at = Date.now()) {
   const r = hearLine(M, mplan, text, src, at, typingIn); if (!r) return;
   showFilled(r.filled);
-  if (r.card && Date.now() - at < 20000) showCard(r.card);   // caught up from the background, minutes later: too late to help
+  if (Date.now() - at < 20000) { if (r.card) pop(r.card); else if (r.maybe.length) lightUp(r.maybe); }   // caught up from the background, minutes later: too late to help
   renderLive(); backup();
 }
 let hearing = 0;
@@ -389,7 +400,7 @@ const mic = makeListener({
   onState: setMic,
   onPartial(text) {
     M.interim = text; if (text) pulse();
-    if (text && !scripted(mplan, text)) { const o = decideCard(M, mplan, text, false); if (o) showCard(o); }   // cards fire on partial speech: faster
+    if (text && !scripted(mplan, text)) { const o = decideCard(M, mplan, text, false); if (o) pop(o); }   // cards fire on partial speech: faster
     renderTail();
   },
   onLine(text, { lastFinal, at }) {
@@ -400,7 +411,7 @@ const mic = makeListener({
     last.text = text;                                 // the same phrase sent again with more words: tick, and catch any reply now in view
     tickChecklist(M, mplan, text);
     showFilled(hearAnswers(M, mplan, typingIn));
-    if (!scripted(mplan, text)) { const o = decideCard(M, mplan, text, true); if (o) showCard(o); }
+    if (!scripted(mplan, text)) { const o = decideCard(M, mplan, text, true); if (o) pop(o); }
     renderLive(); backup();
   }
 });
@@ -512,6 +523,7 @@ function toConsent(what) {
   next = what; const p = what.plan || what.draft.plan || plan;
   $('#consentLine').textContent = '“' + (p.disclosure || plan.disclosure || 'I take AI notes — alright?') + '”';
   show('consent'); checkReady();
+  setTimeout(() => cardKinds(p), 300);   // gets the card listening ready now, not on the first thing they say
 }
 // Only says something when something's wrong: better found out here than two minutes in.
 async function checkReady() {

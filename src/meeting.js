@@ -2,7 +2,7 @@
    Functions take the meeting state first, then the plan, and update the state; the page shows the result. No DOM. */
 import { arr } from './util.js?v=28';
 import { txt, pickedByApp } from './plan.js?v=28';
-import { hits, rankObjections, tokens, plainWords, offered, isQuestion, isEveryday, SERVICE } from './match.js?v=28';
+import { hits, rankObjections, suspects, tokens, plainWords, offers, isQuestion, isEveryday } from './match.js?v=28';
 import { scripted, promptItem } from './script.js?v=28';
 import { confirmIndexes, hearAnswers, answersFor } from './answers.js?v=28';
 import { decides, promises, hasWhen } from './agreed.js?v=28';
@@ -82,8 +82,8 @@ const CARRY = 8;   // seconds: speech cuts a sentence in two at a breath, not af
 // Heard some text: log the top card for the notes (final text only) and return the card to show, or null.
 // Updates M.logged / M.objHits / M.shown so a card doesn't pop again for 45 seconds.
 // prev: the line before, when this one carries on from it.
-export function checkObjections(M, plan, text, final, now = Date.now(), prev = '') {
-  const found = rankObjections(plan, text, !final, prev);
+export const checkObjections = (M, plan, text, final, now = Date.now(), prev = '') => pickCard(M, rankObjections(plan, text, !final, prev), final, now);
+function pickCard(M, found, final, now) {
   if (!found.length) return null;
   const top = found[0].o;
   if (final && now - (M.logged[top.title] || 0) > CARD_COOLDOWN) { M.logged[top.title] = now; M.objHits.push({ title: top.title, t: elapsed(M, now) }); }
@@ -101,6 +101,9 @@ export function tapCard(M, o, now = Date.now()) {
 }
 // Answer cards to offer as buttons: the ones with an answer to read, not watch-outs (notes to Luke, shown under Facts).
 export const quickCards = plan => arr(plan.objections).filter(o => !o.watch && o.answer);
+// Cards to hint at by lighting up their buttons: the line might be asking for them, but not surely enough to pop one,
+// or it's sure and the card was up a moment ago. Two at most.
+const hint = (plan, found, text) => { const can = quickCards(plan); return [...new Set([...found.map(x => x.o), ...suspects(plan, text)])].filter(o => can.includes(o)).slice(0, 2); };
 // How long a card stays up: longer when it has bullet points to read.
 export const cardTimeout = o => arr(o.points).length ? 60000 : 30000;
 
@@ -163,11 +166,10 @@ export function looksLikeAnswer(plan, text, item) {
   // ("Saturday closed", even when "closed" is one of the topic's words) is a reply
   const words = plainWords(text).filter(w => !LEAD_IN.has(w));
   if (!words.some(w => /\d/.test(w) || STATE.has(w)) && words.every(w => arr(item.keywords).some(k => plainWords(k).includes(w)))) return false;
-  const toks = tokens(text);
-  if (toks.some((t, i) => SERVICE.has(t.w) && offered(toks, i))) return false;   // "I will send it through"
+  if (offers(text)) return false;                                                // "I will send it through"
   if (scripted(plan, text)) return false;                                        // Luke reading his next prompt
   if (rankObjections(plan, text).length) return false;                           // "I'm flat out at the moment"
-  return hits(text, item.keywords) || toks.some(t => /\d/.test(t.w)) ||
+  return hits(text, item.keywords) || tokens(text).some(t => /\d/.test(t.w)) ||
     raw.split(/[^a-z0-9']+/).some(w => ANSWER_WORD.has(w) || ANSWER_WORD.has(w.replace(/s$/, '')));   // raw words: "twelve" stems to "twelv"
 }
 // Luke tapped an answer button for "still to confirm" question i. Fills the box (his own answer, not "heard"), and
@@ -190,7 +192,7 @@ export function tickByHand(M, plan, id, busy) {
 /* ===================== one heard line ===================== */
 // Keep the line, then check it with the line before (phrases split across results): tick the checklist,
 // fill the answer boxes, and pick the card to show. Luke reading his own plan lines pops no card.
-// Returns { ticked, filled: [{ i, value }], card } for the page to show, or null for an empty line.
+// Returns { ticked, filled: [{ i, value }], card, maybe: cards to hint at } for the page to show, or null for an empty line.
 export function hearLine(M, plan, text, src = 'speech', now = Date.now(), busy) {
   text = String(text || '').trim(); if (!text) return null;
   const last = M.chunks[M.chunks.length - 1], prev = last ? last.text : '', t = elapsed(M, now);
@@ -199,6 +201,6 @@ export function hearLine(M, plan, text, src = 'speech', now = Date.now(), busy) 
   M.chunks.push({ t, text, src });
   const ticked = checkChecklist(M, plan, text, prev);
   const filled = hearAnswers(M, plan, busy); ticked.push(...tickAnswered(M, plan, filled));
-  const card = scripted(plan, text) ? null : checkObjections(M, plan, text, true, now, carriesOn ? prev : '');
-  return { ticked, filled, card };
+  const own = scripted(plan, text), found = own ? [] : rankObjections(plan, text, false, carriesOn ? prev : ''), card = pickCard(M, found, true, now);
+  return { ticked, filled, card, maybe: own || card ? [] : hint(plan, found, text) };
 }

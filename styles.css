@@ -268,6 +268,7 @@ body:has(#editor.on), body:has(#review.on) { --foot: calc(96px + var(--safe-bott
 .quick button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; max-width: 100%; padding: 6px 18px; border: 0; border-radius: 24px; background: var(--surface-2);
   color: var(--text); font-size: var(--t-body); font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; transition: background-color .12s var(--ease); }
 .quick button:active { background: var(--surface-3); }
+.quick .lit { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-bg); }   /* it might be what she's asking */
 .quick .more { background: none; box-shadow: inset 0 0 0 1px rgba(255, 248, 235, .16); color: var(--text-2); font-weight: 500; }
 kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--surface-3); color: var(--text-2);
   font: 600 var(--t-xs)/1 var(--font); }
@@ -525,6 +526,7 @@ details[open] > summary .chev { transform: rotate(90deg); }
 @media (forced-colors: active) {   /* Windows high contrast drops backgrounds and shadows: draw edges and ticks instead */
   .btn, .btn-icon, .quick button, .choices button, .tile, .hero, .now, .list, .steps, .answers, .facts, .answer, .ask, .toast, .mic, .notice, textarea, input[type=text] { border: 1px solid; }
   .steps .box, .note-items .mk:not(.dot) { border: 2px solid; }
+  .quick .lit { border: 3px solid Highlight; }
   .steps li.done .box, .note-items .mk.ok, .segs i.done, .mic i { background: Highlight; forced-color-adjust: none; }
   .segs i { border: 1px solid; }
 }

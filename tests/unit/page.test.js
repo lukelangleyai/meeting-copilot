@@ -10,7 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('index.html');
 const modules = fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js'));
-const PURE = ['objections.js', 'plantext.js', 'planlink.js', 'util.js', 'plan.js', 'match.js', 'script.js', 'answers.js', 'agreed.js', 'meeting.js', 'notes.js'];
+const PURE = ['kinds.js', 'objections.js', 'plantext.js', 'planlink.js', 'util.js', 'plan.js', 'match.js', 'script.js', 'answers.js', 'agreed.js', 'meeting.js', 'notes.js'];
+const DATA = ['subjects.js', 'kinds-data.js'];   // word lists and learned weights: nothing in them runs
 const IMPURE = ['main.js', 'storage.js', 'disk.js', 'native-speech.js', 'plan-form.js', 'listen.js', 'dialog.js', 'card.js', 'updates.js'];
 
 test('the page loads one module script, src/main.js, at the end of the body', () => {
@@ -37,7 +38,8 @@ test('pure modules never touch the page, storage or the network', () => {
     const src = read('src/' + f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');   // comments and plan text may mention them
     assert.doesNotMatch(src, /\b(document|window|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|alert|confirm|setTimeout|setInterval)\b/, f);
   }
-  assert.deepEqual(modules.sort(), [...PURE, ...IMPURE].sort(), 'a new module is listed here as pure or not');
+  for (const f of DATA) assert.doesNotMatch(read('src/' + f).replace(/^\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|`[^`]*`/g, "''"), /[(>]|\bimport\b/, f + ' is only data');
+  assert.deepEqual(modules.sort(), [...PURE, ...DATA, ...IMPURE].sort(), 'a new module is listed here as pure or not');
 });
 
 test('the frame guard runs before any page work in main.js', () => {

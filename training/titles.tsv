@@ -1,0 +1,242 @@
+price	Price
+price	Cost
+price	How much?
+price	How much is it?
+price	What does it cost?
+price	What's the price?
+price	What do you charge?
+price	It's too expensive
+price	I can't afford it
+price	How much would it be?
+after	What happens after the trial?
+after	What does it cost after the pilot?
+after	After the free month
+after	Ongoing cost
+after	What are the tiers?
+after	Tiers
+after	Packages
+after	Monthly price
+after	Monthly cost
+after	How much after that?
+contract	Contract
+contract	Lock-in
+contract	Is there a contract?
+contract	Are we locked in?
+contract	Can I cancel?
+contract	Can I stop any time?
+contract	Do I have to sign anything?
+contract	Am I tied in?
+catch	What's the catch?
+catch	Why is it free?
+catch	Why free?
+catch	Is this a scam?
+catch	What do you get out of it?
+catch	What's in it for you?
+catch	Sounds too good to be true
+think	I need to think about it
+think	Let me think about it
+think	Think about it
+think	I'll get back to you
+think	Not sure yet
+think	I want to sleep on it
+partner	I need to ask my partner
+partner	My husband decides
+partner	My business partner has to agree
+partner	Not my decision
+partner	I have to check with the boss
+partner	Need to run it past someone
+busy	I'm too busy
+busy	Too busy right now
+busy	No time
+busy	Not a good time
+busy	Bad timing
+busy	Maybe later
+busy	Not today
+busy	I don't have time for this
+burned	We've been burnt before
+burned	We tried this before
+burned	We've tried this before
+burned	The last guy ripped us off
+burned	Bad experience last time
+burned	We got stung
+someone	I already have someone
+someone	I already have someone for that
+someone	Got someone already
+someone	My nephew does our website
+someone	We have a web guy
+someone	We've got a marketing person
+someone	Someone else does that
+someone	Got a cousin who does it
+someone	Our IT company looks after it
+already	We already have a system
+already	Our software already does that
+already	We already use something
+already	Already got that
+already	We've already got an app for that
+proof	What if it doesn't work?
+proof	Does it work?
+proof	Do you guarantee results?
+proof	Can you prove it?
+proof	What if it's no good?
+proof	Results
+proof	Does it actually work?
+proof	Guarantee
+time	How long does it take?
+time	How long?
+time	How long will it take?
+time	When would it be up and running?
+time	How soon will I see results?
+time	Timeframe
+time	How long to set up?
+effort	How much work is it for me?
+effort	What do I have to do?
+effort	How much of my time?
+effort	Is it a lot of work?
+effort	What do you need from me?
+password	Do you need my password?
+password	Passwords
+password	Access
+password	Is my login safe?
+password	Do you need my login?
+password	Do you need access to my account?
+password	You're not getting my password
+control	Will you change things without asking?
+control	Do I stay in control?
+control	Can I approve things first?
+control	Will you mess up my page?
+control	Can I check it first?
+control	Will I lose control?
+wrong	What if it says the wrong thing?
+wrong	What if it gets it wrong?
+wrong	What if it makes a mistake?
+wrong	What if it tells them something silly?
+privacy	Privacy
+privacy	Is my customer data safe?
+privacy	Who sees my customer list?
+privacy	Where does the data go?
+privacy	Is our client data safe?
+privacy	Is my customers' info private?
+recording	Are you recording this?
+recording	Is that recording?
+recording	What's that app?
+recording	Is it listening?
+recording	Are you taping me?
+recording	What are you typing?
+writing	Can you send it in writing?
+writing	Email me
+writing	Can you email it?
+writing	Send me something
+writing	Something to read
+writing	Can you put it in an email?
+writing	Brochure
+robot	Will it sound like a robot?
+robot	Is it a bot?
+robot	Is it AI?
+robot	I hate automatic replies
+robot	Will people know it's automatic?
+personal	I like to talk to people myself
+personal	We do things personally
+personal	My customers want a real person
+personal	I'd rather ring them myself
+annoy	Will it annoy my customers?
+annoy	Is it spam?
+annoy	I don't want to hassle people
+annoy	Won't people get sick of it?
+annoy	Too pushy
+older	My customers are older
+older	My customers don't text
+older	What about people without a mobile?
+older	Old customers
+older	They don't use smartphones
+tech	I'm no good with technology
+tech	I'm hopeless with computers
+tech	My staff won't use it
+tech	Is it hard to use?
+tech	Staff training
+tech	I'm not tech savvy
+replace	Will it replace my staff?
+replace	Will it replace the receptionist?
+replace	Does someone lose their job?
+replace	Is this going to replace us?
+workswith	Does it work with our system?
+workswith	Does it connect to our booking software?
+workswith	Does it work with my phone?
+workswith	Will it talk to our calendar?
+workswith	Does it link up?
+number	Do I have to change my number?
+number	Can I keep my number?
+number	New number
+number	Same phone number?
+own	Who owns it?
+own	Do we own it?
+own	What do I keep if I leave?
+own	Is it mine?
+own	Do I own the website?
+support	What if it breaks?
+support	Who do I call?
+support	What if something goes wrong?
+support	Support
+support	What if the internet goes down?
+support	What if I need help?
+others	Who else have you done this for?
+others	Examples
+others	References
+others	Have you done this before?
+others	Can I talk to someone who uses it?
+others	Got any examples?
+what	What do I get?
+what	What is it?
+what	How does it work?
+what	What do you do?
+what	What's included?
+what	What is it exactly?
+need	We don't need it
+need	We're fine as we are
+need	We're busy enough
+need	Word of mouth is enough
+need	Not interested
+need	Do we really need this?
+compare	Why you?
+compare	Why not use a bigger company?
+compare	I can get it cheaper
+compare	What makes you different?
+compare	Someone else quoted less
+compare	Why not do it myself?
+reviews	Can we ask for reviews?
+reviews	What about bad reviews?
+reviews	Is it okay to ask for reviews?
+reviews	What if someone leaves a bad review?
+replies	What if someone replies?
+replies	Who answers the replies?
+replies	Where do the replies go?
+replies	What if they text back?
+languages	Can it do other languages?
+languages	Does it only do English?
+languages	Other languages
+paying	How do I pay?
+paying	Is there a deposit?
+paying	Do you send an invoice?
+paying	Is GST included?
+paying	When do I pay?
+paying	Payment
+start	What happens next?
+start	When can you start?
+start	Next steps
+start	Where do we go from here?
+start	What's next?
+extra	Can you build me a new website?
+extra	Do you do websites?
+extra	Can you do our social media?
+extra	Can you do ads as well?
+extra	Do you do logos?
+extra	What else do you do?
+rank	Will it get me to the top of Google?
+rank	Why aren't we coming up on Google?
+rank	Can you get me to number one?
+rank	Will it bring in more customers?
+rank	Google ranking
+whyus	How did you find us?
+whyus	Why us?
+whyus	How did you get my number?
+whyus	Who sent you?
+whyus	Why are you here?

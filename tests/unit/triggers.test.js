@@ -64,6 +64,12 @@ test('fit: objection guard skips offers and negatives, watch-outs and plain matc
   assert.ok(MC.fit(MC.words('can you email it'), 'email', true) > 0, 'plain word stems still work');
 });
 
+test('an answer that says the question back doesn\'t make the question sound like Luke reading', () => {
+  const plan = MC.cleanPlan({ title: 'T', checklist: [{ label: 'a' }], objections: [{ title: 'How long does it take?', answer: 'How long does it take? About a week.', triggers: ['up and running'] }] });
+  assert.equal(MC.hearLine(meeting(), plan, 'so how long does it take', 'speech', T0 + 1000).card?.title, 'How long does it take?');
+  assert.equal(MC.hearLine(meeting(), plan, 'how long does it take well about a week', 'speech', T0 + 1000).card, null, 'reading the answer out');
+});
+
 test('scripted: Luke reading his own plan line, not a client line sharing a word', () => {
   const say = PLAN.checklist.find(c => MC.words(c.say || '').length >= 3).say;
   assert.equal(MC.scripted(PLAN, say), true);

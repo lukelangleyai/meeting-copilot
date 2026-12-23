@@ -34,10 +34,14 @@ export function promptItem(plan, text) {   // the topic whose prompt this is, or
   })) || null;
 }
 export const readsPrompt = (plan, text) => !!promptItem(plan, text);
+// A card's own question, give or take a word: an answer often starts by saying it back ("How long? About a week").
+const asksCard = (plan, heard) => arr(plan.objections).some(o => !o.watch && [o.title, ...arr(o.triggers)].some(q => {
+  const need = new Set(plainWords(q)); return need.size > 2 && heard.size <= need.size + 1 && [...need].every(w => heard.has(w));
+}));
 // Is this Luke reading one of his own lines from the plan (the disclosure, a "say next" prompt, a card's answer)?
 // Most of the line's words and most of what was heard have to overlap, so a client line sharing a word or two isn't caught.
 export function scripted(plan, text) {
-  const heard = new Set(plainWords(text)); if (heard.size < 3) return false;
+  const heard = new Set(plainWords(text)); if (heard.size < 3 || asksCard(plan, heard)) return false;
   return scriptLines(plan).some(line => {
     const need = new Set(plainWords(line || '')); if (need.size < 3) return false;
     const both = [...need].filter(w => heard.has(w)).length;

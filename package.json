@@ -11,6 +11,7 @@
     "verify": "npm run lint && npm test && npm run e2e",
     "serve": "node tests/serve.js",
     "screenshots": "node scripts/screenshots.mjs",
+    "train": "node scripts/train-kinds.mjs",
     "android:sync": "node scripts/build-www.mjs && cap sync android",
     "android:build": "npm run android:sync && cd android && gradlew assembleDebug",
     "plan-link": "node scripts/plan-link.mjs"

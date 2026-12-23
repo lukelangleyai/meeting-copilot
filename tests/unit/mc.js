@@ -8,3 +8,4 @@ export * from '../../src/agreed.js';
 export * from '../../src/meeting.js';
 export * from '../../src/notes.js';
 export * from '../../src/objections.js';
+export * from '../../src/kinds.js';
